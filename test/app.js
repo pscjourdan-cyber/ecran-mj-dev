@@ -97,7 +97,7 @@ function lecteurPosition() {
 $('yt-charger').addEventListener('click', async () => {
   const id = idYoutube($('yt-lien').value);
   if (!id) { alerteDouce('Je ne reconnais pas ce lien YouTube.'); return; }
-  departDemande = secondes($('yt-depart').value); premierePosition = null;
+  departDemande = secondes($('yt-depart').value); premierePosition = null; pubVue = false; dernierT = null;
   $('yt-etat').textContent = 'Chargement…'; $('lecteur-hote').classList.remove('vide');
   try { await chargerApi(); } catch (e) { alerteDouce(e.message); journal('yt', 'Erreur : ' + e.message); return; }
   const vars = { start: departDemande, playsinline: 1, autoplay: 1, rel: 0 };
@@ -123,6 +123,16 @@ $('yt-charger').addEventListener('click', async () => {
     },
   });
 });
+// Publicité : le lecteur dit « pas démarré » alors que le temps avance.
+let pubVue = false, dernierT = null;
+setInterval(() => {
+  if (!lecteur || !lecteur.getCurrentTime) return;
+  const t = lecteur.getCurrentTime(), st = lecteur.getPlayerState();
+  if (!pubVue && premierePosition === null && (st === -1 || st === 3) && dernierT !== null && t > dernierT && t < departDemande) {
+    pubVue = true; journal('yt', 'Publicité probable avant le morceau'); auto('yt_pub', 'publicité détectée avant le morceau');
+  }
+  dernierT = t;
+}, 1000);
 setInterval(() => {
   if (lecteur && lecteur.getCurrentTime) {
     $('yt-etat').textContent = 'État : ' + (ETATS[lecteur.getPlayerState()] || '?') + '\nPosition : ' + mmss(lecteur.getCurrentTime()) +
