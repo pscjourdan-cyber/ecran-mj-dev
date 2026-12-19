@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>Écran du MJ · page de test</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --fond: #14110f; --carte: #211c18; --bord: #4a3d30; --texte: #f1e8da; --doux: #b9ab96;
+    --or: #d9a441; --vert: #5fae6e; --orange: #e09a3c; --rouge: #d0594a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fond); color: var(--texte);
+    font: 19px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  header { padding: 14px 16px 6px; border-bottom: 1px solid var(--bord); }
+  header h1 { margin: 0; font-size: 1.15rem; letter-spacing: .04em; color: var(--or); font-family: Georgia, serif; }
+  header p { margin: 2px 0 0; color: var(--doux); font-size: .85rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 14px; }
+  section.ecran { display: none; }
+  section.ecran.actif { display: block; }
+  h2 { font-family: Georgia, serif; color: var(--or); font-size: 1.25rem; margin: 18px 0 8px; }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 14px; margin: 12px 0; }
+  .carte h3 { margin: 0 0 6px; font-size: 1.05rem; }
+  .consigne { color: var(--doux); font-size: .92rem; margin: 4px 0 10px; }
+  label { display: block; font-size: .9rem; color: var(--doux); margin: 8px 0 4px; }
+  input[type=text], input[type=url], textarea {
+    width: 100%; font: inherit; color: var(--texte); background: #0e0c0a; border: 1px solid var(--bord);
+    border-radius: 10px; padding: 12px; }
+  textarea { min-height: 64px; font-size: .95rem; }
+  button, .bouton {
+    display: block; width: 100%; min-height: 56px; margin: 8px 0; padding: 12px 16px; font: inherit; font-weight: 600;
+    text-align: left; color: var(--texte); background: #3a2e22; border: 1px solid var(--or); border-radius: 12px;
+    cursor: pointer; text-decoration: none; }
+  button:active, .bouton:active { background: #4d3c2b; }
+  button.secondaire { background: transparent; border-color: var(--bord); font-weight: 500; }
+  .ligne { display: flex; gap: 8px; }
+  .ligne > * { flex: 1; }
+  .etat { font-variant-numeric: tabular-nums; background: #0e0c0a; border-radius: 10px; padding: 10px 12px;
+    margin: 8px 0; font-size: .95rem; white-space: pre-wrap; }
+  .journal:empty { display: none; }
+  .journal { font-size: .8rem; color: var(--doux); max-height: 160px; overflow: auto; background: #0e0c0a;
+    border-radius: 10px; padding: 8px 10px; margin-top: 8px; white-space: pre-wrap; }
+  .note { display: flex; gap: 6px; margin-top: 10px; }
+  .note button { margin: 0; text-align: center; padding: 10px 4px; font-size: .9rem; min-height: 56px; }
+  .note button[aria-pressed=true][data-v=ok] { background: #24452b; border-color: var(--vert); }
+  .note button[aria-pressed=true][data-v=moyen] { background: #4a3517; border-color: var(--orange); }
+  .note button[aria-pressed=true][data-v=non] { background: #4a1f1a; border-color: var(--rouge); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; border: 1px solid var(--bord); }
+  .oui { color: var(--vert); } .non { color: var(--rouge); } .bof { color: var(--orange); }
+  #lecteur-zone { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 10px; overflow: hidden; }
+  #lecteur-zone iframe, #lecteur { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Barre du bas : musique toujours visible + navigation entre écrans */
+  #barre { position: fixed; left: 0; right: 0; bottom: 0; background: #0b0908; border-top: 1px solid var(--or);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); z-index: 10; }
+  #barre-musique { font-size: .85rem; color: var(--doux); margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+  #barre-musique span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #barre-musique button { width: auto; min-width: 72px; min-height: 48px; font-size: 1.2rem; margin: 0; padding: 6px 14px; text-align: center; }
+  nav { display: flex; gap: 6px; }
+  nav button { margin: 0; text-align: center; padding: 8px 4px; min-height: 56px; font-size: .9rem; background: transparent; border-color: var(--bord); }
+  nav button.actif { background: #3a2e22; border-color: var(--or); color: var(--or); }
+  #lecteur-hote { position: fixed; left: -9999px; top: 0; width: 320px; height: 180px; }
+  #lecteur-hote.visible { position: static; width: auto; height: auto; max-width: 760px; margin: 8px auto 0; padding: 0 14px; }
+  #lecteur-hote.vide { display: none; }
+  .cache { display: none !important; }
+  small { color: var(--doux); }
+</style>
+</head>
+<body>
+<header>
+  <h1>L'Écran du MJ · page de test</h1>
+  <p>Version 0. Rien n'est envoyé : tout reste sur cet appareil.</p>
+</header>
+
+<!-- Le lecteur vit hors des écrans : changer d'écran ne le touche jamais. -->
+<div id="lecteur-hote" class="visible vide"><div id="lecteur-zone"><div id="lecteur"></div></div></div>
+<main>
+<!-- ============ ÉCRAN MUSIQUE ============ -->
+<section class="ecran actif" id="ecran-musique">
+  <h2>🎵 Test 1 : la musique</h2>
+
+  <div class="carte">
+    <h3>1a. Lecteur YouTube dans la page</h3>
+    <p class="consigne">Colle un lien YouTube de ta campagne et le moment de départ, puis touche « Charger ». Le lecteur apparaît tout en haut de la page.</p>
+    <label for="yt-lien">Lien YouTube</label>
+    <input id="yt-lien" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…">
+    <label for="yt-depart">Départ (minutes:secondes)</label>
+    <input id="yt-depart" type="text" inputmode="numeric" placeholder="1:30" value="1:30">
+    <button id="yt-charger">▶ Charger et lancer</button>
+    <div class="etat" id="yt-etat">Pas encore chargé.</div>
+    <div class="journal" id="yt-journal"></div>
+  </div>
+
+  <div class="carte" data-test="yt_depart">
+    <h3>Est-ce parti au bon moment ?</h3>
+    <p class="consigne">Regarde « position » ci-dessus juste après le lancement.</p>
+  </div>
+  <div class="carte" data-test="yt_ecrans">
+    <h3>Continue-t-il quand tu changes d'écran ?</h3>
+    <p class="consigne">Pendant la lecture, touche « Dossier » puis « Résultats » en bas, puis reviens ici.</p>
+  </div>
+  <div class="carte" data-test="yt_eteint">
+    <h3>Et écran éteint ?</h3>
+    <p class="consigne">Pendant la lecture, éteins l'écran 30 secondes, rallume. La page note toute seule si le son a continué (voir le journal).</p>
+  </div>
+  <div class="carte" data-test="yt_pub">
+    <h3>Une publicité est-elle apparue ?</h3>
+    <p class="consigne">Tu as Premium : en principe aucune pub si tu es connecté à YouTube dans Chrome. « Oui » = tout va bien, sans pub. Sinon, dis quand elle est apparue.</p>
+  </div>
+
+  <div class="carte" data-test="bt_son">
+    <h3>Sur l'enceinte Bluetooth, tout va bien ?</h3>
+    <p class="consigne">Son bien sur l'enceinte, pas de coupure, pas de retard gênant, ⏯ en bas de l'écran qui répond.</p>
+  </div>
+
+  <div class="carte">
+    <h3>1b. Le repli : ouvrir YouTube au bon moment</h3>
+    <p class="consigne">Utilise le même lien et le même départ. Ça ouvre l'appli YouTube, au bon moment.</p>
+    <a class="bouton" id="yt-repli" href="#" target="_blank" rel="noopener">↗ Ouvrir dans YouTube</a>
+  </div>
+  <div class="carte" data-test="yt_repli">
+    <h3>Le repli a-t-il marché ?</h3>
+    <p class="consigne">Bon moment ? Facile de revenir ici ensuite ?</p>
+  </div>
+
+  <div class="carte">
+    <h3>1c. À comparer : un fichier MP3 de l'appareil</h3>
+    <p class="consigne">Choisis un fichier audio rangé sur ton téléphone. Il démarre au même moment de départ.</p>
+    <button id="mp3-choisir">📁 Choisir un fichier audio</button>
+    <input id="mp3-fichier" type="file" accept="audio/*" class="cache">
+    <audio id="mp3" controls preload="auto" style="width:100%"></audio>
+    <div class="etat" id="mp3-etat">Aucun fichier choisi.</div>
+    <div class="journal" id="mp3-journal"></div>
+  </div>
+  <div class="carte" data-test="mp3_eteint">
+    <h3>Le MP3 continue-t-il écran éteint ?</h3>
+    <p class="consigne">Même essai : lecture, écran éteint 30 secondes, rallume.</p>
+  </div>
+</section>
+
+<!-- ============ ÉCRAN DOSSIER ============ -->
+<section class="ecran" id="ecran-dossier">
+  <h2>📂 Test 2 : le dossier Obsidian</h2>
+
+  <div class="carte">
+    <h3>Ce que ton navigateur sait faire</h3>
+    <div class="etat" id="fs-capacites">…</div>
+  </div>
+
+  <div class="carte" id="fs-memoire-carte">
+    <h3>Dossier mémorisé</h3>
+    <div class="etat" id="fs-memoire">Aucun dossier mémorisé pour l'instant.</div>
+    <button id="fs-rouvrir" class="cache">🔁 Rouvrir le dossier mémorisé</button>
+  </div>
+
+  <div class="carte">
+    <h3>2a. Choisir le dossier du coffre</h3>
+    <p class="consigne">Touche le bouton, va jusqu'au dossier de ton coffre Obsidian, puis « Utiliser ce dossier » et « Autoriser ».</p>
+    <button id="fs-choisir">📂 Choisir le dossier du coffre</button>
+    <div class="etat" id="fs-etat">—</div>
+  </div>
+  <div class="carte" data-test="fs_ouvrir">
+    <h3>As-tu trouvé et ouvert ton coffre ?</h3>
+    <p class="consigne">Le nombre de notes ressemble-t-il à ton coffre ? Note où il est rangé (ex. Documents/…).</p>
+  </div>
+  <div class="carte" data-test="fs_lendemain">
+    <h3>Le lendemain : s'en souvient-elle ?</h3>
+    <p class="consigne">Demain, rouvre cette page et touche « Rouvrir le dossier mémorisé » plus haut. La page note ce qui se passe.</p>
+  </div>
+
+  <div class="carte">
+    <h3>2b. Le repli : choisir un dossier à l'ancienne</h3>
+    <p class="consigne">À essayer seulement si 2a n'a pas marché. Rien n'est retenu avec ce moyen.</p>
+    <button id="fs-ancien" class="secondaire">📁 Choisir un dossier (méthode simple)</button>
+    <input id="fs-ancien-input" type="file" webkitdirectory multiple class="cache">
+    <button id="fs-fichiers" class="secondaire">📄 Choisir des fichiers .md</button>
+    <input id="fs-fichiers-input" type="file" multiple accept=".md,text/markdown,text/plain" class="cache">
+    <div class="etat" id="fs-ancien-etat">—</div>
+  </div>
+  <div class="carte" data-test="fs_repli">
+    <h3>Le repli a-t-il marché ?</h3>
+  </div>
+</section>
+
+<!-- ============ ÉCRAN RÉSULTATS ============ -->
+<section class="ecran" id="ecran-resultats">
+  <h2>📋 Résultats</h2>
+  <p class="consigne">Tout ce que tu as noté est gardé ici, même si tu fermes la page. Quand tu as fini, touche « Copier » et colle le texte dans notre discussion.</p>
+  <button id="res-copier">📋 Copier le résultat</button>
+  <div class="etat" id="res-texte"></div>
+  <div class="carte">
+    <h3>Ton appareil (rempli tout seul)</h3>
+    <div class="etat" id="res-appareil"></div>
+  </div>
+  <button id="res-effacer" class="secondaire">🗑 Tout effacer et recommencer</button>
+</section>
+</main>
+
+<div id="barre">
+  <div id="barre-musique"><button id="barre-jouer" aria-label="Lecture ou pause">⏯</button><span id="barre-titre">🎵 Aucune musique</span></div>
+  <nav>
+    <button data-ecran="musique" class="actif">🎵 Musique</button>
+    <button data-ecran="dossier">📂 Dossier</button>
+    <button data-ecran="resultats">📋 Résultats</button>
+  </nav>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
