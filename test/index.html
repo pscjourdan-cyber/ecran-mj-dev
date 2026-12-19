@@ -51,7 +51,7 @@
   .note button[aria-pressed=true][data-v=non] { background: #4a1f1a; border-color: var(--rouge); }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; border: 1px solid var(--bord); }
   .oui { color: var(--vert); } .non { color: var(--rouge); } .bof { color: var(--orange); }
-  #lecteur-zone { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 10px; overflow: hidden; }
+  #lecteur-zone { position: relative; width: 100%; aspect-ratio: 16/9; min-height: 200px; min-width: 200px; background: #000; border-radius: 10px; overflow: hidden; }
   #lecteur-zone iframe, #lecteur { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* Barre du bas : musique toujours visible + navigation entre écrans */
   #barre { position: fixed; left: 0; right: 0; bottom: 0; background: #0b0908; border-top: 1px solid var(--or);
@@ -62,8 +62,16 @@
   nav { display: flex; gap: 6px; }
   nav button { margin: 0; text-align: center; padding: 8px 4px; min-height: 56px; font-size: .9rem; background: transparent; border-color: var(--bord); }
   nav button.actif { background: #3a2e22; border-color: var(--or); color: var(--or); }
-  #lecteur-hote { position: fixed; left: -9999px; top: 0; width: 320px; height: 180px; }
-  #lecteur-hote.visible { position: static; width: auto; height: auto; max-width: 760px; margin: 8px auto 0; padding: 0 14px; }
+  /* Hors de l'écran Musique : vignette 356×200 toujours visible (règle YouTube : 200 px minimum, jamais recouvert). */
+  #lecteur-hote { position: fixed; left: 8px; bottom: calc(var(--barre-h, 140px) + 8px); width: 356px; height: 200px; z-index: 11;
+    border: 1px solid var(--or); border-radius: 10px; overflow: hidden; }
+  #lecteur-hote #lecteur-zone { height: 100%; aspect-ratio: auto; border-radius: 0; }
+  #lecteur-hote.visible { position: static; width: auto; height: auto; max-width: 760px; margin: 8px auto 0; padding: 0 14px; border: 0; }
+  #lecteur-hote.visible #lecteur-zone { height: auto; aspect-ratio: 16/9; border-radius: 10px; }
+  body.vignette { padding-bottom: calc(var(--barre-h, 140px) + 230px); }
+  #yt-liste button { min-height: 60px; }
+  #yt-liste button.encours { background: #24452b; border-color: var(--vert); }
+  #barre-silence { background: #4a1f1a !important; border-color: var(--rouge) !important; }
   #lecteur-hote.vide { display: none; }
   .cache { display: none !important; }
   small { color: var(--doux); }
@@ -84,12 +92,18 @@
 
   <div class="carte">
     <h3>1a. Lecteur YouTube dans la page</h3>
-    <p class="consigne">Colle un lien YouTube de ta campagne et le moment de départ, puis touche « Charger ». Le lecteur apparaît tout en haut de la page.</p>
-    <label for="yt-lien">Lien YouTube</label>
-    <input id="yt-lien" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…">
-    <label for="yt-depart">Départ (minutes:secondes)</label>
-    <input id="yt-depart" type="text" inputmode="numeric" placeholder="1:30" value="1:30">
-    <button id="yt-charger">▶ Charger et lancer</button>
+    <p class="consigne">Colle tes liens YouTube, un par ligne. Pour un départ précis, ajoute-le après un espace (ex. « lien 1:30 »). Rien n'est envoyé : la liste reste sur la tablette.</p>
+    <label for="yt-liens">Tes morceaux</label>
+    <textarea id="yt-liens" rows="5" placeholder="https://www.youtube.com/watch?v=…&#10;https://www.youtube.com/watch?v=… 1:30"></textarea>
+    <label for="yt-reserve">Morceau de réserve (joué tout seul si un morceau refuse de démarrer)</label>
+    <input id="yt-reserve" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…">
+    <button id="yt-demarrer">▶ Démarrer la séance</button>
+    <div id="yt-liste"></div>
+    <div class="ligne">
+      <button id="yt-boucle" class="secondaire">🔁 Boucle : non</button>
+      <button id="yt-eveil" class="secondaire">☀️ Écran allumé : non</button>
+    </div>
+    <button id="yt-erreur" class="secondaire">🧪 Simuler un morceau introuvable</button>
     <div class="etat" id="yt-etat">Pas encore chargé.</div>
     <div class="journal" id="yt-journal"></div>
   </div>
@@ -98,13 +112,33 @@
     <h3>Est-ce parti au bon moment ?</h3>
     <p class="consigne">Regarde « position » ci-dessus juste après le lancement.</p>
   </div>
+  <div class="carte" data-test="yt_reprise">
+    <h3>Reprend-il où il en était ?</h3>
+    <p class="consigne">Joue le morceau 1 une minute, touche le morceau 2, puis de nouveau le 1 : il doit reprendre là où tu l'avais laissé.</p>
+  </div>
+  <div class="carte" data-test="yt_boucle">
+    <h3>La boucle marche-t-elle ?</h3>
+    <p class="consigne">Mets « Boucle : oui », avance le morceau près de la fin (dans le lecteur) : il doit repartir du début tout seul.</p>
+  </div>
+  <div class="carte" data-test="yt_silence">
+    <h3>« Silence » coupe-t-il net et doucement ?</h3>
+    <p class="consigne">Le bouton rouge en bas, toujours visible. Il baisse le son en une seconde puis coupe. ⏯ relance.</p>
+  </div>
+  <div class="carte" data-test="yt_reserve">
+    <h3>La réserve prend-elle le relais ?</h3>
+    <p class="consigne">Remplis « Morceau de réserve », puis touche « Simuler un morceau introuvable ».</p>
+  </div>
   <div class="carte" data-test="yt_ecrans">
     <h3>Continue-t-il quand tu changes d'écran ?</h3>
-    <p class="consigne">Pendant la lecture, touche « Dossier » puis « Résultats » en bas, puis reviens ici.</p>
+    <p class="consigne">Pendant la lecture, touche « Dossier » puis « Résultats » en bas, puis reviens ici. Le lecteur reste visible en petit, en bas à gauche.</p>
   </div>
   <div class="carte" data-test="yt_eteint">
     <h3>Et écran éteint ?</h3>
     <p class="consigne">Pendant la lecture, éteins l'écran 30 secondes, rallume. La page note toute seule si le son a continué (voir le journal).</p>
+  </div>
+  <div class="carte" data-test="yt_eveil">
+    <h3>« Écran allumé » empêche-t-il la mise en veille ?</h3>
+    <p class="consigne">Mets « Écran allumé : oui », pose la tablette sans y toucher plus longtemps que sa mise en veille habituelle.</p>
   </div>
   <div class="carte" data-test="yt_pub">
     <h3>Une publicité est-elle apparue ?</h3>
@@ -200,7 +234,7 @@
 </main>
 
 <div id="barre">
-  <div id="barre-musique"><button id="barre-jouer" aria-label="Lecture ou pause">⏯</button><span id="barre-titre">🎵 Aucune musique</span></div>
+  <div id="barre-musique"><button id="barre-jouer" aria-label="Lecture ou pause">⏯</button><button id="barre-silence">🔇 Silence</button><span id="barre-titre">🎵 Aucune musique</span></div>
   <nav>
     <button data-ecran="musique" class="actif">🎵 Musique</button>
     <button data-ecran="dossier">📂 Dossier</button>
@@ -208,6 +242,6 @@
   </nav>
 </div>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

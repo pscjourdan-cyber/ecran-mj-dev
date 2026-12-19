@@ -1,5 +1,6 @@
 // Écran du MJ · page de test v0. Aucun contenu de campagne ici : tout vient de l'appareil.
 'use strict';
+const audio = document.getElementById('mp3');
 const $ = (id) => document.getElementById(id);
 const CLE = 'ecran-mj-test-v0';
 const heure = () => new Date().toLocaleTimeString('fr-FR');
@@ -25,13 +26,18 @@ document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click
   // Le lecteur YouTube n'est jamais détruit : hors de l'écran Musique, on le pousse hors champ.
   // On ne déplace jamais l'iframe dans la page (ça la rechargerait) : on la cache seulement hors champ.
   $('lecteur-hote').classList.toggle('visible', b.dataset.ecran === 'musique');
+  document.body.classList.toggle('vignette', b.dataset.ecran !== 'musique' && !$('lecteur-hote').classList.contains('vide'));
   journal('yt', 'Écran affiché : ' + b.textContent.trim() + lecteurPosition());
   window.scrollTo(0, 0);
 }));
 
+const majBarre = () => document.documentElement.style.setProperty('--barre-h', $('barre').offsetHeight + 'px');
+window.addEventListener('resize', majBarre); majBarre();
+
 // ---------- Notes de Pascal (✅ / ⚠️ / ❌ + commentaire) ----------
 const LIBELLES = {
-  yt_depart: 'YouTube : départ au bon moment', yt_ecrans: 'YouTube : continue en changeant d\'écran',
+  yt_depart: 'YouTube : départ au bon moment', yt_reprise: 'YouTube : reprise où il en était', yt_boucle: 'YouTube : boucle',
+  yt_silence: 'Bouton Silence', yt_reserve: 'Réserve en cas d\'erreur', yt_eveil: 'Écran allumé', yt_ecrans: 'YouTube : continue en changeant d\'écran',
   yt_eteint: 'YouTube : écran éteint', yt_pub: 'YouTube : pas de publicité (Premium)', bt_son: 'Enceinte Bluetooth', yt_repli: 'Repli lien YouTube',
   mp3_eteint: 'MP3 : écran éteint', fs_ouvrir: 'Dossier : ouvrir le coffre', fs_lendemain: 'Dossier : retenu le lendemain',
   fs_repli: 'Dossier : méthode simple',
@@ -59,76 +65,146 @@ document.querySelectorAll('[data-test]').forEach((carte) => {
 // ---------- Test 1a : YouTube intégré ----------
 function idYoutube(lien) {
   const m = String(lien).match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(lien.trim()) ? lien.trim() : null);
+  return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(String(lien).trim()) ? String(lien).trim() : null);
 }
 function secondes(txt) {
   const p = String(txt).trim().split(':').map((x) => parseInt(x, 10) || 0);
   return p.reduce((a, b) => a * 60 + b, 0);
 }
-$('yt-lien').value = etat.lien || ''; $('yt-depart').value = etat.depart || '1:30';
-function majRepli() {
-  const id = idYoutube($('yt-lien').value); const s = secondes($('yt-depart').value);
-  etat.lien = $('yt-lien').value; etat.depart = $('yt-depart').value; sauver();
-  $('yt-repli').href = id ? 'https://www.youtube.com/watch?v=' + id + '&t=' + s + 's' : '#';
+// Liste des morceaux, saisie par Pascal (jamais dans le code).
+etat.positions = etat.positions || {}; etat.titres = etat.titres || {};
+$('yt-liens').value = etat.liens || ''; $('yt-reserve').value = etat.reserve || '';
+function morceaux() {
+  return $('yt-liens').value.split('\n').map((l) => {
+    const id = idYoutube(l); if (!id) return null;
+    const t = l.trim().match(/\s(\d{1,2}(?::\d{1,2}){0,2})$/);
+    return { id, depart: t ? secondes(t[1]) : 0 };
+  }).filter(Boolean);
 }
-$('yt-lien').addEventListener('input', majRepli); $('yt-depart').addEventListener('input', majRepli); majRepli();
-$('yt-repli').addEventListener('click', (e) => {
-  if ($('yt-repli').getAttribute('href') === '#') { e.preventDefault(); alerteDouce('Colle d\'abord un lien YouTube plus haut.'); return; }
-  journal('yt', 'Repli : ouverture de YouTube à ' + $('yt-depart').value);
-});
+let lecteur = null, apiPrete = null, enCours = null, departDemande = 0, premierePosition = null, boucle = false, volumeAvant = 100;
+const ETATS = { '-1': 'pas démarré', 0: 'terminé', 1: 'lecture', 2: 'pause', 3: 'chargement', 5: 'prêt' };
 function alerteDouce(t) { $('yt-etat').textContent = '⚠️ ' + t; }
-
-let lecteur = null, apiPrete = null, departDemande = 0, premierePosition = null;
+function lecteurPosition() {
+  if (lecteur && lecteur.getCurrentTime) return ' (YouTube à ' + mmss(lecteur.getCurrentTime()) + ', ' + (ETATS[lecteur.getPlayerState()] || '?') + ')';
+  return '';
+}
+function dessinerListe() {
+  const box = $('yt-liste'); box.textContent = '';
+  morceaux().forEach((m, i) => {
+    const b = document.createElement('button');
+    const pos = etat.positions[m.id];
+    b.textContent = (i + 1) + '. ' + (etat.titres[m.id] || 'Morceau ' + (i + 1)) + (pos ? ' · reprend à ' + mmss(pos) : (m.depart ? ' · départ ' + mmss(m.depart) : ''));
+    if (enCours === m.id) b.classList.add('encours');
+    b.addEventListener('click', () => jouer(m.id, pos || m.depart, 'Morceau ' + (i + 1)));
+    box.appendChild(b);
+  });
+  const c = enCours ? morceaux().find((m) => m.id === enCours) : morceaux()[0];
+  const t = c ? Math.round(enCours === c.id && lecteur && lecteur.getCurrentTime ? lecteur.getCurrentTime() : (etat.positions[c.id] || c.depart)) : 0;
+  $('yt-repli').href = c ? 'https://www.youtube.com/watch?v=' + c.id + '&t=' + t + 's' : '#';
+}
+$('yt-liens').addEventListener('input', () => { etat.liens = $('yt-liens').value; sauver(); dessinerListe(); });
+$('yt-reserve').addEventListener('input', () => { etat.reserve = $('yt-reserve').value; sauver(); });
+dessinerListe();
+$('yt-repli').addEventListener('click', (e) => {
+  dessinerListe();
+  if ($('yt-repli').getAttribute('href') === '#') { e.preventDefault(); alerteDouce('Colle d\'abord un lien YouTube plus haut.'); return; }
+  journal('yt', 'Repli : ouverture de YouTube');
+});
 function chargerApi() {
   if (apiPrete) return apiPrete;
   apiPrete = new Promise((ok, ko) => {
     window.onYouTubeIframeAPIReady = ok;
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => ko(new Error('YouTube injoignable (hors ligne ?)'));
+    s.onerror = () => { apiPrete = null; ko(new Error('YouTube injoignable (hors ligne ?)')); };
     document.head.appendChild(s);
   });
   return apiPrete;
 }
-const ETATS = { '-1': 'pas démarré', 0: 'terminé', 1: 'lecture', 2: 'pause', 3: 'chargement', 5: 'prêt' };
-function lecteurPosition() {
-  if (lecteur && lecteur.getCurrentTime) return ' (YouTube à ' + mmss(lecteur.getCurrentTime()) + ', ' + (ETATS[lecteur.getPlayerState()] || '?') + ')';
-  return '';
+function memoriserPosition() {
+  if (enCours && lecteur && lecteur.getCurrentTime) { const t = lecteur.getCurrentTime(); if (t > 1) { etat.positions[enCours] = t; sauver(); } }
 }
-$('yt-charger').addEventListener('click', async () => {
-  const id = idYoutube($('yt-lien').value);
-  if (!id) { alerteDouce('Je ne reconnais pas ce lien YouTube.'); return; }
-  departDemande = secondes($('yt-depart').value); premierePosition = null; pubVue = false; dernierT = null;
+async function jouer(id, depart, nom) {
+  memoriserPosition();
+  if (enCours && enCours !== id) journal('yt', 'Parenthèse : morceau précédent gardé à ' + mmss(etat.positions[enCours] || 0));
+  enCours = id; departDemande = Math.floor(depart || 0); premierePosition = null; pubVue = false; dernierT = null;
   $('yt-etat').textContent = 'Chargement…'; $('lecteur-hote').classList.remove('vide');
   try { await chargerApi(); } catch (e) { alerteDouce(e.message); journal('yt', 'Erreur : ' + e.message); return; }
-  const vars = { start: departDemande, playsinline: 1, autoplay: 1, rel: 0 };
-  if (lecteur) { lecteur.loadVideoById({ videoId: id, startSeconds: departDemande }); journal('yt', 'Nouveau morceau, départ demandé ' + mmss(departDemande)); return; }
+  journal('yt', (nom || 'Morceau') + ' demandé à ' + mmss(departDemande));
+  if (lecteur && lecteur.loadVideoById) { lecteur.setVolume(volumeAvant); lecteur.loadVideoById({ videoId: id, startSeconds: departDemande }); dessinerListe(); return; }
   lecteur = new YT.Player('lecteur', {
-    videoId: id, playerVars: vars, host: 'https://www.youtube.com', // youtube.com et non nocookie : pour que ton compte Premium compte
+    videoId: id, host: 'https://www.youtube.com', // youtube.com et non nocookie : pour que ton compte Premium compte
+    playerVars: { start: departDemande, playsinline: 1, autoplay: 1, rel: 0 },
     events: {
-      onReady: (e) => { journal('yt', 'Lecteur prêt, départ demandé ' + mmss(departDemande)); e.target.playVideo(); },
+      onReady: (e) => { journal('yt', 'Lecteur prêt'); e.target.playVideo(); },
+      onAutoplayBlocked: () => { journal('yt', 'Lancement bloqué : il faut toucher ⏯'); auto('yt_toucher', 'lancement automatique bloqué, un toucher a été nécessaire'); },
       onStateChange: (e) => {
-        journal('yt', 'État : ' + (ETATS[e.data] || e.data) + ' à ' + mmss(e.target.getCurrentTime()));
+        const t = e.target.getCurrentTime();
+        journal('yt', 'État : ' + (ETATS[e.data] || e.data) + ' à ' + mmss(t));
         if (e.data === 1 && premierePosition === null) {
-          premierePosition = e.target.getCurrentTime();
+          premierePosition = t;
           const ecart = Math.round(premierePosition - departDemande);
-          auto('yt_depart', 'parti à ' + mmss(premierePosition) + ' pour ' + mmss(departDemande) + ' demandé (écart ' + ecart + ' s)');
+          const cle = departDemande > 1 && etat.positions[enCours] && Math.abs(etat.positions[enCours] - departDemande) < 2 ? 'yt_reprise' : 'yt_depart';
+          auto(cle, 'parti à ' + mmss(premierePosition) + ' pour ' + mmss(departDemande) + ' demandé (écart ' + ecart + ' s)');
         }
+        if (e.data === 0 && boucle) {
+          e.target.seekTo(0, true); e.target.playVideo();
+          journal('yt', 'Fin du morceau : relancé au début (boucle)'); auto('yt_boucle', 'relancé tout seul à la fin');
+        }
+        if (e.data === 0) { delete etat.positions[enCours]; sauver(); }
         const d = e.target.getVideoData ? e.target.getVideoData() : null;
-        if (d && d.title) $('barre-titre').textContent = '🎵 ' + d.title;
+        if (d && d.title && enCours) { etat.titres[enCours] = d.title; $('barre-titre').textContent = '🎵 ' + d.title; sauver(); dessinerListe(); }
       },
       onError: (e) => {
-        const msg = { 2: 'lien invalide', 5: 'lecture HTML5 impossible', 100: 'vidéo introuvable', 101: 'intégration refusée par le propriétaire', 150: 'intégration refusée par le propriétaire' }[e.data] || ('code ' + e.data);
-        alerteDouce('Erreur YouTube : ' + msg); journal('yt', 'Erreur YouTube : ' + msg); auto('yt_erreur', msg);
+        const msg = { 2: 'lien invalide', 5: 'lecture impossible', 100: 'vidéo introuvable', 101: 'intégration refusée', 150: 'intégration refusée', 153: 'adresse de la page non transmise' }[e.data] || ('code ' + e.data);
+        journal('yt', 'Erreur YouTube ' + e.data + ' : ' + msg); auto('yt_erreur', e.data + ' ' + msg);
+        const r = idYoutube($('yt-reserve').value);
+        if (r && r !== enCours) { alerteDouce('Erreur (' + msg + ') : la réserve prend le relais.'); auto('yt_reserve', 'erreur ' + e.data + ', réserve lancée automatiquement'); jouer(r, 0, 'Réserve'); }
+        else alerteDouce('Erreur YouTube : ' + msg + '. Pas de réserve renseignée.');
       },
     },
   });
+  dessinerListe();
+}
+$('yt-demarrer').addEventListener('click', () => {
+  const l = morceaux(); if (!l.length) { alerteDouce('Colle au moins un lien YouTube.'); return; }
+  jouer(l[0].id, etat.positions[l[0].id] || l[0].depart, 'Morceau 1');
 });
+$('yt-erreur').addEventListener('click', () => jouer('xxxxxxxxxxx', 0, 'Morceau introuvable (simulation)'));
+$('yt-boucle').addEventListener('click', () => { boucle = !boucle; $('yt-boucle').textContent = '🔁 Boucle : ' + (boucle ? 'oui' : 'non'); journal('yt', 'Boucle ' + (boucle ? 'activée' : 'désactivée')); });
+setInterval(memoriserPosition, 5000); // si la page se ferme, on reprend presque au même endroit
+
+// Silence : fondu d'une seconde, puis pause. ⏯ relance au volume d'avant.
+let fondu = null;
+$('barre-silence').addEventListener('click', () => {
+  if (audio.src && !audio.paused) audio.pause();
+  if (!lecteur || !lecteur.getVolume) return;
+  clearInterval(fondu);
+  volumeAvant = lecteur.getVolume() || volumeAvant; let v = volumeAvant; const pas = Math.max(1, volumeAvant / 10);
+  fondu = setInterval(() => {
+    v -= pas; lecteur.setVolume(Math.max(0, v));
+    if (v <= 0) { clearInterval(fondu); lecteur.pauseVideo(); lecteur.setVolume(volumeAvant); journal('yt', 'Silence (fondu d\'une seconde)'); auto('yt_silence', 'fondu puis pause'); }
+  }, 100);
+});
+
+// Écran allumé (Wake Lock)
+let verrou = null, eveil = false;
+async function prendreEveil() {
+  if (!('wakeLock' in navigator)) { $('yt-eveil').textContent = '☀️ Écran allumé : non disponible'; auto('yt_eveil', 'fonction absente du navigateur'); return; }
+  try { verrou = await navigator.wakeLock.request('screen'); journal('yt', 'Écran maintenu allumé'); verrou.addEventListener('release', () => journal('yt', 'Maintien de l\'écran relâché')); }
+  catch (e) { journal('yt', 'Écran allumé refusé : ' + e.name); }
+}
+$('yt-eveil').addEventListener('click', async () => {
+  eveil = !eveil; $('yt-eveil').textContent = '☀️ Écran allumé : ' + (eveil ? 'oui' : 'non');
+  if (eveil) await prendreEveil(); else if (verrou) { await verrou.release(); verrou = null; }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && eveil) prendreEveil(); });
+
 // Publicité : le lecteur dit « pas démarré » alors que le temps avance.
 let pubVue = false, dernierT = null;
 setInterval(() => {
   if (!lecteur || !lecteur.getCurrentTime) return;
   const t = lecteur.getCurrentTime(), st = lecteur.getPlayerState();
-  if (!pubVue && premierePosition === null && (st === -1 || st === 3) && dernierT !== null && t > dernierT && t < departDemande) {
+  if (!pubVue && premierePosition === null && (st === -1 || st === 3) && dernierT !== null && t > dernierT && t < Math.max(departDemande, 1e9)) {
     pubVue = true; journal('yt', 'Publicité probable avant le morceau'); auto('yt_pub', 'publicité détectée avant le morceau');
   }
   dernierT = t;
@@ -141,13 +217,12 @@ setInterval(() => {
 }, 1000);
 
 // ---------- Test 1c : MP3 local ----------
-const audio = $('mp3');
 $('mp3-choisir').addEventListener('click', () => $('mp3-fichier').click());
 $('mp3-fichier').addEventListener('change', () => {
   const f = $('mp3-fichier').files[0]; if (!f) return;
   if (audio.src) URL.revokeObjectURL(audio.src);
   audio.src = URL.createObjectURL(f);
-  const s = secondes($('yt-depart').value);
+  const s = 0;
   audio.addEventListener('loadedmetadata', () => { audio.currentTime = Math.min(s, Math.max(0, audio.duration - 1)); audio.play().catch(() => {}); }, { once: true });
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: f.name, artist: 'Écran du MJ' });
   $('barre-titre').textContent = '🎵 ' + f.name;
@@ -306,6 +381,7 @@ function texteResultats() {
   });
   l.push('', 'Capacités : ' + (etat.auto.capacites || '?'));
   if (etat.auto.yt_erreur) l.push('Erreur YouTube vue : ' + etat.auto.yt_erreur);
+  if (etat.auto.yt_toucher) l.push('Toucher initial : ' + etat.auto.yt_toucher);
   if (etat.auto.stockage_persistant) l.push('Stockage persistant accordé : ' + etat.auto.stockage_persistant);
   return l.join('\n');
 }
