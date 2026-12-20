@@ -1,0 +1,6 @@
+# Paquets d'épisode : contenu privé de campagne, jamais dans ce dépôt.
+*.paquet.json
+paquets/
+episode-*.json
+captures/
+node_modules/

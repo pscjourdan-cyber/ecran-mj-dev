@@ -1,0 +1,834 @@
+// Écran du MJ · l'appli de séance.
+// Aucun contenu de campagne ici : scènes, fiches et musiques viennent d'un paquet d'épisode importé sur l'appareil.
+(function () {
+  'use strict';
+  const A = window.Analyse;
+  const M = window.Musique;
+  const VERSION = '1.0.0';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier' };
+  const lireJ = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const ecrireJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
+  function alerteStockage() { G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine : la dernière action n\'a pas pu être gardée.' }; }
+
+  // ---------- État global ----------
+  const G = {
+    ecran: 'accueil', ep: null, paquet: null, etat: null, hist: [], repetition: false,
+    message: null, suppr: null, ui: { voirRoute: false, marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+  };
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+  function etatNeuf(ep) {
+    return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
+      branches: {}, cases: {}, lignes: {}, secrets: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
+      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, defil: {}, maj: Date.now() };
+  }
+  function sauver() {
+    if (!G.ep || !G.etat) return;
+    G.etat.maj = Date.now();
+    ecrireJ(K.etat(G.ep.id, G.repetition), G.etat);
+  }
+  // Toute action qui change la partie passe par ici : on garde l'annulation, on sauvegarde, on redessine.
+  function faire(fn, o) {
+    o = o || {};
+    if (o.hist !== false) { G.hist.push(JSON.stringify(G.etat)); if (G.hist.length > 40) G.hist.shift(); }
+    fn(G.etat);
+    sauver();
+    rendre();
+  }
+  function noter(k, t, cle) { G.etat.journal.push({ h: hhmm(Date.now()), k, t, cle: cle || undefined }); }
+
+  // ---------- Paquets ----------
+  function listePaquets() { return lireJ(K.liste, []); }
+  function ouvrirEpisode(id, rep) {
+    const p = lireJ(K.paquet(id), null);
+    if (!p) { G.message = { type: 'alerte', texte: 'Épisode introuvable sur cet appareil.' }; G.ecran = 'accueil'; rendre(); return; }
+    let ep;
+    try { ep = A.episode(p); } catch (e) { G.message = { type: 'alerte', texte: 'Ce paquet n\'a pas pu être lu : ' + e.message }; rendre(); return; }
+    G.paquet = p; G.ep = ep; G.repetition = !!rep; G.hist = [];
+    let et = rep ? null : lireJ(K.etat(id), null);
+    if (!et || !ep.scenes.some((s) => s.id === et.scene)) et = Object.assign(etatNeuf(ep), et && !ep.scenes.some((s) => s.id === et.scene) ? {} : {});
+    et = Object.assign(etatNeuf(ep), et);
+    if (!et.pj || !et.pj.length) et.pj = ep.pj.slice();
+    G.etat = et;
+    if (rep) sauver();
+    localStorage.setItem(K.dernier, id);
+    G.ecran = 'seance';
+    if (et.ecranAllume) M.ecranAllume(true);
+    rendre(true);
+  }
+  function enregistrerPaquet(p) {
+    p.id = p.id || A.norm(p.episode || 'episode').replace(/\W+/g, '-');
+    const ep = A.episode(p);
+    if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
+    const l = listePaquets().filter((x) => x.id !== p.id);
+    l.unshift({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now() });
+    ecrireJ(K.liste, l);
+    return ep;
+  }
+  async function importer(fichiers) {
+    const lus = await Promise.all(Array.from(fichiers).map((f) => f.text().then((t) => ({ nom: f.name, chemin: f.webkitRelativePath || f.name, texte: t }))));
+    const json = lus.filter((f) => /\.json$/i.test(f.nom) || /^\s*\{/.test(f.texte));
+    const md = lus.filter((f) => /\.md$/i.test(f.nom) && !json.includes(f));
+    const bilan = [];
+    try {
+      json.forEach((f) => {
+        const p = JSON.parse(f.texte);
+        if (!p || !Array.isArray(p.notes)) throw new Error(f.nom + ' n\'est pas un paquet d\'épisode');
+        const ep = enregistrerPaquet(p);
+        bilan.push(`« ${ep.titre} » : ${ep.scenes.length} scènes, ${Object.keys(ep.fiches).length} fiches` + (ep.avertissements.length ? `, ${ep.avertissements.length} points à vérifier` : ''));
+      });
+      if (md.length) {
+        const notes = md.map((f) => ({ chemin: f.chemin, texte: f.texte }));
+        const route = notes.find((n) => /fiche de route/i.test(A.entete(n.texte).meta.type || '') || /fiche de route/i.test(n.chemin));
+        if (route) {
+          const r = A.route(route.texte);
+          const nomEp = (route.chemin.split('/').slice(-2, -1)[0]) || r.titre.split('—')[0].trim() || 'Épisode';
+          const id = A.norm(nomEp).replace(/\W+/g, '-');
+          const ancien = lireJ(K.paquet(id), null);
+          const garder = ancien ? ancien.notes.filter((n) => !notes.some((x) => A.base(x.chemin) === A.base(n.chemin))) : [];
+          const ep = enregistrerPaquet({ format: 'ecran-mj/paquet-1', id, episode: nomEp, cree: new Date().toISOString(), pj: ancien ? ancien.pj : [], notes: garder.concat(notes) });
+          bilan.push(`« ${ep.titre} » : ${notes.length} notes lues, ${ep.scenes.length} scènes, ${Object.keys(ep.fiches).length} fiches`);
+        } else {
+          const id = localStorage.getItem(K.dernier);
+          const p = id && lireJ(K.paquet(id), null);
+          if (!p) throw new Error('Ces notes n\'ont pas de fiche de route : ouvre d\'abord un épisode, puis ajoute-lui ces fiches.');
+          p.notes = p.notes.filter((n) => !notes.some((x) => A.base(x.chemin) === A.base(n.chemin))).concat(notes);
+          const ep = enregistrerPaquet(p);
+          bilan.push(`${notes.length} notes ajoutées à « ${ep.titre} » (${Object.keys(ep.fiches).length} fiches en tout)`);
+        }
+      }
+      G.message = { type: 'ok', texte: 'Importé : ' + bilan.join(' · ') + '. Rien n\'est envoyé sur Internet.' };
+    } catch (e) {
+      G.message = { type: 'alerte', texte: 'Import impossible : ' + e.message };
+    }
+    rendre();
+  }
+
+  // ---------- Calculs ----------
+  const scene = () => G.ep.scenes.find((s) => s.id === G.etat.scene) || G.ep.scenes[0];
+  const fiche = (id) => G.ep.fiches[id];
+  function temps() {
+    const et = G.etat; const sc = scene();
+    const maintenant = Date.now();
+    if (!et.debut) return { enSeance: false };
+    const ecoule = (maintenant - et.debut) / 60000 + et.offset;
+    const scEcoule = Math.max(0, (maintenant - (et.debutScene || et.debut)) / 60000 + ((et.debutScene || 0) > et.debut ? 0 : et.offset));
+    const prevuAvant = G.ep.scenes.filter((s) => et.jouees.includes(s.id) && !et.jouesAvantDebut.includes(s.id) && s.id !== sc.id).reduce((a, s) => a + (s.dureeMin || 0), 0);
+    const delta = Math.round(ecoule - prevuAvant - Math.min(scEcoule, sc.dureeMin || 0));
+    return { enSeance: true, delta, retard: delta >= 5, scEcoule: Math.floor(scEcoule), heure: hhmm(maintenant + et.offset * 60000) };
+  }
+
+  // ---------- Texte en ligne : liens, gras, italique, dés ----------
+  const COMPETENCES = 'Artisanat|Endurance|Mêlée|Vigueur|Dextérité|Furtivité|Souplesse|Tir|Érudition|Intuition|Perception|Survie|Dressage|Manipulation|Représentation|Soins';
+  const RE_DE = new RegExp("(⚪\\s?\\d+(?:\\s?🟤\\s?\\d+)?(?:\\s?⚫\\s?\\d+)?|[+−-]\\d+\\s?dés?\\b|\\b\\d+\\s?dés?\\b|dé d'artefact D\\d+|\\bD\\d{1,2}\\b|\\b(?:" + COMPETENCES + ")\\b)", 'g');
+  function inl(txt) {
+    let s = esc(txt);
+    s = s.replace(/!?\[\[([^\]|]+?)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, cible, lib) => {
+      const brut = cible.replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim();
+      const texte = lib || cible;
+      const id = G.ep && G.ep.index[A.norm(brut)];
+      if (id) return `<button class="lien" data-a="fiche" data-id="${esc(id)}">${texte}</button>`;
+      const sc = G.ep && G.ep.scenes.find((x) => A.norm(x.id) === A.norm(brut));
+      if (sc) return `<button class="lien" data-a="aller" data-id="${esc(sc.id)}">${texte}</button>`;
+      return `<span class="sans-fiche">${texte}</span>`;
+    });
+    s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1');
+    s = s.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?=[^*\w]|$)/g, '$1<em class="it">$2</em>');
+    // Dés et compétences en doré, hors des balises
+    s = s.split(/(<[^>]+>)/).map((p, i) => (i % 2 ? p : p.replace(RE_DE, '<span class="de">$1</span>'))).join('');
+    return s;
+  }
+
+  // ---------- Icônes ----------
+  const I = {
+    jouer: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+    silence: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+    note: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    voix: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+    cadenas: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    epee: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
+    fleche: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    persos: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
+    chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+    combat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/></svg>',
+    rencontre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
+    musiques: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    journal: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>',
+    bilan: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
+    calme: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+    tension: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>',
+    combatamb: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l10 10M14 14l2 2M15 18l3-3M20 4L10 14M10 14l-2 2M9 18l-3-3"/></svg>',
+    mystere: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    taverne: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h10v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M15 9h2a3 3 0 0 1 0 6h-2"/></svg>',
+    prevu: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+  };
+
+  // ---------- Rendu : accueil ----------
+  function rendreAccueil() {
+    const l = listePaquets();
+    const dernierId = localStorage.getItem(K.dernier);
+    const dernier = l.find((x) => x.id === dernierId) || l[0];
+    let rep = '';
+    if (dernier) {
+      const et = lireJ(K.etat(dernier.id), null);
+      let ligne = 'Pas encore commencé';
+      if (et) {
+        const p = lireJ(K.paquet(dernier.id), null);
+        let titreSc = '';
+        try { const ep = A.episode(p); const s = ep.scenes.find((x) => x.id === et.scene); if (s) titreSc = 'Scène ' + s.num + ' · ' + s.titre; } catch (e) {}
+        ligne = titreSc + ' · ' + depuis(et.maj);
+      }
+      rep = `<button class="reprendre" data-a="ouvrir" data-id="${esc(dernier.id)}">
+        <span class="lbl" style="color:#d8b865">Reprendre la séance en cours</span>
+        <span style="display:flex;flex-direction:column;gap:8px"><span class="ep">${esc(dernier.titre)}</span><span style="font-size:20px;color:#e6d8b8">${esc(ligne)}</span>
+        <span class="petit">Tout est gardé sur cet appareil : lecture, choix, combat ouvert.</span></span>
+        <span class="go" style="display:flex;align-items:center;gap:12px">${I.fleche}<span>Reprendre</span></span></button>`;
+    }
+    const msg = G.message ? `<div class="message ${G.message.type}" role="status">${esc(G.message.texte)}</div>` : '';
+    const eps = l.map((p) => `<div class="ligne-ep">
+        <button class="carte-ep" data-a="ouvrir" data-id="${esc(p.id)}"><b>${esc(p.titre)}</b><span>${p.scenes} scènes · ${p.fiches} fiches · importé ${depuis(p.importe)}</span></button>
+        ${G.suppr === p.id ? `<button class="btn rouge" data-a="supprimer" data-id="${esc(p.id)}">Toucher encore pour supprimer</button><button class="btn" data-a="annuler-suppr">Garder</button>` : `<button class="btn" data-a="supprimer" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.titre)}">${I.croix}</button>`}
+      </div>`).join('');
+    return `<div class="accueil">
+      <div><h1>L'Écran du MJ</h1><div class="sous">Nom provisoire · version ${VERSION} (dev)</div></div>
+      ${msg}
+      <div class="cols">
+        ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le paquet de ton épisode (fichier .json) avec le bouton à droite. Il reste sur cet appareil.</span><span></span></div>`}
+        <div class="liste">
+          ${dernier ? `<div class="duo">
+            <button class="grand-choix violet" data-a="repeter" data-id="${esc(dernier.id)}"><b>Répéter l'épisode</b><span>La veille : tout se parcourt, rien ne compte comme joué.</span></button>
+            <button class="grand-choix verdure" data-a="verifier" data-id="${esc(dernier.id)}"><b>Vérifier l'épisode</b><span>Ce qui manque dans les notes</span></button>
+          </div>` : ''}
+          <div class="lbl">${l.length ? 'Ou choisir un épisode' : 'Épisodes'}</div>
+          ${eps || '<div class="petit">Aucun épisode sur cet appareil.</div>'}
+          <label class="btn or plein" style="margin-top:6px">Importer un épisode (.json ou notes .md)<input type="file" class="cache" data-a="importer" accept=".json,.md,application/json,text/markdown,text/plain" multiple></label>
+          <div class="petit">${navigator.onLine === false ? 'Hors ligne : tout marche sauf la musique.' : 'En ligne.'} Les notes ne quittent jamais cet appareil.</div>
+        </div>
+      </div>
+    </div>`;
+  }
+  function depuis(t) {
+    if (!t) return '';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'à l\'instant';
+    if (m < 60) return 'il y a ' + m + ' min';
+    const h = Math.round(m / 60);
+    if (h < 24) return 'il y a ' + h + ' h';
+    const j = Math.round(h / 24);
+    return j === 1 ? 'hier' : 'il y a ' + j + ' jours';
+  }
+
+  // ---------- Rendu : séance ----------
+  function rendreRoute() {
+    const et = G.etat; const sc = scene(); const tp = temps();
+    const idx = G.ep.scenes.indexOf(sc);
+    const suivante = G.ep.scenes[idx + 1];
+    const scs = G.ep.scenes.map((s) => {
+      const cur = s.id === sc.id; const jouee = et.jouees.includes(s.id); const acouper = s.coupable && tp.retard && !jouee;
+      const estSuiv = suivante && s.id === suivante.id && !acouper;
+      const cls = cur ? 'encours' : estSuiv ? 'suivante' : acouper ? 'acouper' : jouee ? 'jouee' : s.coupable ? 'coupable' : '';
+      const sous = (cur ? 'En cours · ' + (tp.enSeance ? tp.scEcoule + ' / ' : '') : estSuiv ? 'Suivante · ' : jouee ? 'Jouée · ' : acouper ? 'À couper : tu es en retard · ' : s.coupable ? 'À couper si retard · ' : '') + (s.dureeMin ? s.dureeMin + ' min' : '');
+      return `<button class="sc ${cls}" data-a="aller" data-id="${esc(s.id)}" ${cur ? 'aria-current="step"' : ''}><span class="num">${jouee ? '✓' : s.num}</span><span class="t"><b>${esc(s.titre)}</b><span>${esc(sous)}</span></span></button>`;
+    }).join('');
+    const horloge = tp.enSeance
+      ? `<div class="horloge ${tp.retard ? 'retard' : ''}"><span style="flex:1">${tp.heure} · ${tp.delta >= 1 ? 'retard +' + tp.delta + ' min' : tp.delta <= -1 ? 'avance ' + -tp.delta + ' min' : 'à l\'heure'}</span>${G.repetition ? '<button class="btn" style="min-height:40px;font-size:13px;padding:0 8px" data-a="plus10">+10 min</button>' : ''}</div>`
+      : `<button class="debut" data-a="debut">▶ Début de séance<small>lance l'horloge : avance ou retard</small></button>`;
+    return `<div class="route-tete">
+        <button class="accueil-lien" data-a="accueil">‹ Accueil</button>
+        <div class="titre-ep">${esc(G.ep.titre)}</div>
+        ${G.repetition ? `<div class="repetition"><span style="flex:1">RÉPÉTITION<br><span style="font-weight:400">rien n'est gardé</span></span><button data-a="fin-repetition">Quitter</button></div>` : ''}
+        ${horloge}
+        <div class="mini">
+          <button data-a="annuler" ${G.hist.length ? '' : 'disabled'} aria-label="Annuler le dernier geste"><span style="font-size:18px">↶</span>Annuler</button>
+          <button data-a="nuit" aria-pressed="${et.nuit}" aria-label="Mode nuit"><span style="font-size:16px">☾</span>Nuit</button>
+          <button data-a="veille" aria-pressed="${et.ecranAllume}" aria-label="Garder l'écran allumé"><span style="font-size:16px">☀</span>${et.ecranAllume ? 'Allumé' : 'Écran'}</button>
+        </div>
+      </div>
+      <div class="scenes defile" data-garde="route">${scs}</div>`;
+  }
+
+  function rendreScene() {
+    const et = G.etat; const sc = scene();
+    const jouee = et.jouees.includes(sc.id);
+    const ZS = [1, 0.9, 0.8, 0.72];
+    const z = et.zoom || 0;
+    const som = [];
+    const ctx = { sc, n: 0, som };
+    const corps = sc.blocs.map((b, i) => bloc(b, sc.id + ':' + i, ctx)).join('');
+    const lieu = sc.lieu ? inl(sc.lieu) + ' · ' : '';
+    return `<main class="scene defile ${et.panneau === 'scene' ? '' : 'masque'}" data-garde="scene:${esc(sc.id)}" style="--zt:${ZS[z]}">
+      <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span></div>
+      <div class="scene-titre"><button class="rond" data-a="jouee" aria-pressed="${jouee}" aria-label="${jouee ? 'Scène jouée : toucher pour annuler' : 'Marquer la scène comme jouée'}">${jouee ? '✓' : ''}</button><h1>${esc(sc.titre)}</h1></div>
+      <div class="barre" data-barre>
+        <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
+        <div class="sep"></div>
+        <button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
+        ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
+      </div>
+      <div class="blocs">${corps}</div>
+    </main>`;
+  }
+
+  function bloc(b, cle, ctx) {
+    const et = G.etat;
+    switch (b.t) {
+      case 'titre': {
+        const id = 'sec-' + (ctx.n++);
+        if (b.niveau === 2) ctx.som.push({ id, t: b.texte });
+        return `<h3 class="b-titre n${b.niveau}" id="${id}">${inl(b.texte)}</h3>`;
+      }
+      case 'lire': case 'lirepj':
+        return `<section class="b-lire ${b.t === 'lirepj' ? 'pj' : ''}"><div class="lbl">${I.voix}<span>${b.t === 'lirepj' ? (b.aparte ? 'À dire à un seul joueur' : 'À lire à un seul joueur') : 'À lire à voix haute'}</span>${b.pour ? `<span class="pour">${esc(b.pour)}</span>` : ''}</div><p>${inl(b.texte)}</p></section>`;
+      case 'replique': {
+        const nom = b.fiche ? `<button class="nom" data-a="fiche" data-id="${esc(b.fiche)}">${esc(b.nom)}</button>` : `<span class="nom" style="display:inline-flex;align-items:center">${esc(b.nom)}</span>`;
+        return `<section class="b-rep"><div class="qui">${nom}${b.ton ? `<span class="ton">(${esc(b.ton)})</span>` : ''}</div><p>« ${inl(b.texte)} »${b.apres ? ' <span class="apres">' + inl(b.apres) + '</span>' : ''}</p></section>`;
+      }
+      case 'note':
+        return `<p class="b-note ${b.consigne ? 'consigne' : ''}">${inl(b.texte)}</p>`;
+      case 'puces':
+        return `<ul class="b-puces">${b.items.map((x) => `<li class="n${x.niveau || 0}">${inl(x.texte)}</li>`).join('')}</ul>`;
+      case 'secret': {
+        const vu = !!et.secrets[cle];
+        return `<button class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}"><div class="lbl">${I.cadenas}<span>Secret · MJ seul${vu ? '' : ' · touche pour voir'}</span></div><p>${inl(b.texte)}</p></button>`;
+      }
+      case 'musique': {
+        const cur = G.musique.courant;
+        const items = b.items.map((x, k) => {
+          if (x.action === 'note') return `<span class="moment">Musique : ${inl(b.texte || '')}</span>`;
+          const actif = cur && x.video && cur.video === x.video && G.musique.statut === 'lecture';
+          const lib = x.action === 'silence' ? 'Silence (fondu)' : x.action === 'continuer' ? (x.titre ? 'Continuer · ' + esc(x.titre) : 'Garder · ' + esc((ctx.sc && ctx.sc.prevu && ctx.sc.prevu.titre) || 'la musique en cours')) : 'Lancer · ' + esc(x.titre || 'morceau');
+          return `${x.moment ? `<span class="moment">${esc(x.moment)}</span>` : ''}<button class="cue ${x.action === 'silence' ? 'silence' : ''} ${actif ? 'joue' : ''}" data-a="cue" data-k="${esc(cle)}" data-i="${k}">${x.action === 'silence' ? I.silence : I.note}<span>${lib}${actif ? ' · en lecture' : ''}</span></button>`;
+        }).join('');
+        return `<div class="b-musique">${items}</div>`;
+      }
+      case 'tableau': return tableau(b, cle);
+      case 'cases': return `<div class="b-cases">${b.items.map((x, k) => { const on = !!et.cases[cle + '.' + k]; return `<button class="case" data-a="case" data-k="${esc(cle + '.' + k)}" aria-pressed="${on}">${on ? '✕' : esc(x)}</button>`; }).join('')}</div>`;
+      case 'combat':
+        return `<button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}">${I.epee}<span>Ouvrir le combat<span>${inl(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></span></button>`;
+      case 'branche': {
+        const ouvert = !!et.branches[cle];
+        return `<button class="branche" data-a="branche" data-k="${esc(cle)}" data-l="${esc(b.label)}" aria-expanded="${ouvert}"><span class="fl">${ouvert ? '▾' : '▸'}</span><span>Si : ${inl(b.label)}</span></button>` +
+          (ouvert ? `<div class="branche-corps">${b.blocs.map((x, k) => bloc(x, cle + '.' + k, ctx)).join('')}</div>` : '');
+      }
+      case 'ensuite': {
+        const suites = (b.suites || []).map((id) => { const s = G.ep.scenes.find((x) => x.id === id); return `<button class="btn" data-a="ensuite" data-id="${esc(id)}">Scène ${s.num} · ${esc(s.titre)}${s.coupable ? ' (à couper)' : ''}</button>`; });
+        if (!suites.length) suites.push(`<button class="btn or" data-a="fin-episode">Fin de l'épisode · bilan</button>`);
+        return `<div class="b-ensuite"><b>Ensuite</b>${I.fleche}${b.texte ? `<span>${inl(b.texte.replace(/\[\[[^\]]+\]\]\s*$/, '').replace(/[:\s]+$/, ''))}</span>` : ''}${suites.join('')}</div>`;
+      }
+      default: return '';
+    }
+  }
+
+  function tableau(b, cle) {
+    const et = G.etat;
+    const aCases = b.lignes.some((r) => r.some((c) => /☐/.test(c)));
+    const rangs = b.lignes.map((r, j) => {
+      const k = cle + '.' + j;
+      const cellules = r.map((c, ci) => {
+        if (!/☐/.test(c)) return `<td>${inl(c)}</td>`;
+        let n = 0;
+        const html = esc(c).replace(/☐/g, () => { const kk = k + '.' + ci + '.' + (n++); const on = !!et.cases[kk]; return `<button class="case" data-a="case" data-k="${esc(kk)}" aria-pressed="${on}" aria-label="Case">${on ? '✕' : ''}</button>`; });
+        return `<td>${html}</td>`;
+      }).join('');
+      if (aCases) return `<tr>${cellules}</tr>`;
+      const on = !!et.lignes[k];
+      return `<tr class="tap ${on ? 'allume' : ''}" data-a="ligne" data-k="${esc(k)}">${cellules}</tr>`;
+    }).join('');
+    return `<div class="b-tableau"><table>${b.entetes.length ? `<thead><tr>${b.entetes.map((h) => `<th scope="col">${inl(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${rangs}</tbody></table></div>`;
+  }
+
+  // ---------- Panneaux du centre ----------
+  function rendrePanneau() {
+    const p = G.etat.panneau;
+    if (p === 'scene') return '';
+    const retour = `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
+    const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, bilan: panneauBilan, verifier: panneauVerifier }[p];
+    return `<section class="panneau defile" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
+  }
+
+  function nouveauCombat(groupes) {
+    const et = G.etat;
+    const lignes = et.pj.map((n) => ({ id: 'pj:' + n, nom: n, pj: true, carte: '', marques: [] }));
+    let d6 = null;
+    groupes.forEach((g) => ajouterAdversaires(lignes, g.fiche, g.nombre, g.type));
+    groupes.forEach((g) => { const f = fiche(g.fiche); if (!d6 && f && f.combat.d6.length) d6 = f.id; });
+    return { round: 1, lignes, d6Fiche: d6, d6: null, ouvert: Date.now() };
+  }
+  function ajouterAdversaires(lignes, ficheId, nombre, typeNom) {
+    const f = fiche(ficheId);
+    if (!f) return;
+    const types = f.combat.types.length ? f.combat.types : [{ nom: null, force: f.combat.force || 3, nombre: 1 }];
+    const ty = types.find((t) => t.nom === typeNom) || types[0];
+    const baseNom = ty.nom || f.nom;
+    const deja = lignes.filter((l) => l.base === baseNom).length;
+    for (let i = 1; i <= nombre; i++) {
+      const n = deja + i;
+      lignes.push({ id: ficheId + ':' + baseNom + ':' + n + ':' + Date.now() % 100000, nom: baseNom + (nombre > 1 || deja ? ' ' + n : ''), base: baseNom, fiche: f.id, force: ty.force || 0, max: ty.force || 0, prot: f.combat.protection, naturelle: f.combat.naturelle, carte: '', marques: [] });
+    }
+  }
+  const MARQUES = ['à terre', 'agrippé', 'brisé', 'saigne', 'en feu', 'empoisonné'];
+  function panneauCombat(retour) {
+    const et = G.etat; const cb = et.combat;
+    if (!cb) return retour + `<h2>Combat</h2><p>Aucun combat ouvert.</p>${choixAdversaires('combat-creer')}`;
+    const tri = cb.lignes.slice().sort((a, b) => (a.carte === '' ? 99 : +a.carte) - (b.carte === '' ? 99 : +b.carte));
+    const cartes = ['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const lignes = tri.map((l) => {
+      const mort = !l.pj && l.force <= 0;
+      const marquesTous = MARQUES.concat(l.marques.filter((m) => !MARQUES.includes(m)));
+      return `<div class="cbt ${l.pj ? 'pj' : ''} ${mort ? 'mort' : ''}">
+        <select data-a="carte" data-id="${esc(l.id)}" aria-label="Carte d'initiative de ${esc(l.nom)}">${cartes.map((c) => `<option value="${c}" ${String(l.carte) === String(c) ? 'selected' : ''}>${c === '' ? '–' : c}</option>`).join('')}</select>
+        <div class="qui"><b>${esc(l.nom)}</b><span>${l.pj ? 'Personnage joueur' : mort ? 'Brisé' : (l.prot != null ? 'protection ' + l.prot + (l.naturelle ? ', naturelle' : '') : 'Force ' + l.max)}${l.marques.length ? ' · <span style="color:#ffd9ad">' + l.marques.map(esc).join(' · ') + '</span>' : ''}</span></div>
+        ${l.pj ? '' : `<div class="force"><button class="moins" data-a="force" data-id="${esc(l.id)}" data-d="-1" aria-label="Retirer 1 Force à ${esc(l.nom)}">−</button><b>${l.force} / ${l.max}</b><button class="plus" data-a="force" data-id="${esc(l.id)}" data-d="1" aria-label="Rendre 1 Force à ${esc(l.nom)}">+</button></div>`}
+        <button class="marque" data-a="marques-voir" data-id="${esc(l.id)}" aria-expanded="${G.ui.marquesDe === l.id}" aria-label="Marqueurs de ${esc(l.nom)}" style="min-width:52px;min-height:52px">${l.pj ? 'marqueurs ' : ''}▾</button>
+        ${G.ui.marquesDe === l.id ? `<div class="marques">${marquesTous.map((m) => `<button class="marque" data-a="marque" data-id="${esc(l.id)}" data-m="${esc(m)}" aria-pressed="${l.marques.includes(m)}">${esc(m)}</button>`).join('')}
+          ${G.ui.marqueLibre === l.id ? `<input class="champ" style="width:180px;min-height:40px" data-a="marque-libre" data-id="${esc(l.id)}" placeholder="ex. loup" aria-label="Marqueur libre"><button class="marque" data-a="marque-ok" data-id="${esc(l.id)}">OK</button>` : `<button class="marque" data-a="marque-ouvrir" data-id="${esc(l.id)}">＋ autre</button>`}
+          ${l.pj ? '' : `<button class="marque" data-a="retirer" data-id="${esc(l.id)}">retirer du combat</button>`}</div>` : ''}
+      </div>`;
+    }).join('');
+    const avecD6 = Array.from(new Set(cb.lignes.filter((l) => l.fiche && fiche(l.fiche) && fiche(l.fiche).combat.d6.length).map((l) => l.fiche)));
+    const fd = cb.d6Fiche && fiche(cb.d6Fiche);
+    const att = fd && cb.d6 ? fd.combat.d6.find((x) => x.n === cb.d6) : null;
+    return retour + `<div class="tete-panneau"><h2 style="margin:0">Combat</h2><button class="btn rouge" style="min-height:48px;font-size:15px" data-a="combat-fin">Terminer</button><span class="esp"></span>
+        <div class="rounds"><button class="carre" data-a="round" data-d="-1" aria-label="Round précédent">−</button><span class="r">Round ${cb.round}</span><button class="carre or" data-a="round" data-d="1" aria-label="Round suivant">+</button></div></div>
+      <div class="combat-grille"><div>
+      <div class="lbl" style="margin:16px 0 6px">Initiative · choisis le numéro de chaque carte, l'appli trie</div>
+      <div class="combattants">${lignes}</div></div><div class="combat-cote">
+      ${avecD6.length ? `<div class="encadre"><div style="font-size:18px;font-weight:700;color:#efe3c8">Attaque du monstre</div>
+        ${avecD6.length > 1 ? `<div class="onglets">${avecD6.map((id) => `<button data-a="d6-fiche" data-id="${esc(id)}" aria-pressed="${cb.d6Fiche === id}">${esc(fiche(id).nom)}</button>`).join('')}</div>` : `<div class="petit">${esc(fd ? fd.nom : '')}</div>`}
+        <div class="petit" style="margin-top:4px">Lance un D6, puis touche le résultat.</div>
+        <div class="d6">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-a="d6" data-n="${n}" aria-pressed="${cb.d6 === n}">${n}</button>`).join('')}</div>
+        ${att ? `<div class="attaque"><b>${inl(att.nom)}</b><div class="eff">${inl(att.effet)}</div>${att.narration ? `<div class="nar">${inl(att.narration)}</div>` : ''}</div>` : ''}
+      </div>` : ''}
+      <div class="encadre"><div style="font-size:17px;font-weight:700;margin-bottom:8px">Ajouter des adversaires</div>${choixAdversaires('combat-ajouter')}</div>
+</div></div>`;
+  }
+  function choixAdversaires(action) {
+    const options = Object.values(G.ep.fiches).filter((f) => f.combat.force != null || f.combat.d6.length).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    const opts = [];
+    options.forEach((f) => { (f.combat.types.length > 1 ? f.combat.types : [null]).forEach((t) => opts.push(`<option value="${esc(f.id + '|' + (t ? t.nom : ''))}">${esc(f.nom + (t ? ' · ' + t.nom : ''))}</option>`)); });
+    if (!opts.length) return '<p class="petit">Aucune fiche avec des stats de combat dans cet épisode.</p>';
+    return `<div class="ajout"><select data-a="ajout-fiche" aria-label="Adversaire">${opts.join('')}</select>
+      <select data-a="ajout-n" aria-label="Nombre">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16].map((n) => `<option ${G.ui.ajout.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <button class="btn or" data-a="${action}">${action === 'combat-creer' ? 'Ouvrir le combat' : 'Ajouter'}</button></div>`;
+  }
+
+  function panneauRencontre(retour) {
+    const et = G.etat;
+    const tables = G.ep.tables;
+    const ep = tables.filter((t) => t.episode && A.norm(t.episode).includes(A.norm(G.ep.episode).replace(/^episode\s*/, '')));
+    const terrain = tables.filter((t) => !ep.includes(t));
+    const dispo = ep.concat(terrain);
+    if (!dispo.length) return retour + `<h2>Rencontre aléatoire</h2><p>Cet épisode n'a pas de table de rencontres, ni de table de terrain dans le paquet.</p><p class="petit">Pour en avoir une : une note avec un tableau d6 (colonne 1 = le dé) et, pour un combat, « 2 × [[Fiche]] » dans la ligne.</p><div class="encadre">${choixAdversaires('combat-creer')}</div>`;
+    const tid = et.rencontre.table && dispo.some((t) => t.id === et.rencontre.table) ? et.rencontre.table : dispo[0].id;
+    const t = dispo.find((x) => x.id === tid);
+    const sel = et.rencontre.choix != null ? t.lignes[et.rencontre.choix] : null;
+    return retour + `<h2>Rencontre aléatoire</h2>
+      <div class="onglets">${dispo.map((x) => `<button data-a="r-table" data-id="${esc(x.id)}" aria-pressed="${x.id === tid}">${ep.includes(x) ? 'Épisode · ' : 'Terrain · '}${esc(x.nom)}</button>`).join('')}</div>
+      <div class="petit" style="margin-bottom:8px">Lance le dé, puis touche le résultat.</div>
+      <div style="display:flex;flex-direction:column;gap:8px">${t.lignes.map((l, i) => `<button class="ligne-choix" data-a="r-choix" data-i="${i}" aria-pressed="${et.rencontre.choix === i}"><span class="n">${esc(l.de)}</span><span>${inl(l.texte)}</span></button>`).join('')}</div>
+      ${sel && sel.groupes.length ? `<button class="b-combat" style="width:100%;margin-top:14px" data-a="r-combat">${I.epee}<span>Ouvrir le combat<span>${esc(sel.groupes.map((g) => g.nombre + ' × ' + g.fiche).join(', '))}</span></span></button>` : ''}`;
+  }
+
+  const AMB5 = [['calme', 'Calme', '#8fc0e0', 'calme'], ['tension', 'Tension', '#e8b84a', 'tension'], ['combat', 'Combat', '#ee7b6c', 'combatamb'], ['mystere', 'Mystère', '#b9a0ec', 'mystere'], ['taverne', 'Taverne', '#e0a066', 'taverne']];
+  function panneauMusiques(retour) {
+    const cur = G.musique.courant || {};
+    const prevus = [];
+    G.ep.scenes.forEach((s) => s.blocs.forEach(function f(b) { if (b.t === 'musique') b.items.forEach((x) => { if (x.video && !prevus.some((p) => p.video === x.video)) prevus.push(Object.assign({ scene: s.num }, x)); }); if (b.blocs) b.blocs.forEach(f); }));
+    const res = G.ep.reserve.map((r) => `<h3>${esc(r.nom)}</h3>
+      <div class="morceaux">${r.pioche ? `<button class="morceau" data-a="jouer-pioche" data-cle="${esc(r.cle)}" aria-pressed="${cur.liste === r.pioche.liste}"><b>Pioche · ${esc(r.pioche.titre)}</b><span>Playlist entière, à la suite</span></button>` : ''}
+      ${r.morceaux.map((m) => `<button class="morceau" data-a="jouer" data-v="${esc(m.video)}" data-t="${esc(m.titre)}" data-d="${m.debut || 0}" aria-pressed="${cur.video === m.video}"><b>${esc(m.titre)}</b><span>${esc(m.pour || '')}</span></button>`).join('')}</div>`).join('');
+    return retour + `<h2>Musiques</h2>
+      <p class="petit">${navigator.onLine === false ? 'Pas d\'Internet : la musique est indisponible, le reste de l\'appli marche.' : 'Un toucher lance le morceau, avec un fondu court. Il continue au changement de scène.'}</p>
+      <h3>Prévus dans l'épisode</h3><div class="morceaux">${prevus.map((m) => `<button class="morceau" data-a="jouer" data-v="${esc(m.video)}" data-t="${esc(m.titre)}" data-d="${m.debut || 0}" aria-pressed="${cur.video === m.video}"><b>${esc(m.titre)}</b><span>Scène ${m.scene}${m.moment ? ' · ' + esc(m.moment) : ''}</span></button>`).join('')}</div>
+      ${res || '<p class="petit">Pas de réserve dans ce paquet (elle vient du récapitulatif musical de l\'épisode).</p>'}
+      <h3>Un autre lien YouTube</h3><div class="ajout"><input class="champ" style="flex:1" data-a="lien-yt" placeholder="Colle un lien youtube.com ou youtu.be" aria-label="Lien YouTube"><button class="btn or" data-a="jouer-lien">Lancer</button></div>`;
+  }
+
+  function panneauJournal(retour) {
+    const et = G.etat;
+    return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, morts. Ajoute une note quand tu veux.</p>
+      <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
+      <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button></div>
+      <div class="journal">${et.journal.slice().reverse().map((l) => `<div class="jl ${esc(l.k.split(' ')[0])}"><span class="h">${esc(l.h)}</span><span class="k">${esc(l.k)}</span><span>${inl(l.t)}</span></div>`).join('') || '<p class="petit">Rien pour l\'instant.</p>'}</div>`;
+  }
+
+  function bilanMd() {
+    const et = G.etat;
+    const d = new Date();
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Mort', 'Morts'], ['Note', 'Notes']];
+    const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
+    const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
+    if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
+    return '## Bilan · ' + G.ep.titre + ' · ' + d.toLocaleDateString('fr-FR') + '\n\n' + (parties.join('\n') || '*Rien de noté.*\n');
+  }
+  function panneauBilan(retour) {
+    return retour + `<h2>Fin de séance</h2><p class="petit" style="margin:0 0 12px">Copie le bilan, puis colle-le dans Obsidian. L'appli n'écrit jamais dans ton coffre.</p>
+      <button class="btn or plein" style="min-height:72px;font-size:20px" data-a="copier-bilan">${G.ui.copie ? 'Copié ✓ · colle-le dans Obsidian' : 'Copier le bilan (Markdown)'}</button>
+      <pre class="md">${esc(bilanMd())}</pre>`;
+  }
+  function panneauVerifier(retour) {
+    const av = G.ep.avertissements;
+    return retour + `<h2>Vérifier l'épisode</h2><p class="petit" style="margin:0 0 12px">L'appli relit tes notes et signale ce qui lui manque pour mener la séance.</p>
+      ${av.length ? av.map((a) => `<div class="verif"><span class="i">⚠</span><span><b style="color:#efe3c8">${esc(a.q)}</b><br><span class="petit">${esc(a.o)}</span></span></div>`).join('') : '<div class="message ok">Rien à signaler : toutes les scènes ont leur musique, leurs fiches et leurs branches.</div>'}
+      ${av.length ? `<button class="btn vert plein" style="margin-top:10px" data-a="copier-verif">${G.ui.copieVerif ? 'Copié ✓ · colle-le dans « 00.À compléter - Écran du MJ »' : 'Copier la liste pour la boîte aux lettres'}</button>` : ''}
+      <h3>Ajustements reçus du projet Jeu de rôle</h3>
+      ${G.ep.ajustements.length ? `<ul class="b-puces">${G.ep.ajustements.map((l) => `<li>${inl(l)}</li>`).join('')}</ul>` : '<p class="petit">Aucun dans ce paquet.</p>'}
+      <h3>Contenu du paquet</h3><p class="petit">${G.ep.scenes.length} scènes, ${Object.keys(G.ep.fiches).length} fiches, ${G.ep.reserve.length} ambiances en réserve. Importé ${depuis((listePaquets().find((p) => p.id === G.ep.id) || {}).importe)}.</p>
+      <label class="btn plein">Ajouter ou mettre à jour des notes de cet épisode<input type="file" class="cache" data-a="importer" accept=".json,.md,application/json,text/markdown,text/plain" multiple></label>`;
+  }
+
+  // ---------- Colonne de droite : fiche, personnages, recherche ----------
+  function rendreFiche() {
+    const et = G.etat;
+    const tabs = et.recents.filter((id) => fiche(id)).map((id) => `<button role="tab" data-a="fiche" data-id="${esc(id)}" aria-selected="${et.fiche === id}">${esc(fiche(id).nom)}</button>`).join('');
+    let corps = '';
+    if (et.fiche && fiche(et.fiche)) {
+      const f = fiche(et.fiche);
+      const stats = [];
+      if (f.combat.types.length && f.combat.force != null) stats.push(f.combat.types.map((t) => (t.nom ? t.nom + ' ' : '') + 'Force ' + t.force + (t.nombre > 1 ? ' (' + t.nombre + ')' : '')).join(' · ') + (f.combat.protection != null ? ' · protection ' + f.combat.protection : ''));
+      corps = `<button class="btn plein" data-a="fermer-fiche">${I.croix}<span>Fermer la fiche</span></button>
+        <div class="lbl" style="margin-top:14px">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
+        <h2>${esc(f.nom)}</h2>
+        ${f.accroche ? `<p class="accroche">${inl(f.accroche)}</p>` : ''}
+        ${f.cles.map((k) => `<div class="cle ${k.secret ? 'secret' : ''}"><div class="lbl">${esc(k.label)}</div><div>${inl(k.valeur)}</div></div>`).join('')}
+        ${stats.length ? `<div class="cle"><div class="lbl">Combat</div><div>${esc(stats.join(' '))}</div></div>` : ''}
+        <div class="blocs">${f.blocs.map((b, i) => bloc(b, 'f:' + f.id + ':' + i, { sc: null, n: 1000, som: [] })).join('')}</div>`;
+    } else {
+      const mode = et.cote;
+      const q = A.norm(et.requete || '');
+      let liste = [];
+      let titre = 'Dans cette scène';
+      if (mode === 'chercher' && q.length >= 2) {
+        titre = 'Résultats';
+        liste = Object.values(G.ep.fiches).filter((f) => [f.nom, f.id].concat(f.alias).some((n) => A.norm(n).includes(q))).map((f) => f.id);
+      } else {
+        titre = mode === 'persos' ? 'Fiches de la scène' : 'Dans cette scène';
+        liste = scene().fiches.slice();
+        if (mode === 'chercher') { titre = 'Résultats'; }
+      }
+      const scenesTrouvees = mode === 'chercher' && q.length >= 2 ? G.ep.scenes.filter((s) => A.norm(s.titre).includes(q)) : [];
+      corps = `${mode === 'chercher' ? `<label for="cherche" class="lbl" style="display:block;margin-bottom:6px">Chercher un nom</label><input id="cherche" class="champ" data-a="requete" value="${esc(et.requete || '')}" placeholder="3 lettres suffisent" autocomplete="off">` : ''}
+        ${mode === 'persos' ? tablePj() : ''}
+        <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px"><span class="lbl">${titre}</span><button class="btn" style="min-height:44px;font-size:15px" data-a="fermer-fiche">Fermer</button></div>
+        <div data-resultats>${resultats(liste, scenesTrouvees)}</div>`;
+    }
+    return `${tabs ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}</div>` : ''}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>`;
+  }
+  function resultats(liste, scenesTrouvees) {
+    return (liste.map((id) => fiche(id)).filter(Boolean).map((f) => `<button class="perso" data-a="fiche" data-id="${esc(f.id)}"><b>${esc(f.nom)}</b><span>${esc(f.type || '')}</span></button>`).join('') +
+      (scenesTrouvees || []).map((s) => `<button class="perso" data-a="aller" data-id="${esc(s.id)}"><b>Scène ${s.num} · ${esc(s.titre)}</b><span>scène</span></button>`).join('')) || '<p class="petit">Rien.</p>';
+  }
+  function tablePj() {
+    const et = G.etat;
+    return `<div class="lbl" style="margin:4px 0 6px">La table · PJ et joueurs</div>
+      ${et.pj.map((n, i) => `<div class="table-pj"><b>${esc(n)}</b><input value="${esc(et.joueurs[n] || '')}" data-a="joueur" data-n="${esc(n)}" placeholder="joueur ou joueuse" aria-label="Joueur de ${esc(n)}"><button data-a="pj-retirer" data-i="${i}" aria-label="Retirer ${esc(n)} de la table">${I.croix}</button></div>`).join('')}
+      <div class="ajout"><input class="champ" style="flex:1;min-height:48px" data-a="pj-nom" placeholder="Ajouter un PJ" aria-label="Nom du PJ à ajouter"><button class="btn" data-a="pj-ajouter">Ajouter</button></div>`;
+  }
+
+  // ---------- Bandeau du bas ----------
+  function rendreBandeau() {
+    const et = G.etat; const mu = G.musique; const cur = mu.courant;
+    const lecture = mu.statut === 'lecture' || mu.statut === 'chargement';
+    const statuts = { arret: 'Touche lecture pour démarrer', chargement: 'Chargement…', lecture: 'En lecture', pause: 'En pause', silence: 'Silence', horsligne: 'Pas d\'Internet : musique indisponible', bloque: 'Touche lecture pour lancer le son', erreur: 'Erreur' };
+    const sc = scene();
+    const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
+    const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
+    const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
+    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau;
+    const outils = [['route', 'Route', 'tel'], ['persos', 'Persos'], ['chercher', 'Chercher'], ['combat', 'Combat'], ['rencontre', 'Rencontre'], ['musiques', 'Musiques'], ['journal', 'Journal'], ['bilan', 'Fin']];
+    const ambCle = cur && cur.amb;
+    return `<button class="lecture" data-a="lecture" aria-label="${lecture ? 'Pause' : 'Lecture'}">${lecture ? I.pause : I.jouer}</button>
+      <button class="silence" data-a="silence" aria-label="Silence (fondu)">${I.silence}<span>Silence</span></button>
+      <div class="morceau-en-cours" aria-live="polite"><b>${esc(cur ? cur.titre || 'Morceau' : (sc.prevu ? 'Prévu : ' + sc.prevu.titre : 'Aucune musique'))}</b><span style="color:${couleur}">${esc(txtStatut)}</span></div>
+      <div class="vsep"></div>
+      <div class="outils" role="group" aria-label="Outils">${outils.map(([id, lib, tel]) => `<button class="outil ${tel || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : actId === id}">${I[id]}<span>${lib}</span></button>`).join('')}</div>
+      <div class="vsep"></div>
+      <div class="ambiances" role="group" aria-label="Ambiances">${AMB5.map(([cle, lib, c, ic]) => { const r = G.ep.reserve.find((x) => x.cle === cle); return `<button class="amb" style="--c:${c}" data-a="ambiance" data-cle="${cle}" aria-pressed="${ambCle === cle}" ${r ? '' : 'disabled'}>${I[ic]}<span>${lib}</span></button>`; }).join('')}
+        <button class="amb" style="--c:#ece4d6" data-a="prevu" aria-label="Revenir au morceau prévu" ${sc.prevu ? '' : 'disabled'}>${I.prevu}<span>Prévu</span></button></div>`;
+  }
+
+  // ---------- Rendu général (garde les positions de défilement) ----------
+  function rendre(nouveau) {
+    const app = $('#app');
+    const pos = {};
+    app.querySelectorAll('[data-garde]').forEach((el) => { pos[el.dataset.garde] = el.scrollTop; });
+    const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.a : null;
+    document.body.classList.toggle('sur-accueil', G.ecran === 'accueil');
+    const lect = $('#lecteur');
+    if (G.ecran === 'accueil' || !G.ep) {
+      app.className = '';
+      app.innerHTML = rendreAccueil();
+      lect.classList.toggle('cache-accueil', !lect.classList.contains('actif'));
+      lect.style.bottom = '12px';
+      return;
+    }
+    lect.classList.remove('cache-accueil');
+    lect.style.bottom = '';
+    const et = G.etat;
+    const aside = !!(et.fiche || et.cote);
+    app.className = et.nuit ? 'nuit' : '';
+    app.innerHTML = `<div class="seance ${aside ? 'avec-fiche' : ''} ${G.ui.voirRoute ? 'voir-route' : ''}">
+      <nav class="route" aria-label="Route de l'épisode">${rendreRoute()}</nav>
+      <div class="centre">${rendreScene()}${rendrePanneau()}</div>
+      ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
+      <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
+    </div>`;
+    app.querySelectorAll('[data-garde]').forEach((el) => {
+      const k = el.dataset.garde;
+      if (pos[k] != null && !nouveau) el.scrollTop = pos[k];
+      else if (k.startsWith('scene:') && et.defil[scene().id] != null) el.scrollTop = et.defil[scene().id];
+    });
+    const cur = app.querySelector('.sc.encours');
+    if (cur && nouveau) cur.scrollIntoView({ block: 'nearest' });
+    if (focus === 'requete') { const i = $('#cherche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    surlignerSommaire();
+  }
+  function majBandeau() { const f = $('footer.bandeau'); if (f && G.ep) f.innerHTML = rendreBandeau(); }
+
+  // Sommaire : la partie en cours est surlignée pendant le défilement
+  function surlignerSommaire() {
+    const main = $('main.scene');
+    if (!main) return;
+    const titres = Array.from(main.querySelectorAll('h3.b-titre.n2'));
+    const barre = main.querySelector('[data-barre]');
+    const haut = main.getBoundingClientRect().top + (barre ? barre.offsetHeight : 60) + 10;
+    let ici = 'haut';
+    titres.forEach((h) => { if (h.getBoundingClientRect().top <= haut + 4) ici = h.id; });
+    main.querySelectorAll('.puce-som').forEach((p) => p.classList.toggle('ici', p.dataset.id === ici));
+    const actif = main.querySelector('.puce-som.ici');
+    if (actif && barre) { const r = actif.getBoundingClientRect(); const rb = barre.getBoundingClientRect(); if (r.right > rb.right || r.left < rb.left + 60) barre.scrollLeft += r.left - rb.left - 70; }
+  }
+
+  // ---------- Musique ----------
+  function jouerMorceau(m) { M.jouer(m); }
+  function jouerAmbiance(cle) {
+    const r = G.ep.reserve.find((x) => x.cle === cle);
+    if (!r) return;
+    if (r.pioche) M.jouer({ liste: r.pioche.liste, titre: 'Pioche · ' + r.pioche.titre, amb: cle });
+    else if (r.morceaux.length) M.jouerFile(r.morceaux.map((m) => ({ video: m.video, titre: m.titre, debut: m.debut, amb: cle, boucle: false })));
+  }
+  M.surChangement((e) => {
+    // Une playlist « Pioche » qui ne marche pas : on enchaîne les morceaux de réserve de la même ambiance.
+    if (e.erreurCode && e.courant && e.courant.liste && e.courant.amb && G.ep) {
+      const r = G.ep.reserve.find((x) => x.cle === e.courant.amb);
+      if (r && r.morceaux.length) { M.jouerFile(r.morceaux.map((m) => ({ video: m.video, titre: m.titre + ' (réserve)', debut: m.debut, amb: r.cle, boucle: false }))); return; }
+    }
+    const avant = G.musique.statut;
+    G.musique = e;
+    if (G.ecran === 'seance') { majBandeau(); if (avant !== e.statut) majCues(); }
+  });
+  function majCues() {
+    // Met à jour l'état « en lecture » des boutons de musique sans redessiner la scène
+    document.querySelectorAll('.cue').forEach((b) => {
+      const item = trouverCue(b.dataset.k, +b.dataset.i);
+      const cur = G.musique.courant;
+      const actif = item && cur && item.video && cur.video === item.video && G.musique.statut === 'lecture';
+      b.classList.toggle('joue', !!actif);
+    });
+  }
+  function trouverBloc(cle) {
+    const i = cle.lastIndexOf(':');
+    const id = cle.slice(0, i); const chemin = cle.slice(i + 1);
+    let racineBlocs = null;
+    if (id.startsWith('f:')) { const f = fiche(id.slice(2)); racineBlocs = f && f.blocs; } else { const sc = G.ep.scenes.find((s) => s.id === id); racineBlocs = sc && sc.blocs; }
+    if (!racineBlocs) return null;
+    let b = { blocs: racineBlocs };
+    for (const n of chemin.split('.')) { b = b.blocs ? b.blocs[+n] : null; if (!b) return null; }
+    return b;
+  }
+  function trouverCue(cle, i) { const b = trouverBloc(cle); return b && b.items ? b.items[i] : null; }
+
+  // ---------- Actions ----------
+  function allerScene(id, marquer) {
+    faire((et) => {
+      const sc = scene();
+      if (marquer && !et.jouees.includes(sc.id)) { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); }
+      et.scene = id; et.panneau = 'scene'; et.debutScene = Date.now(); et.fiche = null; et.cote = null;
+    });
+    G.ui.voirRoute = false;
+    const main = $('main.scene'); if (main) main.scrollTop = G.etat.defil[id] || 0;
+    rendre();
+  }
+  function ouvrirFiche(id) {
+    faire((et) => { et.recents = et.recents.filter((x) => x !== id).concat(id).slice(-3); et.fiche = id; }, { hist: false });
+  }
+  const ACT = {
+    ouvrir: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); },
+    repeter: (el) => { G.message = null; ouvrirEpisode(el.dataset.id, true); },
+    verifier: (el) => { ouvrirEpisode(el.dataset.id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); },
+    'fin-repetition': () => { localStorage.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.ecran = 'accueil'; G.ep = null; M.silence(); rendre(); },
+    supprimer: (el) => {
+      const id = el.dataset.id;
+      if (G.suppr !== id) { G.suppr = id; rendre(); return; }
+      localStorage.removeItem(K.paquet(id)); localStorage.removeItem(K.etat(id)); localStorage.removeItem(K.etat(id, true));
+      ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
+      if (localStorage.getItem(K.dernier) === id) localStorage.removeItem(K.dernier);
+      G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
+    },
+    'annuler-suppr': () => { G.suppr = null; rendre(); },
+    accueil: () => { sauver(); G.ecran = 'accueil'; G.message = null; rendre(); },
+    aller: (el) => allerScene(el.dataset.id, false),
+    ensuite: (el) => allerScene(el.dataset.id, true),
+    'fin-episode': () => faire((et) => { const sc = scene(); if (!et.jouees.includes(sc.id)) { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } et.panneau = 'bilan'; }),
+    jouee: () => faire((et) => { const sc = scene(); if (et.jouees.includes(sc.id)) { et.jouees = et.jouees.filter((x) => x !== sc.id); et.journal = et.journal.filter((l) => !(l.k === 'Scène jouée' && l.t.startsWith('Scène ' + sc.num + ' '))); } else { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } }),
+    debut: () => { faire((et) => { et.debut = Date.now(); et.debutScene = Date.now(); et.offset = 0; et.jouesAvantDebut = et.jouees.slice(); et.ecranAllume = true; noter('Début', 'Début de séance'); }); M.ecranAllume(true); },
+    plus10: () => faire((et) => { et.offset += 10; }),
+    annuler: () => { const h = G.hist.pop(); if (!h) return; G.etat = JSON.parse(h); sauver(); rendre(); },
+    nuit: () => faire((et) => { et.nuit = !et.nuit; }, { hist: false }),
+    veille: () => { faire((et) => { et.ecranAllume = !et.ecranAllume; }, { hist: false }); M.ecranAllume(G.etat.ecranAllume); },
+    zoom: (el) => faire((et) => { et.zoom = Math.max(0, Math.min(3, (et.zoom || 0) + +el.dataset.d)); }, { hist: false }),
+    saut: (el) => {
+      const main = $('main.scene'); const cible = document.getElementById(el.dataset.id);
+      if (!main || !cible) return;
+      const barre = main.querySelector('[data-barre]');
+      const top = el.dataset.id === 'haut' ? 0 : main.scrollTop + cible.getBoundingClientRect().top - main.getBoundingClientRect().top - (barre ? barre.offsetHeight : 60) - 6;
+      main.scrollTo({ top: Math.max(0, top) });
+    },
+    secret: (el) => faire((et) => { et.secrets[el.dataset.k] = !et.secrets[el.dataset.k]; }, { hist: false }),
+    branche: (el) => faire((et) => {
+      const k = el.dataset.k;
+      if (et.branches[k]) { delete et.branches[k]; et.journal = et.journal.filter((l) => l.cle !== k); }
+      else { et.branches[k] = hhmm(Date.now()); noter('Choix', 'Scène ' + scene().num + ' · ' + el.dataset.l, k); }
+    }),
+    case: (el, ev) => { ev.stopPropagation(); faire((et) => { et.cases[el.dataset.k] = !et.cases[el.dataset.k]; }); },
+    ligne: (el) => faire((et) => { et.lignes[el.dataset.k] = !et.lignes[el.dataset.k]; }),
+    cue: (el) => {
+      const x = trouverCue(el.dataset.k, +el.dataset.i);
+      if (!x) return;
+      if (x.action === 'silence') M.silence();
+      else if (x.action === 'continuer') { const p = x.video ? { video: x.video, titre: x.titre, debut: x.debut } : scene().prevu; if (p && p.liste && !p.video) jouerMorceau(p); else M.continuer(p || null); }
+      else jouerMorceau({ video: x.video, liste: x.liste, titre: x.titre, debut: x.debut });
+    },
+    lecture: () => { const sc = scene(); if (!M.courant() && sc.prevu) jouerMorceau(sc.prevu); else M.basculer(); },
+    silence: () => M.silence(),
+    prevu: () => { const p = scene().prevu; if (p) jouerMorceau(p); },
+    ambiance: (el) => jouerAmbiance(el.dataset.cle),
+    'jouer-pioche': (el) => jouerAmbiance(el.dataset.cle),
+    jouer: (el) => jouerMorceau({ video: el.dataset.v, titre: el.dataset.t, debut: +el.dataset.d || 0 }),
+    'jouer-lien': () => { const v = ($('[data-a="lien-yt"]') || {}).value || ''; const id = A.idYoutube(v); const li = A.idListe(v); if (id) jouerMorceau({ video: id, titre: 'Lien collé' }); else if (li) jouerMorceau({ liste: li, titre: 'Playlist collée' }); },
+    outil: (el) => {
+      const p = el.dataset.p;
+      if (p === 'route') { G.ui.voirRoute = !G.ui.voirRoute; rendre(); return; }
+      G.ui.voirRoute = false;
+      faire((et) => {
+        if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
+        if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) et.combat = nouveauCombat(b.groupes); }
+        et.panneau = et.panneau === p ? 'scene' : p;
+        if (window.innerWidth < 1000) { et.fiche = null; et.cote = null; }
+      }, { hist: false });
+      G.ui.copie = false; G.ui.copieVerif = false;
+    },
+    panneau: (el) => faire((et) => { et.panneau = el.dataset.p; }, { hist: false }),
+    fiche: (el) => ouvrirFiche(el.dataset.id),
+    'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
+    'combat-bloc': (el) => faire((et) => { const b = trouverBloc(el.dataset.k); if (!et.combat) et.combat = nouveauCombat(b.groupes); else b.groupes.forEach((g) => { if (!et.combat.lignes.some((l) => l.fiche === g.fiche)) ajouterAdversaires(et.combat.lignes, g.fiche, g.nombre); }); et.panneau = 'combat'; noter('Combat', 'Scène ' + scene().num + ' · ' + b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ')); }),
+    'combat-creer': () => { const v = lireAjout(); if (!v) return; faire((et) => { et.combat = nouveauCombat([v]); et.panneau = 'combat'; noter('Combat', v.nombre + ' × ' + fiche(v.fiche).nom); }); },
+    'combat-ajouter': () => { const v = lireAjout(); if (!v) return; faire((et) => { ajouterAdversaires(et.combat.lignes, v.fiche, v.nombre, v.type); if (!et.combat.d6Fiche && fiche(v.fiche).combat.d6.length) et.combat.d6Fiche = v.fiche; }); },
+    'combat-fin': () => faire((et) => { noter('Combat', 'Combat terminé, round ' + et.combat.round); et.combat = null; et.panneau = 'scene'; }),
+    round: (el) => faire((et) => { et.combat.round = Math.max(1, et.combat.round + +el.dataset.d); et.combat.d6 = null; }),
+    force: (el) => faire((et) => {
+      const l = et.combat.lignes.find((x) => x.id === el.dataset.id); if (!l) return;
+      const avant = l.force;
+      l.force = Math.max(0, Math.min(l.max, l.force + +el.dataset.d));
+      if (avant > 0 && l.force === 0) noter('Mort', l.nom + ' (round ' + et.combat.round + ')', 'mort:' + l.id);
+      if (avant === 0 && l.force > 0) et.journal = et.journal.filter((j) => j.cle !== 'mort:' + l.id);
+    }),
+    marque: (el) => faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); const m = el.dataset.m; l.marques = l.marques.includes(m) ? l.marques.filter((x) => x !== m) : l.marques.concat(m); }),
+    'marques-voir': (el) => { G.ui.marquesDe = G.ui.marquesDe === el.dataset.id ? null : el.dataset.id; G.ui.marqueLibre = null; rendre(); },
+    'marque-ouvrir': (el) => { G.ui.marqueLibre = el.dataset.id; rendre(); const i = $('[data-a="marque-libre"]'); if (i) i.focus(); },
+    'marque-ok': (el) => { const i = $('[data-a="marque-libre"]'); const v = i && i.value.trim(); G.ui.marqueLibre = null; if (!v) { rendre(); return; } faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); if (!l.marques.includes(v)) l.marques.push(v); }); },
+    retirer: (el) => faire((et) => { et.combat.lignes = et.combat.lignes.filter((x) => x.id !== el.dataset.id); }),
+    'd6-fiche': (el) => faire((et) => { et.combat.d6Fiche = el.dataset.id; et.combat.d6 = null; }, { hist: false }),
+    d6: (el) => faire((et) => { const n = +el.dataset.n; et.combat.d6 = et.combat.d6 === n ? null : n; }, { hist: false }),
+    'r-table': (el) => faire((et) => { et.rencontre = { table: el.dataset.id, choix: null }; }, { hist: false }),
+    'r-choix': (el) => faire((et) => { et.rencontre.choix = +el.dataset.i; }, { hist: false }),
+    'r-combat': () => faire((et) => {
+      const tables = G.ep.tables; const t = tables.find((x) => x.id === et.rencontre.table) || tables[0]; const l = t.lignes[et.rencontre.choix];
+      const groupes = l.groupes.map((g) => ({ fiche: G.ep.index[A.norm(g.fiche)], nombre: g.nombre })).filter((g) => g.fiche);
+      et.combat = nouveauCombat(groupes); et.panneau = 'combat'; noter('Rencontre', t.nom + ' · ' + l.texte);
+    }),
+    'ajouter-note': () => { const i = $('#note-rapide'); const v = i && i.value.trim(); if (!v) return; faire(() => noter('Note', v)); const j = $('#note-rapide'); if (j) j.focus(); },
+    'copier-bilan': () => { copier(bilanMd()); G.ui.copie = true; rendre(); },
+    'copier-verif': () => { copier('## Épisode ' + G.ep.episode.replace(/^Épisode\s*/i, '') + '\n' + G.ep.avertissements.map((a) => '- [ ] ' + a.q + ' (' + a.o + ')').join('\n')); G.ui.copieVerif = true; rendre(); },
+    'pj-retirer': (el) => faire((et) => { et.pj.splice(+el.dataset.i, 1); }),
+    'pj-ajouter': () => { const i = $('[data-a="pj-nom"]'); const v = i && i.value.trim(); if (!v) return; faire((et) => { if (!et.pj.includes(v)) et.pj.push(v); }); },
+  };
+  function premierCombat(blocs) { for (const b of blocs) { if (b.t === 'combat') return b; if (b.blocs) { const r = premierCombat(b.blocs); if (r) return r; } } return null; }
+  function lireAjout() {
+    const s = $('[data-a="ajout-fiche"]'); const n = $('[data-a="ajout-n"]');
+    if (!s) return null;
+    const [id, type] = s.value.split('|');
+    G.ui.ajout = { fiche: s.value, n: +n.value };
+    return { fiche: id, nombre: +n.value || 1, type: type || undefined };
+  }
+  function copier(txt) {
+    try { navigator.clipboard.writeText(txt); return; } catch (e) {}
+    const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove();
+  }
+
+  // Délégation des événements
+  document.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-a]');
+    if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'file')) return;
+    if (el.tagName === 'INPUT' && el.type === 'file') return;
+    const f = ACT[el.dataset.a];
+    if (f) { if (el.tagName === 'LABEL') return; f(el, ev); }
+  });
+  document.addEventListener('change', (ev) => {
+    const el = ev.target;
+    if (!el.dataset) return;
+    if (el.dataset.a === 'importer' && el.files && el.files.length) { importer(el.files); el.value = ''; }
+    if (el.dataset.a === 'carte') faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); l.carte = el.value === '' ? '' : +el.value; });
+    if (el.dataset.a === 'joueur') { G.etat.joueurs[el.dataset.n] = el.value; sauver(); }
+  });
+  document.addEventListener('input', (ev) => {
+    const el = ev.target;
+    if (el.dataset && el.dataset.a === 'requete') {
+      G.etat.requete = el.value; sauver();
+      const q = A.norm(el.value);
+      const box = $('[data-resultats]');
+      if (box) {
+        const liste = q.length >= 2 ? Object.values(G.ep.fiches).filter((f) => [f.nom, f.id].concat(f.alias).some((n) => A.norm(n).includes(q))).map((f) => f.id) : scene().fiches;
+        box.innerHTML = resultats(liste, q.length >= 2 ? G.ep.scenes.filter((s) => A.norm(s.titre).includes(q)) : []);
+      }
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || !ev.target.dataset) return;
+    const a = ev.target.dataset.a;
+    if (a === 'note') ACT['ajouter-note']();
+    if (a === 'marque-libre') ACT['marque-ok'](ev.target);
+    if (a === 'pj-nom') ACT['pj-ajouter']();
+    if (a === 'lien-yt') ACT['jouer-lien']();
+  });
+  // Défilement : on garde la position de lecture de chaque scène
+  let minuterieDefil = null;
+  document.addEventListener('scroll', (ev) => {
+    const el = ev.target;
+    if (!el.matches || !el.matches('main.scene')) return;
+    surlignerSommaire();
+    clearTimeout(minuterieDefil);
+    minuterieDefil = setTimeout(() => { if (G.etat) { G.etat.defil[scene().id] = Math.round(el.scrollTop); sauver(); } }, 400);
+  }, true);
+  window.addEventListener('pagehide', sauver);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
+  window.addEventListener('online', () => rendre());
+  window.addEventListener('offline', () => rendre());
+  setInterval(() => { if (G.ecran === 'seance' && G.etat && G.etat.debut) { const r = $('nav.route'); if (r) { const p = r.querySelector('[data-garde]'); const y = p ? p.scrollTop : 0; r.innerHTML = rendreRoute(); const q = r.querySelector('[data-garde]'); if (q) q.scrollTop = y; } } }, 30000);
+
+  // ---------- Démarrage ----------
+  M.init($('#lecteur'));
+  G.musique = M.etat();
+  const dernier = localStorage.getItem(K.dernier);
+  const params = new URLSearchParams(location.search);
+  if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.__ecran = G; // pour les tests
+})();
