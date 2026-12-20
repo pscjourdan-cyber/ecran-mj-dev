@@ -1,0 +1,16 @@
+{
+  "name": "L'Écran du MJ (dev)",
+  "short_name": "Écran MJ",
+  "start_url": "./?reprendre",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#100d0b",
+  "theme_color": "#100d0b",
+  "lang": "fr",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

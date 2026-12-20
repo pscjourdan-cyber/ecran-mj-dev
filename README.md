@@ -1,7 +1,27 @@
 # L'Écran du MJ (dev)
 
-Application de séance pour MJ, en développement.
+Application de séance pour MJ (PWA installable, pensée pour une tablette Android en paysage).
 
-**Ce dépôt contient uniquement du code.** Aucune fiche de campagne, aucun texte ni image tirés des livres.
+**Ce dépôt contient uniquement du code.** Aucune fiche de campagne, aucun texte, nom ou lien de musique tiré des notes du MJ, aucun texte ni image des livres.
+Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé sur l'appareil. Il reste dans la mémoire du navigateur et ne doit jamais être versé ici (voir `.gitignore`).
 
-- `test/` : page de test v0 (lecteur YouTube, fichier audio, ouverture d'un dossier local).
+## Ce qu'il y a
+- `index.html`, `css/`, `js/`, `sw.js`, `manifest.webmanifest` : l'appli (version 1).
+  - `js/analyse.js` lit les notes Obsidian selon les conventions du MJ (citations = à lire, `[[Nom]] : « … »` = réplique, `### Si : …` = branche, `**MUSIQUE** : …`, `**COMBAT** : n × [[Fiche]]`, `**Ensuite** →`, 🔒, `## MJ seulement`, tables `Attaques (d6)`).
+  - `js/musique.js` isole tout ce qui touche à YouTube (lecteur visible 200 × 200, fondus, reprise, boucle, Silence, écran allumé).
+  - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, bilan, vérification).
+- `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
+- `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
+- `test/` : la page de test v0 (musique et dossier).
+- `polices/` : Cinzel, Alegreya, Alegreya Sans (licence SIL OFL, fichiers `OFL-*.txt`), pour marcher hors ligne.
+
+## Fabriquer un paquet
+```
+node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/Épisode N" \
+  --fiches "<coffre>/Général" --boite "<coffre>/…/00.À compléter - Écran du MJ.md" --pj "Nom1,Nom2" --sortie episode-n.json
+```
+L'appli sait aussi importer directement les notes `.md` d'un épisode (fiche de route comprise), puis des fiches en plus.
+
+## Règles
+- L'appli n'écrit jamais dans le coffre. Le bilan se copie en Markdown.
+- Hors ligne, tout marche sauf la musique. L'état de la séance est enregistré à chaque geste.
