@@ -102,9 +102,11 @@ main.scene.masque { visibility: hidden; }
 /* Les blocs d'une scène */
 .b-titre { margin: 10px 0 0; font-family: var(--titre); font-size: calc(21px * var(--zt)); color: var(--or); scroll-margin-top: 72px; }
 .b-titre.n3 { font-size: calc(18px * var(--zt)); }
-.b-lire { border: 3px double #a8873f; background: #221b12; border-radius: 6px; padding: 14px 22px 16px; }
-.b-lire .lbl { display: flex; align-items: center; gap: 8px; color: #d8b865; margin-bottom: 6px; }
-.b-lire .pour { background: var(--or); color: #1a140c; border-radius: 8px; padding: 2px 10px; letter-spacing: 1px; font-size: 15px; text-transform: none; }
+.b-lire { position: relative; border: 3px double #a8873f; background: #221b12; border-radius: 6px; padding: 14px 22px 16px; margin-top: 4px; }
+.b-lire .pastille { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; border-radius: 50%; background: var(--fond); border: 1.5px solid #a8873f; color: #d8b865; display: flex; align-items: center; justify-content: center; }
+.b-lire .pastille svg { width: 15px; height: 15px; }
+.b-lire .pour { position: absolute; top: -12px; right: 14px; background: var(--fond); color: #e0a868; border: 1px solid #c98a4a; border-radius: 10px; padding: 1px 10px; font-size: 14px; line-height: 20px; }
+.b-lire.pj .pastille { border-color: #c98a4a; color: #e0a868; }
 .b-lire p { margin: 0; font-family: var(--lire); font-style: italic; font-size: calc(23px * var(--zt)); line-height: 1.5; color: #f4ead4; }
 .b-lire.pj { border-color: #c98a4a; background: #24180f; }
 .b-rep { display: flex; flex-direction: column; align-items: flex-start; }
