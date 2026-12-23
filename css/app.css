@@ -100,7 +100,8 @@ main.scene.masque { visibility: hidden; }
 .blocs { display: flex; flex-direction: column; gap: 14px; }
 
 /* Les blocs d'une scène */
-.b-titre { margin: 10px 0 0; font-family: var(--titre); font-size: calc(21px * var(--zt)); color: var(--or); scroll-margin-top: 72px; }
+.b-titre { margin: 10px 0 0; display: flex; align-items: center; gap: 14px; font-family: var(--titre); font-size: calc(20px * var(--zt)); letter-spacing: .04em; color: var(--or); scroll-margin-top: 72px; }
+.b-titre::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #8a7650, transparent); }
 .b-titre.n3 { font-size: calc(18px * var(--zt)); }
 .b-lire { position: relative; border: 3px double #a8873f; background: #221b12; border-radius: 6px; padding: 14px 22px 16px; margin-top: 4px; }
 .b-lire .pastille { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; border-radius: 50%; background: var(--fond); border: 1.5px solid #a8873f; color: #d8b865; display: flex; align-items: center; justify-content: center; }
