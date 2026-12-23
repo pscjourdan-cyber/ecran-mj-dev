@@ -4,7 +4,7 @@
   'use strict';
   const A = window.Analyse;
   const M = window.Musique;
-  const VERSION = '1.0.9';
+  const VERSION = '1.0.10';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -334,7 +334,8 @@
       case 'ensuite': {
         const suites = (b.suites || []).map((id) => { const s = G.ep.scenes.find((x) => x.id === id); return `<button class="btn" data-a="ensuite" data-id="${esc(id)}">Scène ${s.num} · ${esc(s.titre)}${s.coupable ? ' (à couper)' : ''}</button>`; });
         if (!suites.length) suites.push(`<button class="btn or" data-a="fin-episode">Fin de l'épisode · bilan</button>`);
-        return `<div class="b-ensuite"><b>Ensuite</b>${I.fleche}${b.texte ? `<span>${inl(b.texte.replace(/\[\[[^\]]+\]\]\s*$/, '').replace(/[:\s]+$/, ''))}</span>` : ''}${suites.join('')}</div>`;
+        const phrase = b.texte ? b.texte.replace(/\[\[[^\]]+\]\]\s*$/, '').replace(/[:\s]+$/, '') : '';
+        return `<section class="b-ensuite"><span class="pastille" aria-hidden="true">${I.fleche}</span><b class="titre-bord">Ensuite</b>${phrase ? `<p>${inl(phrase)}</p>` : ''}<div class="suites">${suites.join('')}</div></section>`;
       }
       default: return '';
     }
