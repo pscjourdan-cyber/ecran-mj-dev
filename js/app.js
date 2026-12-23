@@ -4,7 +4,7 @@
   'use strict';
   const A = window.Analyse;
   const M = window.Musique;
-  const VERSION = '1.0.7';
+  const VERSION = '1.0.8';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -317,7 +317,12 @@
         return `<div class="b-musique">${items}</div>`;
       }
       case 'tableau': return tableau(b, cle);
-      case 'cases': return `<div class="b-cases">${b.items.map((x, k) => { const on = !!et.cases[cle + '.' + k]; return `<button class="case" data-a="case" data-k="${esc(cle + '.' + k)}" aria-pressed="${on}">${on ? '✕' : esc(x)}</button>`; }).join('')}</div>`;
+      case 'cases': {
+        // Cases numérotées à rebours (5, 4, 3…) : la première case libre dit ce qui reste.
+        const chiffres = b.items.every((x) => /^\s*\d+\s*$/.test(x));
+        const n = b.items.length;
+        return `<div class="b-cases">${b.items.map((x, k) => { const on = !!et.cases[cle + '.' + k]; const lib = chiffres ? String(n - k) : x; return `<button class="case" data-a="case" data-k="${esc(cle + '.' + k)}" aria-pressed="${on}" aria-label="${esc(lib)}">${on ? '✕' : esc(lib)}</button>`; }).join('')}</div>`;
+      }
       case 'combat':
         return `<div class="b-combat-l"><button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}" title="Ouvrir le combat">${I.epee}<b>Combat</b><span>· ${inl(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></button></div>`;
       case 'branche': {
