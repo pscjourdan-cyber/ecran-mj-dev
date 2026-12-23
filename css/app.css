@@ -122,8 +122,10 @@ main.scene.masque { visibility: hidden; }
 .b-note.consigne { color: #c8b89c; font-style: italic; }
 .b-note.consigne .oeil { display: inline-flex; vertical-align: -2px; margin-right: 8px; color: #a8998a; font-style: normal; }
 .b-puces { margin: 0; padding: 0 0 0 4px; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.b-puces li { font-size: calc(19px * var(--zt)); line-height: 1.5; color: #ddd3c4; padding-left: 14px; border-left: 3px solid var(--trait); }
-.b-puces li.n1 { margin-left: 22px; }
+.b-puces li { position: relative; font-size: calc(19px * var(--zt)); line-height: 1.5; color: #ddd3c4; padding-left: 22px; }
+.b-puces li::before { content: '◆'; position: absolute; left: 2px; top: 0.75em; transform: translateY(-50%); color: var(--or); font-size: 1em; line-height: 1; scale: 0.6; }
+.b-puces li.n1 { margin-left: 24px; }
+.b-puces li.n1::before { content: '◇'; scale: 0.55; }
 .b-secret { border: 2px dashed var(--rouge); background: var(--rouge-fond); border-radius: 10px; padding: 12px 18px; text-align: left; width: 100%; color: inherit; font: inherit; }
 .b-secret { position: relative; margin-top: 4px; }
 .b-secret .pastille { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; border-radius: 50%; background: var(--fond); border: 1.5px solid var(--rouge); color: #f0a49c; display: flex; align-items: center; justify-content: center; }
