@@ -4,7 +4,7 @@
   'use strict';
   const A = window.Analyse;
   const M = window.Musique;
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.2';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -150,6 +150,7 @@
     silence: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
     note: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
     voix: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+    bulle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
     joueur: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     cadenas: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     epee: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
@@ -292,8 +293,8 @@
         return `<section class="b-lire ${pj ? 'pj' : ''}"><span class="pastille" role="img" aria-label="${quoi}" title="${quoi}">${pj ? I.joueur : I.voix}</span>${b.pour ? `<span class="pour">${esc(b.pour)}</span>` : ''}<p>${inl(b.texte)}</p></section>`;
       }
       case 'replique': {
-        const nom = b.fiche ? `<button class="nom" data-a="fiche" data-id="${esc(b.fiche)}">${esc(b.nom)}</button>` : `<span class="nom" style="display:inline-flex;align-items:center">${esc(b.nom)}</span>`;
-        return `<section class="b-rep"><div class="qui">${nom}${b.ton ? `<span class="ton">(${esc(b.ton)})</span>` : ''}</div><p>« ${inl(b.texte)} »${b.apres ? ' <span class="apres">' + inl(b.apres) + '</span>' : ''}</p></section>`;
+        const nom = b.fiche ? `<button class="nom" data-a="fiche" data-id="${esc(b.fiche)}">${esc(b.nom)}</button>` : `<span class="nom">${esc(b.nom)}</span>`;
+        return `<section class="b-rep"><span class="pastille" role="img" aria-label="Un PNJ parle" title="Un PNJ parle">${I.bulle}</span><div class="qui">${nom}${b.ton ? `<span class="ton">· ${esc(b.ton)}</span>` : ''}</div><p>« ${inl(b.texte)} »${b.apres ? ' <span class="apres">' + inl(b.apres) + '</span>' : ''}</p></section>`;
       }
       case 'note':
         return `<p class="b-note ${b.consigne ? 'consigne' : ''}">${inl(b.texte)}</p>`;

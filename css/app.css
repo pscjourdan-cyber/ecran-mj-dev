@@ -109,11 +109,14 @@ main.scene.masque { visibility: hidden; }
 .b-lire.pj .pastille { border-color: #c98a4a; color: #e0a868; }
 .b-lire p { margin: 0; font-family: var(--lire); font-style: italic; font-size: calc(23px * var(--zt)); line-height: 1.5; color: #f4ead4; }
 .b-lire.pj { border-color: #c98a4a; background: #24180f; }
-.b-rep { display: flex; flex-direction: column; align-items: flex-start; }
-.b-rep .qui { display: flex; align-items: center; gap: 10px; }
-.b-rep .nom { background: #24364a; color: var(--bleu-clair); border: 0; border-radius: 10px 10px 0 0; padding: 6px 14px; font-size: 17px; font-weight: 700; min-height: 40px; }
-.b-rep .ton { font-size: calc(16px * var(--zt)); font-style: italic; color: #9fb6cc; }
-.b-rep p { margin: 0; background: var(--bleu-fond); border: 2px solid var(--bleu-trait); border-radius: 0 14px 14px 14px; padding: 12px 18px; font-size: calc(21px * var(--zt)); line-height: 1.45; color: #e6eef6; }
+.b-rep { position: relative; border: 2px solid var(--bleu-trait); background: var(--bleu-fond); border-radius: 6px; padding: 18px 20px 14px; margin-top: 4px; }
+.b-rep .pastille { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; border-radius: 50%; background: var(--fond); border: 1.5px solid var(--bleu-trait); color: var(--bleu-clair); display: flex; align-items: center; justify-content: center; }
+.b-rep .pastille svg { width: 15px; height: 15px; }
+.b-rep .qui { position: absolute; top: -15px; height: 28px; left: 24px; display: flex; align-items: center; gap: 6px; background: var(--fond); border: 1px solid var(--bleu-trait); border-radius: 14px; padding: 0 4px 0 0; max-width: calc(100% - 40px); }
+.b-rep .nom { background: none; color: var(--bleu-clair); border: 0; border-radius: 14px; padding: 0 6px 0 12px; font-size: 16px; font-weight: 700; height: 26px; display: inline-flex; align-items: center; position: relative; }
+.b-rep button.nom::after { content: ''; position: absolute; inset: -8px -4px; }
+.b-rep .ton { font-size: 15px; font-style: italic; color: #9fb6cc; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-rep p { margin: 0; font-size: calc(21px * var(--zt)); line-height: 1.45; color: #e6eef6; }
 .b-rep .apres { color: #a8c4dc; font-style: italic; }
 .b-note { margin: 0; font-size: calc(19px * var(--zt)); line-height: 1.5; color: #ddd3c4; }
 .b-note.consigne { color: #a8c4dc; font-style: italic; }
