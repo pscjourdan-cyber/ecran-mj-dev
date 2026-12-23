@@ -4,7 +4,7 @@
   'use strict';
   const A = window.Analyse;
   const M = window.Musique;
-  const VERSION = '1.0.4';
+  const VERSION = '1.0.5';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -319,7 +319,7 @@
       case 'tableau': return tableau(b, cle);
       case 'cases': return `<div class="b-cases">${b.items.map((x, k) => { const on = !!et.cases[cle + '.' + k]; return `<button class="case" data-a="case" data-k="${esc(cle + '.' + k)}" aria-pressed="${on}">${on ? '✕' : esc(x)}</button>`; }).join('')}</div>`;
       case 'combat':
-        return `<button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}">${I.epee}<span>Ouvrir le combat<span>${inl(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></span></button>`;
+        return `<div class="b-combat-l"><button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}" title="Ouvrir le combat">${I.epee}<b>Combat</b><span>· ${inl(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></button></div>`;
       case 'branche': {
         const ouvert = !!et.branches[cle];
         return `<button class="branche" data-a="branche" data-k="${esc(cle)}" data-l="${esc(b.label)}" aria-expanded="${ouvert}"><span class="fl">${ouvert ? '▾' : '▸'}</span><span>Si : ${inl(b.label)}</span></button>` +

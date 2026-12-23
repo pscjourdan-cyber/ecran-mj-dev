@@ -1,7 +1,7 @@
 // Garde l'appli sur l'appareil pour qu'elle s'ouvre hors ligne. La musique (YouTube) passe toujours par le réseau.
 // Les paquets d'épisode ne passent jamais par ici : ils sont importés et gardés dans la mémoire du navigateur.
-const CACHE = 'ecran-mj-1.0.4';
-const FICHIERS = ['./', 'index.html', 'css/app.css?v=1.0.4', 'css/polices.css?v=1.0.4', 'js/analyse.js?v=1.0.4', 'js/musique.js?v=1.0.4', 'js/app.js?v=1.0.4', 'manifest.webmanifest', 'icone.svg', 'icone-192.png', 'icone-512.png',
+const CACHE = 'ecran-mj-1.0.5';
+const FICHIERS = ['./', 'index.html', 'css/app.css?v=1.0.5', 'css/polices.css?v=1.0.5', 'js/analyse.js?v=1.0.5', 'js/musique.js?v=1.0.5', 'js/app.js?v=1.0.5', 'manifest.webmanifest', 'icone.svg', 'icone-192.png', 'icone-512.png',
   'polices/Alegreya-400-latin.woff2', 'polices/Alegreya-400-latin-ext.woff2', 'polices/Alegreya-400i-latin.woff2', 'polices/Alegreya-400i-latin-ext.woff2', 'polices/Alegreya-500i-latin.woff2', 'polices/Alegreya-500i-latin-ext.woff2',
   'polices/AlegreyaSans-400-latin.woff2', 'polices/AlegreyaSans-400-latin-ext.woff2', 'polices/AlegreyaSans-500-latin.woff2', 'polices/AlegreyaSans-500-latin-ext.woff2', 'polices/AlegreyaSans-700-latin.woff2', 'polices/AlegreyaSans-700-latin-ext.woff2',
   'polices/Cinzel-600-latin.woff2', 'polices/Cinzel-600-latin-ext.woff2', 'polices/Cinzel-700-latin.woff2', 'polices/Cinzel-700-latin-ext.woff2'];
