@@ -132,8 +132,9 @@ main.scene.masque { visibility: hidden; }
 .b-secret:not(.vu) p { filter: blur(8px); user-select: none; }
 .b-musique { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .b-musique .moment { font-size: 16px; color: var(--doux); font-style: italic; }
-.cue { min-height: 56px; border-radius: 28px; font-size: 17px; font-weight: 700; padding: 0 18px; display: inline-flex; align-items: center; gap: 10px; border: 2px solid var(--or); background: var(--or-fond2); color: var(--or-clair); }
-.cue.silence { border-color: var(--rouge); background: var(--rouge-fond); color: var(--rouge-clair); }
+.cue { min-height: 44px; border-radius: 22px; font-size: 16px; font-weight: 500; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--or); background: transparent; color: #e6d3a0; }
+.cue svg { width: 18px; height: 18px; }
+.cue.silence { border-color: var(--rouge); color: #f0b8b0; }
 .cue.joue { border-color: var(--vert); background: var(--vert-fond); color: #e6f6e8; }
 .b-tableau { background: #1b1814; border: 1px solid var(--trait); border-radius: 12px; padding: 10px 12px; overflow-x: auto; }
 .b-tableau table { width: 100%; border-collapse: collapse; font-size: calc(18px * var(--zt)); }

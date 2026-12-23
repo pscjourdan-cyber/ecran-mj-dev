@@ -4,7 +4,7 @@
   'use strict';
   const A = window.Analyse;
   const M = window.Musique;
-  const VERSION = '1.0.3';
+  const VERSION = '1.0.4';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -311,8 +311,8 @@
         const items = b.items.map((x, k) => {
           if (x.action === 'note') return `<span class="moment">Musique : ${inl(b.texte || '')}</span>`;
           const actif = cur && x.video && cur.video === x.video && G.musique.statut === 'lecture';
-          const lib = x.action === 'silence' ? 'Silence (fondu)' : x.action === 'continuer' ? (x.titre ? 'Continuer · ' + esc(x.titre) : 'Garder · ' + esc((ctx.sc && ctx.sc.prevu && ctx.sc.prevu.titre) || 'la musique en cours')) : 'Lancer · ' + esc(x.titre || 'morceau');
-          return `${x.moment ? `<span class="moment">${esc(x.moment)}</span>` : ''}<button class="cue ${x.action === 'silence' ? 'silence' : ''} ${actif ? 'joue' : ''}" data-a="cue" data-k="${esc(cle)}" data-i="${k}">${x.action === 'silence' ? I.silence : I.note}<span>${lib}${actif ? ' · en lecture' : ''}</span></button>`;
+          const lib = x.action === 'silence' ? 'Silence' : x.action === 'continuer' ? (x.titre ? 'Continuer · ' + esc(x.titre) : 'Garder · ' + esc((ctx.sc && ctx.sc.prevu && ctx.sc.prevu.titre) || 'la musique en cours')) : esc(x.titre || 'morceau');
+          return `${x.moment ? `<span class="moment">${esc(x.moment)}</span>` : ''}<button class="cue ${x.action === 'silence' ? 'silence' : ''} ${actif ? 'joue' : ''}" title="${x.action === 'silence' ? 'Silence en fondu' : 'Lancer la musique'}" data-a="cue" data-k="${esc(cle)}" data-i="${k}">${x.action === 'silence' ? I.silence : I.note}<span>${lib}${actif ? ' · en lecture' : ''}</span></button>`;
         }).join('');
         return `<div class="b-musique">${items}</div>`;
       }
