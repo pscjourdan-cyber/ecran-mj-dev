@@ -4,7 +4,7 @@
   'use strict';
   const A = window.Analyse;
   const M = window.Musique;
-  const VERSION = '1.0.2';
+  const VERSION = '1.0.3';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -150,6 +150,7 @@
     silence: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
     note: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
     voix: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+    oeil: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     bulle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
     joueur: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     cadenas: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
@@ -297,12 +298,13 @@
         return `<section class="b-rep"><span class="pastille" role="img" aria-label="Un PNJ parle" title="Un PNJ parle">${I.bulle}</span><div class="qui">${nom}${b.ton ? `<span class="ton">· ${esc(b.ton)}</span>` : ''}</div><p>« ${inl(b.texte)} »${b.apres ? ' <span class="apres">' + inl(b.apres) + '</span>' : ''}</p></section>`;
       }
       case 'note':
-        return `<p class="b-note ${b.consigne ? 'consigne' : ''}">${inl(b.texte)}</p>`;
+        if (b.consigne) return `<p class="b-note consigne"><span class="oeil" role="img" aria-label="Consigne pour le MJ" title="Consigne pour le MJ">${I.oeil}</span>${inl(b.texte.replace(/^\(\s*/, '').replace(/\s*\)$/, ''))}</p>`;
+        return `<p class="b-note">${inl(b.texte)}</p>`;
       case 'puces':
         return `<ul class="b-puces">${b.items.map((x) => `<li class="n${x.niveau || 0}">${inl(x.texte)}</li>`).join('')}</ul>`;
       case 'secret': {
         const vu = !!et.secrets[cle];
-        return `<button class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}"><div class="lbl">${I.cadenas}<span>Secret · MJ seul${vu ? '' : ' · touche pour voir'}</span></div><p>${inl(b.texte)}</p></button>`;
+        return `<button class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}"><span class="pastille" role="img" aria-label="Secret, MJ seul${vu ? '' : ' : touche pour voir'}" title="Secret · MJ seul">${I.cadenas}</span><p>${inl(b.texte)}</p></button>`;
       }
       case 'musique': {
         const cur = G.musique.courant;
