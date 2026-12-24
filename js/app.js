@@ -6,7 +6,8 @@
   const M = window.Musique;
   const S = window.Sons;
   const B = window.Banques;
-  const VERSION = '1.2.0';
+  const P = window.Pnj;
+  const VERSION = '1.3.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -25,7 +26,7 @@
   function etatNeuf(ep) {
     return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
       branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
-      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, defil: {}, seance: null, recits: {}, prec: null, precVu: 0, maj: Date.now() };
+      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, maj: Date.now() };
   }
   function sauver() {
     if (!G.ep || !G.etat) return;
@@ -175,6 +176,8 @@
     croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
     persos: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
+    refaire: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5"/><path d="M3.5 4v5.5H9"/><path d="M4 13a8 8 0 0 0 14.3 4l2.2-2.5"/><path d="M20.5 20v-5.5H15"/></svg>',
+    pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     combat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/></svg>',
     rencontre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
@@ -506,6 +509,7 @@
     const et = G.etat;
     return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts. Ajoute une note quand tu veux.</p>
       ${seancePassee() ? '<button class="btn" style="margin-bottom:12px" data-a="prec-ouvrir">Précédemment : la dernière séance</button>' : ''}
+      <button class="btn or plein" style="margin-bottom:14px" data-a="panneau" data-p="bilan">${I.bilan}<span>Fin de séance · bilan</span></button>
       <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
       <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button></div>
       <div class="journal">${et.journal.slice().reverse().map((l) => `<div class="jl ${esc(l.k.split(' ')[0])}"><span class="h">${esc(l.h)}</span><span class="k">${esc(l.k)}</span><span>${inl(l.t)}</span></div>`).join('') || '<p class="petit">Rien pour l\'instant.</p>'}</div>`;
@@ -514,7 +518,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -634,7 +638,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const et = G.etat;
     const tabs = et.recents.filter((id) => fiche(id)).map((id) => `<button role="tab" data-a="fiche" data-id="${esc(id)}" aria-selected="${et.fiche === id}">${esc(fiche(id).nom)}</button>`).join('');
     let corps = '';
-    if (et.fiche && fiche(et.fiche)) {
+    if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
+    else if (et.fiche && fiche(et.fiche)) {
       const f = fiche(et.fiche);
       const stats = [];
       if (f.combat.types.length && f.combat.force != null) stats.push(f.combat.types.map((t) => (t.nom ? t.nom + ' ' : '') + 'Force ' + t.force + (t.nombre > 1 ? ' (' + t.nombre + ')' : '')).join(' · ') + (f.combat.protection != null ? ' · protection ' + f.combat.protection : ''));
@@ -658,17 +663,46 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         liste = scene().fiches.slice();
         if (mode === 'chercher') { titre = 'Résultats'; }
       }
+      const improvises = mode === 'chercher' && q.length >= 2 ? improvisesTrouves(q) : [];
       const scenesTrouvees = mode === 'chercher' && q.length >= 2 ? G.ep.scenes.filter((s) => A.norm(s.titre).includes(q)) : [];
       corps = `${mode === 'chercher' ? `<label for="cherche" class="lbl" style="display:block;margin-bottom:6px">Chercher un nom</label><input id="cherche" class="champ" data-a="requete" value="${esc(et.requete || '')}" placeholder="3 lettres suffisent" autocomplete="off">` : ''}
         ${mode === 'persos' ? tablePj() : ''}
         <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px"><span class="lbl">${titre}</span><button class="btn" style="min-height:44px;font-size:15px" data-a="fermer-fiche">Fermer</button></div>
-        <div data-resultats>${resultats(liste, scenesTrouvees)}</div>`;
+        <div data-resultats>${resultats(liste, scenesTrouvees, improvises)}</div>
+        ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
     return `${tabs ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}</div>` : ''}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>`;
   }
-  function resultats(liste, scenesTrouvees) {
-    return (liste.map((id) => fiche(id)).filter(Boolean).map((f) => `<button class="perso" data-a="fiche" data-id="${esc(f.id)}"><b>${esc(f.nom)}</b><span>${esc(f.type || '')}</span></button>`).join('') +
+  function resultats(liste, scenesTrouvees, improvises) {
+    return ((improvises || []).map(ligneImprovise).join('') + liste.map((id) => fiche(id)).filter(Boolean).map((f) => `<button class="perso" data-a="fiche" data-id="${esc(f.id)}"><b>${esc(f.nom)}</b><span>${esc(f.type || '')}</span></button>`).join('') +
       (scenesTrouvees || []).map((s) => `<button class="perso" data-a="aller" data-id="${esc(s.id)}"><b>Scène ${s.num} · ${esc(s.titre)}</b><span>scène</span></button>`).join('')) || '<p class="petit">Rien.</p>';
+  }
+  const improvisesTrouves = (q) => G.etat.improvises.filter((x) => A.norm(x.nom + ' ' + (x.qui || '')).includes(q));
+  const ligneImprovise = (x) => `<button class="perso" data-a="pnj-voir" data-id="${esc(x.id)}"><b>${esc(x.nom)}${x.qui ? ' · ' + esc(x.qui) : ''}</b><span>${esc(x.ton)} · ${esc(x.trait)}</span></button>`;
+
+  // ---------- PNJ improvisé : un nom, un ton, un trait ----------
+  // Les noms des fiches, des PJ et des PNJ déjà gardés ne ressortent jamais.
+  function nomsPris() {
+    const et = G.etat;
+    return [].concat(...Object.values(G.ep.fiches).map((f) => [f.nom, f.id].concat(f.alias)), et.pj, et.improvises.map((x) => x.nom));
+  }
+  function tirerNom(p, genre) { return P.nom(p.peuple, genre, p.recents, nomsPris()); }
+  function tirerPnj(p) {
+    const g = Math.random() < 0.5 ? 'f' : 'h';
+    p.avant = p.carte || null;
+    p.carte = { g, nom: tirerNom(p, g), ton: P.ton(p.recents), trait: P.trait(p.recents) };
+  }
+  function panneauPnj() {
+    const p = G.etat.pnj; const c = p.carte;
+    const garde = c.id && G.etat.improvises.find((x) => x.id === c.id);
+    return `<div class="pnj-tete"><select data-a="pnj-peuple" aria-label="Peuple">${P.peuples.map(([id, nom]) => `<option value="${id}" ${id === p.peuple ? 'selected' : ''}>${nom}</option>`).join('')}</select><button class="btn" data-a="fermer-fiche" aria-label="Fermer">${I.croix}</button></div>
+      <section class="pnj-carte" aria-live="polite">
+        <div class="pnj-nom"><h2>${esc(c.nom)}</h2><button data-a="pnj-change" data-k="nom" aria-label="Changer seulement le nom">${I.refaire}</button></div>
+        <button class="pnj-ligne" data-a="pnj-change" data-k="ton" aria-label="Ton : ${esc(c.ton)}. Toucher pour changer">${I.voix}<span>${esc(c.ton)}</span></button>
+        <button class="pnj-ligne" data-a="pnj-change" data-k="trait" aria-label="Trait : ${esc(c.trait)}. Toucher pour changer">${I.oeil}<span>${esc(c.trait)}</span></button>
+      </section>
+      <div class="pnj-actions"><button class="btn or" data-a="pnj-autre">Un autre</button>${garde ? `<button class="btn vert" data-a="pnj-garder" aria-pressed="true">Gardé ✓</button>` : `<button class="btn" data-a="pnj-garder">Garder</button>`}<button class="btn" data-a="pnj-avant" aria-label="Revenir au précédent" ${p.avant ? '' : 'disabled'}>↶</button></div>
+      ${garde ? `<input class="champ" style="margin-top:8px" data-a="pnj-qui" value="${esc(garde.qui || '')}" placeholder="Qui est-ce ? (facultatif)" aria-label="Qui est ${esc(c.nom)}" enterkeyhint="done">` : ''}`;
   }
   function tablePj() {
     const et = G.etat;
@@ -724,8 +758,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
     const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
     const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
-    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau;
-    const outils = [['route', 'Route', 'tel'], ['persos', 'Persos'], ['chercher', 'Chercher'], ['combat', 'Combat'], ['rencontre', 'Rencontre'], ['musiques', 'Musiques'], ['journal', 'Journal'], ['bilan', 'Fin']];
+    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau === 'bilan' ? 'journal' : et.panneau;
+    const outils = [['route', 'Route', 'tel'], ['persos', 'Persos'], ['pnj', 'PNJ'], ['chercher', 'Chercher'], ['combat', 'Combat'], ['rencontre', 'Rencontre'], ['musiques', 'Musiques'], ['journal', 'Journal']];
     const ambCle = cur && cur.amb;
     const nbSons = Object.keys(estAmbiance).filter(S.enCours).length;
     return `<button class="outil b-sons" data-a="tiroir" aria-pressed="${G.ui.tiroir}" aria-label="Sons${nbSons ? ', ' + nbSons + ' en cours' : ''}">${I.sons}<span>Sons</span>${nbSons ? `<i class="nb">${nbSons}</i>` : ''}</button>
@@ -916,6 +950,12 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       G.ui.voirRoute = false;
       if (window.innerWidth < 1000) G.ui.tiroir = false;
       faire((et) => {
+        if (p === 'pnj') {
+          const ouvert = et.cote === 'pnj' && !et.fiche;
+          et.fiche = null; et.cote = ouvert ? null : 'pnj';
+          if (!ouvert) { et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; tirerPnj(et.pnj); }
+          return;
+        }
         if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
         if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) et.combat = nouveauCombat(b.groupes); }
         et.panneau = et.panneau === p ? 'scene' : p;
@@ -923,7 +963,19 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       }, { hist: false });
       G.ui.copie = false; G.ui.copieVerif = false;
     },
-    panneau: (el) => faire((et) => { et.panneau = el.dataset.p; }, { hist: false }),
+    'pnj-autre': () => faire((et) => { tirerPnj(et.pnj); }, { hist: false }),
+    'pnj-avant': () => faire((et) => { const p = et.pnj; [p.carte, p.avant] = [p.avant, p.carte]; }, { hist: false }),
+    // Changer le nom, le ton ou le trait d'un PNJ déjà gardé met aussi à jour sa ligne.
+    'pnj-change': (el) => faire((et) => { const k = el.dataset.k; const p = et.pnj; const c = p.carte; if (k === 'nom') { if (!c.id) p.avant = Object.assign({}, c); c.g = Math.random() < 0.5 ? 'f' : 'h'; c.nom = tirerNom(p, c.g); } else c[k] = P[k](p.recents); const x = et.improvises.find((y) => y.id === c.id); if (x) { x[k] = c[k]; noterPnj(x); } }, { hist: false }),
+    'pnj-garder': () => faire((et) => {
+      const c = et.pnj.carte;
+      if (et.improvises.some((x) => x.id === c.id)) { et.improvises = et.improvises.filter((x) => x.id !== c.id); et.journal = et.journal.filter((l) => l.cle !== 'pnj:' + c.id); delete c.id; return; }
+      c.id = 'i' + Date.now();
+      const x = { id: c.id, g: c.g, nom: c.nom, ton: c.ton, trait: c.trait, qui: '', scene: scene().num };
+      et.improvises.push(x); noterPnj(x);
+    }),
+    'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj; if (p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
+    panneau: (el) => { G.ui.copie = false; G.ui.copieVerif = false; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
     'combat-bloc': (el) => faire((et) => { const b = trouverBloc(el.dataset.k); if (!et.combat) et.combat = nouveauCombat(b.groupes); else b.groupes.forEach((g) => { if (!et.combat.lignes.some((l) => l.fiche === g.fiche)) ajouterAdversaires(et.combat.lignes, g.fiche, g.nombre); }); et.panneau = 'combat'; noter('Combat', 'Scène ' + scene().num + ' · ' + b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ')); }),
@@ -965,6 +1017,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'pj-retirer': (el) => faire((et) => { et.pj.splice(+el.dataset.i, 1); }),
     'pj-ajouter': () => { const i = $('[data-a="pj-nom"]'); const v = i && i.value.trim(); if (!v) return; faire((et) => { if (!et.pj.includes(v)) et.pj.push(v); }); },
   };
+  function noterPnj(x) {
+    const t = 'Scène ' + x.scene + ' · ' + x.nom + (x.qui ? ', ' + x.qui : '') + ' (' + x.ton + ' ; ' + x.trait + ')';
+    const l = G.etat.journal.find((j) => j.cle === 'pnj:' + x.id);
+    if (l) l.t = t; else noter('PNJ', t, 'pnj:' + x.id);
+  }
   function premierCombat(blocs) { for (const b of blocs) { if (b.t === 'combat') return b; if (b.blocs) { const r = premierCombat(b.blocs); if (r) return r; } } return null; }
   function lireAjout() {
     const s = $('[data-a="ajout-fiche"]'); const n = $('[data-a="ajout-n"]');
@@ -995,6 +1052,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (!el.dataset) return;
     if (el.dataset.a === 'importer' && el.files && el.files.length) { importer(el.files); el.value = ''; }
     if (el.dataset.a === 'carte') faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); l.carte = el.value === '' ? '' : +el.value; });
+    if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); }, { hist: false });
+    if (el.dataset.a === 'pnj-qui') { const x = G.etat.improvises.find((y) => y.id === G.etat.pnj.carte.id); if (x) { x.qui = el.value.trim(); noterPnj(x); sauver(); } }
     if (el.dataset.a === 'joueur') { G.etat.joueurs[el.dataset.n] = el.value; sauver(); }
   });
   document.addEventListener('input', (ev) => {
@@ -1012,13 +1071,14 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const box = $('[data-resultats]');
       if (box) {
         const liste = q.length >= 2 ? Object.values(G.ep.fiches).filter((f) => [f.nom, f.id].concat(f.alias).some((n) => A.norm(n).includes(q))).map((f) => f.id) : scene().fiches;
-        box.innerHTML = resultats(liste, q.length >= 2 ? G.ep.scenes.filter((s) => A.norm(s.titre).includes(q)) : []);
+        box.innerHTML = resultats(liste, q.length >= 2 ? G.ep.scenes.filter((s) => A.norm(s.titre).includes(q)) : [], q.length >= 2 ? improvisesTrouves(q) : []);
       }
     }
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' || !ev.target.dataset) return;
     const a = ev.target.dataset.a;
+    if (a === 'pnj-qui') ev.target.blur();
     if (a === 'note') ACT['ajouter-note']();
     if (a === 'marque-libre') ACT['marque-ok'](ev.target);
     if (a === 'pj-nom') ACT['pj-ajouter']();
