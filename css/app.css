@@ -51,6 +51,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .message { border-radius: 12px; padding: 12px 16px; background: var(--carte); border: 1px solid var(--trait); font-size: 17px; line-height: 1.45; }
 .message.ok { border-color: #3e5636; background: #1f2a1c; color: #cfe8c4; }
 .message.alerte { border-color: var(--orange); background: var(--orange-fond); color: #ffd9ad; }
+[data-message]:empty { display: none; }
+.message p { margin: 0; } .message > * + * { margin-top: 12px; }
+.message details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; } .message details ul { margin: 0; padding-left: 20px; }
+.panneau .message { margin-bottom: 10px; }
 .petit { font-size: 15px; color: var(--doux); }
 
 /* ---------- Séance ---------- */
