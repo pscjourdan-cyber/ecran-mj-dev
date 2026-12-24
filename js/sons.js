@@ -6,8 +6,10 @@
   const FONDU_S = 0.8;
   const Contexte = racine.AudioContext || racine.webkitAudioContext;
   let ctx = null;
-  let sortie = null;
-  let niveau = 0.8;
+  // Deux tables de mixage séparées : les bruits et les ambiances ont chacun leur volume.
+  const niveaux = { bruit: 1, ambiance: 0.6 };
+  const sorties = {};
+  let creux = null;     // baisse brève des ambiances pendant un bruit, pour qu'il ressorte
   const sons = {};      // id → { boucle, sources, tampons, dernier }
   const boucles = {};   // id → { source, gain } pour les ambiances en cours
   const ecouteurs = [];
@@ -16,9 +18,15 @@
   function contexte() {
     if (!ctx) {
       ctx = new Contexte({ latencyHint: 'interactive' });
-      sortie = ctx.createGain();
-      sortie.gain.value = niveau;
-      sortie.connect(ctx.destination);
+      const limite = ctx.createDynamicsCompressor(); // évite la saturation quand tout joue ensemble
+      limite.threshold.value = -3; limite.knee.value = 0; limite.ratio.value = 20; limite.attack.value = 0.002; limite.release.value = 0.15;
+      limite.connect(ctx.destination);
+      creux = ctx.createGain(); creux.connect(limite);
+      for (const g of Object.keys(niveaux)) {
+        sorties[g] = ctx.createGain();
+        sorties[g].gain.value = niveaux[g];
+        sorties[g].connect(g === 'ambiance' ? creux : limite);
+      }
       ctx.addEventListener('statechange', signaler);
     }
     return ctx;
@@ -64,8 +72,9 @@
   racine.Sons = {
     declarer(id, o) { sons[id] = { boucle: !!o.boucle, sources: o.sources, tampons: [], dernier: -1 }; },
     connait: (id) => !!sons[id],
-    // Prépare tout d'avance, pour qu'un bruit parte dès qu'on touche le bouton.
-    preparer() { return Promise.all(Object.values(sons).flatMap((s) => s.sources.map((_, i) => tampon(s, i)))); },
+    // Prépare les bruits d'avance, pour qu'ils partent dès qu'on touche le bouton.
+    // Les ambiances, bien plus longues, se chargent au premier toucher.
+    preparer() { return Promise.all(Object.values(sons).filter((s) => !s.boucle).flatMap((s) => s.sources.map((_, i) => tampon(s, i)))); },
     // À appeler sur un toucher. Un bruit court se joue une fois ; une ambiance s'allume ou s'éteint.
     // Renvoie le numéro de la variante jouée (à partir de 1), ou 0 si une ambiance vient d'être éteinte.
     async jouer(id) {
@@ -83,12 +92,17 @@
         const source = c.createBufferSource();
         const gain = c.createGain();
         source.buffer = audio;
-        source.connect(gain).connect(sortie);
+        source.connect(gain).connect(sorties[son.boucle ? 'ambiance' : 'bruit']);
         if (son.boucle) {
           source.loop = true;
           gain.gain.setValueAtTime(0, c.currentTime);
           gain.gain.linearRampToValueAtTime(1, c.currentTime + FONDU_S);
           jeton.source = source; jeton.gain = gain;
+        } else {
+          const t = c.currentTime;
+          creux.gain.cancelScheduledValues(t);
+          creux.gain.setTargetAtTime(0.45, t, 0.02);
+          creux.gain.setTargetAtTime(1, t + Math.min(audio.duration, 1.5) * 0.7, 0.25);
         }
         source.start();
         return i + 1;
@@ -100,9 +114,13 @@
     arreter,
     toutArreter() { Object.keys(boucles).forEach(arreter); },
     enCours: (id) => !!boucles[id],
-    volume(v) {
-      if (v != null) { niveau = Math.max(0, Math.min(1, v)); if (sortie) sortie.gain.setTargetAtTime(niveau, ctx.currentTime, 0.03); }
-      return niveau;
+    // groupe : 'bruit' ou 'ambiance' ; v entre 0 et 1. Sans v, renvoie le réglage actuel.
+    volume(groupe, v) {
+      if (v != null) {
+        niveaux[groupe] = Math.max(0, Math.min(1, v));
+        if (sorties[groupe]) sorties[groupe].gain.setTargetAtTime(niveaux[groupe], ctx.currentTime, 0.03);
+      }
+      return niveaux[groupe];
     },
     surChangement(f) { ecouteurs.push(f); },
   };

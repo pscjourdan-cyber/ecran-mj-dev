@@ -1,0 +1,41 @@
+Sources des sons de l'Écran du MJ
+Enregistrements trouvés sur OpenGameArt.org et dans une collection CC0, découpés, mélangés et traités.
+CC0 : domaine public. CC-BY : l'auteur doit être cité ; ces sons ont été modifiés.
+CC-BY 3.0 : https://creativecommons.org/licenses/by/3.0/
+CC-BY 4.0 : https://creativecommons.org/licenses/by/4.0/
+
+parade : Medieval weapon impacts, PFNienow, CC0 ; RPG Sound Pack, artisticdude, CC0 ; Sword / impact packs, StarNinjas, CC0
+rate : Swish bamboo stick, gezegond, CC0
+epee : Collection CC0 (github.com/Robj1925/free-sfx-library) ; Hits and punches, dutzy (OpenGameArt), CC0 ; Swish bamboo stick, gezegond, CC0 ; Sword / impact packs, StarNinjas, CC0
+marteau : Hits and punches, dutzy (OpenGameArt), CC0 ; Medieval weapon impacts, PFNienow, CC0
+bouclier : Medieval weapon impacts, PFNienow, CC0 ; Sword / impact packs, StarNinjas, CC0
+fleche : Archers shooting, pawelpdg9 (OpenGameArt), CC-BY 3.0, modifié ; Hits and punches, dutzy (OpenGameArt), CC0 ; Medieval weapon impacts, PFNienow, CC0 ; Swish bamboo stick, gezegond, CC0
+cri : Male strain/hurt sounds, Pompei2 / SteveSmith (OpenGameArt), CC0
+monstre : Monster or beast sounds, looneybits / number99, CC0 ; RPG Sound Pack, artisticdude, CC0 ; Troll sounds, System G6, CC0
+mort-vivant : Zombies sound pack (OpenGameArt), CC0
+corbeau : Crows singing, IgnasD, CC0
+cheval : Horse gallop loop, AntumDeluge (OpenGameArt), CC-BY 3.0, modifié
+porte : Collection CC0 (github.com/Robj1925/free-sfx-library) ; Creaky door hinge, Age of Fable, CC0 ; Stone door, bonebrah, CC0
+brise : Collection CC0 (github.com/Robj1925/free-sfx-library)
+pierres : Cave in, StarNinjas, CC0 ; Collection CC0 (github.com/Robj1925/free-sfx-library)
+pas : Snow and gravel footsteps, Corsica_S / Emerald Eel, CC0
+magie : Combat sound effects, untamedpixels, CC0
+tonnerre : Collection CC0 (github.com/Robj1925/free-sfx-library) ; Combat sound effects, untamedpixels, CC0
+cloche : Collection CC0 (github.com/Robj1925/free-sfx-library)
+cor : Massive horn, Kat (OpenGameArt), CC-BY 4.0, modifié ; Their coming horn, StumpyStrust, CC0
+feu : Fireplace sound loop, StarNinjas / Bobjt, CC0
+orage : Rain long thunder, WuxiaScrub, CC0
+pluie : Nature, rain and water ambiences, Australwaves (OpenGameArt), CC0
+vent : Eerie wind, garsipal (Red Eclipse), CC0
+neige : Storm Arwen, Tsorthan Grove, CC0 ; Wind, Anonyme (OpenGameArt), CC0
+riviere : Nature, rain and water ambiences, Australwaves (OpenGameArt), CC0
+foret-jour : Nature, rain and water ambiences, Australwaves (OpenGameArt), CC0
+foret-nuit : Nature, rain and water ambiences, Australwaves (OpenGameArt), CC0
+marais : Nature, rain and water ambiences, Australwaves (OpenGameArt), CC0
+murmures : Voices of madness, eugeneloza, CC0
+marche : Crowd shouting/speaking ambience, StarNinjas, CC0
+foule : Crowd shouting/speaking ambience, StarNinjas, CC0
+taverne : Crowd shouting/speaking ambience, StarNinjas, CC0 ; Fireplace sound loop, StarNinjas / Bobjt, CC0
+forge : Blacksmith hammer, VishwaJai, CC0 ; Fireplace sound loop, StarNinjas / Bobjt, CC0
+grotte : Water drops, garsipal (Red Eclipse), CC0
+crypte : Loopable dungeon ambience, IgnasD, CC0
