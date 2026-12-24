@@ -165,6 +165,7 @@
     croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
     persos: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
+    refaire: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5"/><path d="M3.5 4v5.5H9"/><path d="M4 13a8 8 0 0 0 14.3 4l2.2-2.5"/><path d="M20.5 20v-5.5H15"/></svg>',
     pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     combat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/></svg>',
@@ -475,6 +476,7 @@
   function panneauJournal(retour) {
     const et = G.etat;
     return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, morts. Ajoute une note quand tu veux.</p>
+      <button class="btn or plein" style="margin-bottom:14px" data-a="panneau" data-p="bilan">${I.bilan}<span>Fin de séance · bilan</span></button>
       <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
       <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button></div>
       <div class="journal">${et.journal.slice().reverse().map((l) => `<div class="jl ${esc(l.k.split(' ')[0])}"><span class="h">${esc(l.h)}</span><span class="k">${esc(l.k)}</span><span>${inl(l.t)}</span></div>`).join('') || '<p class="petit">Rien pour l\'instant.</p>'}</div>`;
@@ -559,7 +561,6 @@
     return [].concat(...Object.values(G.ep.fiches).map((f) => [f.nom, f.id].concat(f.alias)), et.pj, et.improvises.map((x) => x.nom));
   }
   function tirerNom(p, genre) { return P.nom(p.peuple, genre, p.recents, nomsPris()); }
-  function tirerNoms(p) { p.noms = ['f', 'h', 'f', 'h', 'f', 'h'].map((g) => ({ g, nom: tirerNom(p, g) })); }
   function tirerPnj(p) {
     const g = Math.random() < 0.5 ? 'f' : 'h';
     p.avant = p.carte || null;
@@ -570,14 +571,12 @@
     const garde = c.id && G.etat.improvises.find((x) => x.id === c.id);
     return `<div class="pnj-tete"><select data-a="pnj-peuple" aria-label="Peuple">${P.peuples.map(([id, nom]) => `<option value="${id}" ${id === p.peuple ? 'selected' : ''}>${nom}</option>`).join('')}</select><button class="btn" data-a="fermer-fiche" aria-label="Fermer">${I.croix}</button></div>
       <section class="pnj-carte" aria-live="polite">
-        <h2>${esc(c.nom)}</h2>
+        <div class="pnj-nom"><h2>${esc(c.nom)}</h2><button data-a="pnj-change" data-k="nom" aria-label="Changer seulement le nom">${I.refaire}</button></div>
         <button class="pnj-ligne" data-a="pnj-change" data-k="ton" aria-label="Ton : ${esc(c.ton)}. Toucher pour changer">${I.voix}<span>${esc(c.ton)}</span></button>
         <button class="pnj-ligne" data-a="pnj-change" data-k="trait" aria-label="Trait : ${esc(c.trait)}. Toucher pour changer">${I.oeil}<span>${esc(c.trait)}</span></button>
       </section>
       <div class="pnj-actions"><button class="btn or" data-a="pnj-autre">Un autre</button>${garde ? `<button class="btn vert" data-a="pnj-garder" aria-pressed="true">Gardé ✓</button>` : `<button class="btn" data-a="pnj-garder">Garder</button>`}<button class="btn" data-a="pnj-avant" aria-label="Revenir au précédent" ${p.avant ? '' : 'disabled'}>↶</button></div>
-      ${garde ? `<input class="champ" style="margin-top:8px" data-a="pnj-qui" value="${esc(garde.qui || '')}" placeholder="Qui est-ce ? (facultatif)" aria-label="Qui est ${esc(c.nom)}" enterkeyhint="done">` : ''}
-      <div class="pnj-noms-tete"><span class="lbl">Juste un nom</span><button data-a="pnj-noms">Autres noms</button></div>
-      <div class="pnj-noms">${p.noms.map((n, i) => `<button data-a="pnj-nom" data-i="${i}" aria-pressed="${n.nom === c.nom}">${esc(n.nom)}</button>`).join('')}</div>`;
+      ${garde ? `<input class="champ" style="margin-top:8px" data-a="pnj-qui" value="${esc(garde.qui || '')}" placeholder="Qui est-ce ? (facultatif)" aria-label="Qui est ${esc(c.nom)}" enterkeyhint="done">` : ''}`;
   }
   function tablePj() {
     const et = G.etat;
@@ -633,8 +632,8 @@
     const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
     const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
     const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
-    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau;
-    const outils = [['route', 'Route', 'tel'], ['persos', 'Persos'], ['pnj', 'PNJ'], ['chercher', 'Chercher'], ['combat', 'Combat'], ['rencontre', 'Rencontre'], ['musiques', 'Musiques'], ['journal', 'Journal'], ['bilan', 'Fin']];
+    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau === 'bilan' ? 'journal' : et.panneau;
+    const outils = [['route', 'Route', 'tel'], ['persos', 'Persos'], ['pnj', 'PNJ'], ['chercher', 'Chercher'], ['combat', 'Combat'], ['rencontre', 'Rencontre'], ['musiques', 'Musiques'], ['journal', 'Journal']];
     const ambCle = cur && cur.amb;
     const nbSons = Object.keys(estAmbiance).filter(S.enCours).length;
     return `<button class="outil b-sons" data-a="tiroir" aria-pressed="${G.ui.tiroir}" aria-label="Sons${nbSons ? ', ' + nbSons + ' en cours' : ''}">${I.sons}<span>Sons</span>${nbSons ? `<i class="nb">${nbSons}</i>` : ''}</button>
@@ -822,7 +821,7 @@
         if (p === 'pnj') {
           const ouvert = et.cote === 'pnj' && !et.fiche;
           et.fiche = null; et.cote = ouvert ? null : 'pnj';
-          if (!ouvert) { et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; tirerPnj(et.pnj); tirerNoms(et.pnj); }
+          if (!ouvert) { et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; tirerPnj(et.pnj); }
           return;
         }
         if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
@@ -834,10 +833,8 @@
     },
     'pnj-autre': () => faire((et) => { tirerPnj(et.pnj); }, { hist: false }),
     'pnj-avant': () => faire((et) => { const p = et.pnj; [p.carte, p.avant] = [p.avant, p.carte]; }, { hist: false }),
-    'pnj-noms': () => faire((et) => { tirerNoms(et.pnj); }, { hist: false }),
-    'pnj-nom': (el) => faire((et) => { const p = et.pnj; const n = p.noms[+el.dataset.i]; if (n.nom === p.carte.nom) return; p.avant = p.carte; p.carte = { g: n.g, nom: n.nom, ton: P.ton(p.recents), trait: P.trait(p.recents) }; }, { hist: false }),
-    // Changer le ton ou le trait d'un PNJ déjà gardé met aussi à jour sa ligne.
-    'pnj-change': (el) => faire((et) => { const k = el.dataset.k; const c = et.pnj.carte; c[k] = P[k](et.pnj.recents); const x = et.improvises.find((y) => y.id === c.id); if (x) { x[k] = c[k]; noterPnj(x); } }, { hist: false }),
+    // Changer le nom, le ton ou le trait d'un PNJ déjà gardé met aussi à jour sa ligne.
+    'pnj-change': (el) => faire((et) => { const k = el.dataset.k; const p = et.pnj; const c = p.carte; if (k === 'nom') { if (!c.id) p.avant = Object.assign({}, c); c.g = Math.random() < 0.5 ? 'f' : 'h'; c.nom = tirerNom(p, c.g); } else c[k] = P[k](p.recents); const x = et.improvises.find((y) => y.id === c.id); if (x) { x[k] = c[k]; noterPnj(x); } }, { hist: false }),
     'pnj-garder': () => faire((et) => {
       const c = et.pnj.carte;
       if (et.improvises.some((x) => x.id === c.id)) { et.improvises = et.improvises.filter((x) => x.id !== c.id); et.journal = et.journal.filter((l) => l.cle !== 'pnj:' + c.id); delete c.id; return; }
@@ -846,7 +843,7 @@
       et.improvises.push(x); noterPnj(x);
     }),
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj; if (p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
-    panneau: (el) => faire((et) => { et.panneau = el.dataset.p; }, { hist: false }),
+    panneau: (el) => { G.ui.copie = false; G.ui.copieVerif = false; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
     'combat-bloc': (el) => faire((et) => { const b = trouverBloc(el.dataset.k); if (!et.combat) et.combat = nouveauCombat(b.groupes); else b.groupes.forEach((g) => { if (!et.combat.lignes.some((l) => l.fiche === g.fiche)) ajouterAdversaires(et.combat.lignes, g.fiche, g.nombre); }); et.panneau = 'combat'; noter('Combat', 'Scène ' + scene().num + ' · ' + b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ')); }),
@@ -916,7 +913,7 @@
     if (!el.dataset) return;
     if (el.dataset.a === 'importer' && el.files && el.files.length) { importer(el.files); el.value = ''; }
     if (el.dataset.a === 'carte') faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); l.carte = el.value === '' ? '' : +el.value; });
-    if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); tirerNoms(et.pnj); }, { hist: false });
+    if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); }, { hist: false });
     if (el.dataset.a === 'pnj-qui') { const x = G.etat.improvises.find((y) => y.id === G.etat.pnj.carte.id); if (x) { x.qui = el.value.trim(); noterPnj(x); sauver(); } }
     if (el.dataset.a === 'joueur') { G.etat.joueurs[el.dataset.n] = el.value; sauver(); }
   });

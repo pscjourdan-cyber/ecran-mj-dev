@@ -354,9 +354,6 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
 .pnj-ligne svg { width: 20px; height: 20px; flex: none; color: #9fb6cc; }
 .pnj-actions { display: flex; gap: 8px; margin-top: 8px; }
 .pnj-actions .btn { padding: 0 10px; } .pnj-actions .btn:first-child { flex: 1.4; font-size: 19px; } .pnj-actions .btn:nth-child(2) { flex: 1; } .pnj-actions .btn:last-child { width: 56px; font-size: 22px; }
-.pnj-noms-tete { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
-.pnj-noms-tete button { min-height: 44px; background: none; border: 0; color: #e9c46a; font-size: 16px; font-weight: 700; padding: 0 4px; }
-/* Une seule colonne à gauche : le lecteur (200 × 200, en bas à droite) ne recouvre jamais un nom. */
-.pnj-noms { display: grid; gap: 4px; width: calc(100% - 206px); }
-.pnj-noms button { min-height: 48px; border-radius: 10px; border: 1px solid var(--trait); background: var(--carte); font-size: 19px; font-weight: 700; padding: 0 8px; }
-.pnj-noms button[aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
+.pnj-nom { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pnj-nom h2 { flex: 1; min-width: 0; margin: 0; }
+.pnj-nom button { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); padding: 0; }

@@ -23,10 +23,9 @@ async function essai(nom, vue) {
   await p.click(bouton);
   const a = await carte();
   ok(a.nom && a.ton && a.trait, 'un toucher : nom, ton et trait');
-  ok((await p.$$('.pnj-noms button')).length === 6, 'six noms prêts dans le même écran');
   // Rien n'est caché sous le lecteur YouTube
   const l = await p.$eval('#lecteur', (x) => x.getBoundingClientRect().toJSON());
-  const caches = await p.$$eval('.pnj-noms button, .pnj-carte, .pnj-actions button', (x, r) => x.filter((e) => { const q = e.getBoundingClientRect(); return q.right > r.left && q.bottom > r.top; }).length, l);
+  const caches = await p.$$eval('.pnj-carte, .pnj-actions button', (x, r) => x.filter((e) => { const q = e.getBoundingClientRect(); return q.right > r.left && q.bottom > r.top; }).length, l);
   ok(caches === 0, 'le lecteur ne recouvre rien');
   await p.click('[data-k="ton"]'); const t = await carte();
   ok(t.nom === a.nom && t.ton !== a.ton && t.trait === a.trait, 'toucher le ton ne change que le ton');
@@ -34,10 +33,12 @@ async function essai(nom, vue) {
   ok(c.nom !== a.nom, 'un autre : nouveau nom');
   await p.click('[data-a="pnj-avant"]');
   ok((await carte()).nom === a.nom, 'retour au précédent');
-  const n = await p.textContent('.pnj-noms button >> nth=3');
-  await p.click('.pnj-noms button >> nth=3');
-  ok((await carte()).nom === n, 'toucher un nom en fait un PNJ complet');
+  const v = await carte();
+  await p.click('.pnj-nom button'); const w = await carte();
+  ok(w.nom !== v.nom && w.ton === v.ton && w.trait === v.trait, 'la flèche ronde ne change que le nom');
   await p.click('[data-a="pnj-garder"]');
+  await p.click('.pnj-nom button'); // un PNJ gardé peut encore changer de nom
+  const n = (await carte()).nom;
   await p.fill('[data-a="pnj-qui"]', 'aubergiste'); await p.keyboard.press('Enter');
   await p.screenshot({ path: path.join(SORTIE, 'pnj-' + nom + '.png') });
   await p.reload(); await p.click('.reprendre');
@@ -47,7 +48,7 @@ async function essai(nom, vue) {
   await p.click('button.outil[data-p="chercher"]'); await p.fill('#cherche', 'auberg');
   await p.click('[data-resultats] [data-a="pnj-voir"]');
   ok((await carte()).nom === n, 'retrouvé par la recherche');
-  await p.click('button.outil[data-p="bilan"]');
+  await p.click('button.outil[data-p="journal"]'); await p.click('.panneau [data-p="bilan"]');
   ok(/PNJ improvisés[\s\S]*aubergiste/.test(await p.textContent('pre.md')), 'présent dans le bilan');
   // Tous les peuples : pas de répétition rapprochée, jamais un nom gardé ni un nom de fiche
   if (!(await p.$('.pnj-carte'))) await p.click(bouton);
