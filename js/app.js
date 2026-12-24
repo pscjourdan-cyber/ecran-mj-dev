@@ -4,11 +4,13 @@
   'use strict';
   const A = window.Analyse;
   const M = window.Musique;
-  const VERSION = '1.0.10';
+  const S = window.Sons;
+  const B = window.Banques;
+  const VERSION = '1.1.1';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier' };
+  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier', volumes: 'ecran-mj/volumes-sons' };
   const lireJ = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const ecrireJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
   function alerteStockage() { G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine : la dernière action n\'a pas pu être gardée.' }; }
@@ -16,7 +18,7 @@
   // ---------- État global ----------
   const G = {
     ecran: 'accueil', ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -57,6 +59,7 @@
     localStorage.setItem(K.dernier, id);
     G.ecran = 'seance';
     if (et.ecranAllume) M.ecranAllume(true);
+    S.preparer(B.combat.map(([id]) => id)).catch(() => {}); // les bruits de combat partent sans attendre
     rendre(true);
   }
   function enregistrerPaquet(p) {
@@ -147,6 +150,7 @@
   const I = {
     jouer: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
     pause: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+    sons: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 14v-4M8 17V7M12 21V3M16 17V7M20 14v-4"/></svg>',
     silence: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
     note: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
     voix: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
@@ -514,7 +518,7 @@
   function panneauVerifier(retour) {
     const av = G.ep.avertissements;
     return retour + `<h2>Vérifier l'épisode</h2><p class="petit" style="margin:0 0 12px">L'appli relit tes notes et signale ce qui lui manque pour mener la séance.</p>
-      ${av.length ? av.map((a) => `<div class="verif"><span class="i">⚠</span><span><b style="color:#efe3c8">${esc(a.q)}</b><br><span class="petit">${esc(a.o)}</span></span></div>`).join('') : '<div class="message ok">Rien à signaler : toutes les scènes ont leurs fiches et leurs branches.</div>'}
+      ${av.length ? av.map((a) => `<div class="verif"><span class="i">⚠</span><span><b style="color:#efe3c8">${esc(a.q)}</b><br><span class="petit">${esc(a.o)}</span></span></div>`).join('') : '<div class="message ok">Rien à signaler : les fiches, les combats et les branches sont en ordre.</div>'}
       ${av.length ? `<button class="btn vert plein" style="margin-top:10px" data-a="copier-verif">${G.ui.copieVerif ? 'Copié ✓ · colle-le dans « 00.À compléter - Écran du MJ »' : 'Copier la liste pour la boîte aux lettres'}</button>` : ''}
       <h3>Ajustements reçus du projet Jeu de rôle</h3>
       ${G.ep.ajustements.length ? `<ul class="b-puces">${G.ep.ajustements.map((l) => `<li>${inl(l)}</li>`).join('')}</ul>` : '<p class="petit">Aucun dans ce paquet.</p>'}
@@ -570,6 +574,44 @@
       <div class="ajout"><input class="champ" style="flex:1;min-height:48px" data-a="pj-nom" placeholder="Ajouter un PJ" aria-label="Nom du PJ à ajouter"><button class="btn" data-a="pj-ajouter">Ajouter</button></div>`;
   }
 
+  // ---------- Sons : le tiroir (à la place de la route) et les bruits du combat ----------
+  const iconeSon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${B.icones[id]}"/></svg>`;
+  const estAmbiance = {};
+  B.ambiance.forEach(([, l]) => l.forEach(([id, nom]) => { estAmbiance[id] = nom; }));
+  function boutonSon([id, nom]) {
+    return `<button class="son ${estAmbiance[id] ? '' : 'bruit'}" data-a="son" data-son="${id}" ${estAmbiance[id] ? `aria-pressed="${S.enCours(id)}"` : ''}>${iconeSon(id)}<span>${esc(nom)}</span></button>`;
+  }
+  function rendreTiroir() {
+    const o = G.ui.onglet;
+    const curseur = (g, nom) => { const v = Math.round(S.volume(g) * 100); return `<label class="vol ${g}"><input type="range" min="0" max="100" value="${v}" style="--v:${v}%" data-a="volume" data-groupe="${g}" aria-label="Volume : ${nom}"><span>${nom}<output>${v}</output></span></label>`; };
+    return `<div class="onglets-sons">${[['ambiance', 'Ambiances'], ['bruit', 'Bruits']].map(([id, nom]) => `<button data-a="onglet-sons" data-o="${id}" aria-pressed="${o === id}">${nom}</button>`).join('')}</div>
+      <div class="liste-sons defile" data-garde="sons:${o}">${B[o].map(([titre, l]) => `<h2>${titre}</h2><div class="grille-sons">${l.map(boutonSon).join('')}</div>`).join('')}</div>
+      <div class="mixage"><p class="erreur-son" role="status">${esc(G.ui.erreurSon)}</p>${curseur('ambiance', 'Ambiances')}${curseur('bruit', 'Bruits')}</div>`;
+  }
+  function rendreSonsEnCours() {
+    // Le bandeau est étroit : trois ambiances au plus, le reste se coupe dans le tiroir.
+    return Object.keys(estAmbiance).filter(S.enCours).slice(0, 3).map((id) => `<button class="son-en-cours" data-a="son" data-son="${id}" aria-label="Arrêter : ${esc(estAmbiance[id])}">${iconeSon(id)}<i aria-hidden="true">✕</i></button>`).join('');
+  }
+  function majSons() {
+    document.querySelectorAll('.son[aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', S.enCours(b.dataset.son)));
+    majBandeau();
+  }
+  function lancerSon(el) {
+    const id = el.dataset.son;
+    if (!estAmbiance[id]) { el.classList.add('touche'); setTimeout(() => el.classList.remove('touche'), 220); }
+    const dire = (t) => { G.ui.erreurSon = t; const e = $('.erreur-son'); if (e) e.textContent = t; };
+    S.jouer(id).then(() => { if (G.ui.erreurSon) dire(''); }, () => dire('Ce son n\'est pas encore gardé sur l\'appareil. Reconnecte-toi à Internet une fois.'));
+  }
+  // Garde tous les sons sur l'appareil, un par un et sans gêner, pour qu'ils marchent hors ligne.
+  async function garderSons() {
+    if (!window.caches) return;
+    try {
+      const c = await caches.open(B.cache);
+      const deja = new Set((await c.keys()).map((r) => r.url));
+      for (const f of B.tousLesFichiers()) if (!deja.has(new URL(f, location.href).href)) await c.add(f);
+    } catch (e) {} // pas d'Internet : on reprendra à la prochaine ouverture
+  }
+
   // ---------- Bandeau du bas ----------
   function rendreBandeau() {
     const et = G.etat; const mu = G.musique; const cur = mu.courant;
@@ -582,9 +624,11 @@
     const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau;
     const outils = [['route', 'Route', 'tel'], ['persos', 'Persos'], ['chercher', 'Chercher'], ['combat', 'Combat'], ['rencontre', 'Rencontre'], ['musiques', 'Musiques'], ['journal', 'Journal'], ['bilan', 'Fin']];
     const ambCle = cur && cur.amb;
-    return `<button class="lecture" data-a="lecture" aria-label="${lecture ? 'Pause' : 'Lecture'}">${lecture ? I.pause : I.jouer}</button>
+    const nbSons = Object.keys(estAmbiance).filter(S.enCours).length;
+    return `<button class="outil b-sons" data-a="tiroir" aria-pressed="${G.ui.tiroir}" aria-label="Sons${nbSons ? ', ' + nbSons + ' en cours' : ''}">${I.sons}<span>Sons</span>${nbSons ? `<i class="nb">${nbSons}</i>` : ''}</button>
+      <button class="lecture" data-a="lecture" aria-label="${lecture ? 'Pause' : 'Lecture'}">${lecture ? I.pause : I.jouer}</button>
       <button class="silence" data-a="silence" aria-label="Silence (fondu)">${I.silence}<span>Silence</span></button>
-      <div class="morceau-en-cours" aria-live="polite"><b>${esc(cur ? cur.titre || 'Morceau' : (sc.prevu ? 'Prévu : ' + sc.prevu.titre : 'Aucune musique'))}</b><span style="color:${couleur}">${esc(txtStatut)}</span></div>
+      ${rendreSonsEnCours()}<div class="morceau-en-cours" aria-live="polite"><b>${esc(cur ? cur.titre || 'Morceau' : (sc.prevu ? 'Prévu : ' + sc.prevu.titre : 'Aucune musique'))}</b><span style="color:${couleur}">${esc(txtStatut)}</span></div>
       <div class="vsep"></div>
       <div class="outils" role="group" aria-label="Outils">${outils.map(([id, lib, tel]) => `<button class="outil ${tel || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : actId === id}">${I[id]}<span>${lib}</span></button>`).join('')}</div>
       <div class="vsep"></div>
@@ -611,10 +655,12 @@
     lect.style.bottom = '';
     const et = G.etat;
     const aside = !!(et.fiche || et.cote);
+    const coups = et.panneau === 'combat' && et.combat;
     app.className = et.nuit ? 'nuit' : '';
     app.innerHTML = `<div class="seance ${aside ? 'avec-fiche' : ''} ${G.ui.voirRoute ? 'voir-route' : ''}">
       <nav class="route" aria-label="Route de l'épisode">${rendreRoute()}</nav>
-      <div class="centre">${rendreScene()}${rendrePanneau()}</div>
+      ${G.ui.tiroir ? `<aside class="tiroir" aria-label="Sons">${rendreTiroir()}</aside>` : ''}
+      <div class="centre ${coups ? 'avec-coups' : ''}">${rendreScene()}${rendrePanneau()}${coups ? `<div class="coups" role="group" aria-label="Bruits de combat">${B.combat.map(boutonSon).join('')}</div>` : ''}</div>
       ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
       <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
     </div>`;
@@ -701,7 +747,7 @@
     ouvrir: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); },
     repeter: (el) => { G.message = null; ouvrirEpisode(el.dataset.id, true); },
     verifier: (el) => { ouvrirEpisode(el.dataset.id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); },
-    'fin-repetition': () => { localStorage.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.ecran = 'accueil'; G.ep = null; M.silence(); rendre(); },
+    'fin-repetition': () => { localStorage.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.ecran = 'accueil'; G.ep = null; M.silence(); S.toutArreter(); rendre(); },
     supprimer: (el) => {
       const id = el.dataset.id;
       if (G.suppr !== id) { G.suppr = id; rendre(); return; }
@@ -711,7 +757,7 @@
       G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
     },
     'annuler-suppr': () => { G.suppr = null; rendre(); },
-    accueil: () => { sauver(); G.ecran = 'accueil'; G.message = null; rendre(); },
+    accueil: () => { sauver(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; rendre(); },
     aller: (el) => allerScene(el.dataset.id, false),
     ensuite: (el) => allerScene(el.dataset.id, true),
     'fin-episode': () => faire((et) => { const sc = scene(); if (!et.jouees.includes(sc.id)) { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } et.panneau = 'bilan'; }),
@@ -750,7 +796,11 @@
       else jouerMorceau({ video: x.video, liste: x.liste, titre: x.titre, debut: x.debut });
     },
     lecture: () => { const sc = scene(); if (!M.courant() && sc.prevu) jouerMorceau(sc.prevu); else M.basculer(); },
-    silence: () => M.silence(),
+    silence: () => { M.silence(); S.toutArreter(); },
+    tiroir: () => { G.ui.tiroir = !G.ui.tiroir; G.ui.voirRoute = false; rendre(); },
+    'onglet-sons': (el) => { G.ui.onglet = el.dataset.o; rendre(); },
+    // En combat, le bruit est déjà parti quand le doigt s'est posé (voir pointerdown) ; ici, il ne reste que le clavier.
+    son: (el, ev) => { if (!el.closest('.coups') || ev.detail === 0) lancerSon(el); },
     prevu: () => { const p = scene().prevu; if (p) jouerMorceau(p); },
     ambiance: (el) => jouerAmbiance(el.dataset.cle),
     'jouer-pioche': (el) => jouerAmbiance(el.dataset.cle),
@@ -758,8 +808,9 @@
     'jouer-lien': () => { const v = ($('[data-a="lien-yt"]') || {}).value || ''; const id = A.idYoutube(v); const li = A.idListe(v); if (id) jouerMorceau({ video: id, titre: 'Lien collé' }); else if (li) jouerMorceau({ liste: li, titre: 'Playlist collée' }); },
     outil: (el) => {
       const p = el.dataset.p;
-      if (p === 'route') { G.ui.voirRoute = !G.ui.voirRoute; rendre(); return; }
+      if (p === 'route') { G.ui.voirRoute = !G.ui.voirRoute; G.ui.tiroir = false; rendre(); return; }
       G.ui.voirRoute = false;
+      if (window.innerWidth < 1000) G.ui.tiroir = false;
       faire((et) => {
         if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
         if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) et.combat = nouveauCombat(b.groupes); }
@@ -824,6 +875,10 @@
     const f = ACT[el.dataset.a];
     if (f) { if (el.tagName === 'LABEL') return; f(el, ev); }
   });
+  document.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest('.coups [data-son]');
+    if (el && ev.button === 0) lancerSon(el);
+  });
   document.addEventListener('change', (ev) => {
     const el = ev.target;
     if (!el.dataset) return;
@@ -833,6 +888,12 @@
   });
   document.addEventListener('input', (ev) => {
     const el = ev.target;
+    if (el.dataset && el.dataset.a === 'volume') {
+      S.volume(el.dataset.groupe, el.value / 100);
+      el.style.setProperty('--v', el.value + '%');
+      el.parentElement.querySelector('output').textContent = el.value;
+      ecrireJ(K.volumes, { bruit: S.volume('bruit'), ambiance: S.volume('ambiance') });
+    }
     if (el.dataset && el.dataset.a === 'requete') {
       G.etat.requete = el.value; sauver();
       const q = A.norm(el.value);
@@ -868,6 +929,10 @@
 
   // ---------- Démarrage ----------
   M.init($('#lecteur'));
+  B.ambiance.concat(B.bruit).forEach(([groupe, l]) => l.forEach(([id, , n]) => S.declarer(id, { boucle: !!estAmbiance[id], sources: B.fichiers(id, n) })));
+  Object.entries(lireJ(K.volumes, {})).forEach(([g, v]) => S.volume(g, v));
+  S.surChangement(majSons);
+  garderSons();
   G.musique = M.etat();
   const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);

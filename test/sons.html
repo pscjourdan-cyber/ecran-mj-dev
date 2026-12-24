@@ -41,8 +41,9 @@
   <h2>3. Ajoute une ambiance par-dessus</h2>
   <div class="bruits" id="ambiances"></div>
 
-  <h2>Volume des sons</h2>
-  <div class="ligne"><input type="range" id="volume" min="0" max="100" value="80" aria-label="Volume des sons"></div>
+  <h2>Volumes</h2>
+  <label class="ligne">Bruits <input type="range" data-volume="bruit" min="0" max="100"></label>
+  <label class="ligne">Ambiances <input type="range" data-volume="ambiance" min="0" max="100"></label>
   <p class="petit" id="etat-sons" role="status">Préparation des sons…</p>
 </main>
 <div id="lecteur" aria-label="Lecteur YouTube"><div class="yt"></div><div class="vide"><b>Musique</b><span>Le lecteur apparaît ici.</span></div></div>
@@ -75,7 +76,10 @@ Sons.surChangement(() => AMBIANCES.forEach(([id]) => {
   b.setAttribute('aria-pressed', Sons.enCours(id));
   b.querySelector('small').textContent = Sons.enCours(id) ? 'en cours, toucher pour arrêter' : 'toucher pour lancer';
 }));
-$('volume').addEventListener('input', (e) => Sons.volume(e.target.value / 100));
+document.querySelectorAll('[data-volume]').forEach((c) => {
+  c.value = Sons.volume(c.dataset.volume) * 100;
+  c.addEventListener('input', () => Sons.volume(c.dataset.volume, c.value / 100));
+});
 Sons.preparer().then(() => { $('etat-sons').textContent = 'Sons prêts.'; }, (e) => { $('etat-sons').textContent = 'Erreur : ' + e.message; });
 
 // Musique : le même module que l'appli, et par défaut le dernier morceau joué dans l'appli.
