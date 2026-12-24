@@ -6,7 +6,7 @@
   const M = window.Musique;
   const S = window.Sons;
   const B = window.Banques;
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -24,7 +24,7 @@
 
   function etatNeuf(ep) {
     return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
-      branches: {}, cases: {}, lignes: {}, secrets: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
+      branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
       nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, defil: {}, maj: Date.now() };
   }
   function sauver() {
@@ -157,6 +157,8 @@
     fourche: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"/></svg>',
     oeil: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     bulle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    loupe: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20.5 20.5l-5.3-5.3"/></svg>',
+    but: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 13v8M8.5 21h7M4 5h12.5l4 4-4 4H4z"/></svg>',
     joueur: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     cadenas: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     epee: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
@@ -262,6 +264,19 @@
       <div class="scenes defile" data-garde="route">${scs}</div>`;
   }
 
+  // Première lettre en majuscule, pour un texte qui suit « : » dans la note
+  const maj = (t) => String(t).replace(/^[a-zà-ÿ]/, (c) => c.toUpperCase());
+  // En tête de scène : le but, puis les présents (toucher un nom ouvre sa fiche).
+  function rendreTete(sc) {
+    const but = sc.but ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="But de la scène" title="But de la scène">${I.but}</span><p>${inl(maj(sc.but))}</p></div>` : '';
+    const noms = sc.presents.map((p) => {
+      const lib = esc(p.nom) + (p.detail ? ` <small>${esc(p.detail)}</small>` : '');
+      return p.fiche ? `<button class="present" data-a="fiche" data-id="${esc(p.fiche)}">${lib}</button>` : `<span class="present sans">${lib}</span>`;
+    }).join('');
+    const presents = noms ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="Présents" title="Présents">${I.persos}</span><div class="presents">${noms}</div></div>` : '';
+    return but || presents ? `<div class="scene-but">${but}${presents}</div>` : '';
+  }
+
   function rendreScene() {
     const et = G.etat; const sc = scene();
     const jouee = et.jouees.includes(sc.id);
@@ -274,6 +289,7 @@
     return `<main class="scene defile ${et.panneau === 'scene' ? '' : 'masque'}" data-garde="scene:${esc(sc.id)}" style="--zt:${ZS[z]}">
       <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span></div>
       <div class="scene-titre"><button class="rond" data-a="jouee" aria-pressed="${jouee}" aria-label="${jouee ? 'Scène jouée : toucher pour annuler' : 'Marquer la scène comme jouée'}">${jouee ? '✓' : ''}</button><h1>${esc(sc.titre)}</h1></div>
+      ${rendreTete(sc)}
       <div class="barre" data-barre>
         <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
         <div class="sep"></div>
@@ -310,6 +326,13 @@
       case 'secret': {
         const vu = !!et.secrets[cle];
         return `<button class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}"><span class="pastille" role="img" aria-label="Secret, MJ seul${vu ? '' : ' : touche pour voir'}" title="Secret · MJ seul">${I.cadenas}</span><p>${inl(b.texte)}</p></button>`;
+      }
+      case 'indice': {
+        const vu = et.indices[cle];
+        const titre = vu ? 'Trouvé · ' + vu : b.essentiel ? 'Indice essentiel' : 'Indice';
+        return `<section class="b-indice ${vu ? 'trouve' : b.essentiel ? 'essentiel' : ''}"><span class="pastille" aria-hidden="true">${I.loupe}</span><span class="titre-bord">${esc(titre)}</span>
+          <div class="corps"><button class="rond" data-a="indice" data-k="${esc(cle)}" aria-pressed="${!!vu}" aria-label="${vu ? 'Indice trouvé : toucher pour annuler' : 'Marquer l\'indice comme trouvé'}">${vu ? '✓' : ''}</button><p>${inl(maj(b.texte))}</p></div>
+          ${b.secours && !vu ? `<p class="secours"><b>Secours</b> · ${inl(b.secours)}</p>` : ''}</section>`;
       }
       case 'musique': {
         const cur = G.musique.courant;
@@ -472,7 +495,7 @@
 
   function panneauJournal(retour) {
     const et = G.etat;
-    return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, morts. Ajoute une note quand tu veux.</p>
+    return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts. Ajoute une note quand tu veux.</p>
       <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
       <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button></div>
       <div class="journal">${et.journal.slice().reverse().map((l) => `<div class="jl ${esc(l.k.split(' ')[0])}"><span class="h">${esc(l.h)}</span><span class="k">${esc(l.k)}</span><span>${inl(l.t)}</span></div>`).join('') || '<p class="petit">Rien pour l\'instant.</p>'}</div>`;
@@ -481,7 +504,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Mort', 'Morts'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -757,6 +780,11 @@
       const k = el.dataset.k;
       if (et.branches[k]) { delete et.branches[k]; et.journal = et.journal.filter((l) => l.cle !== k); }
       else { et.branches[k] = hhmm(Date.now()); noter('Choix', 'Scène ' + scene().num + ' · ' + el.dataset.l, k); }
+    }),
+    indice: (el) => faire((et) => {
+      const k = el.dataset.k; const cleJ = 'indice:' + k;
+      if (et.indices[k]) { delete et.indices[k]; et.journal = et.journal.filter((l) => l.cle !== cleJ); }
+      else { et.indices[k] = hhmm(Date.now()); noter('Indice', 'Scène ' + scene().num + ' · ' + maj(trouverBloc(k).texte), cleJ); }
     }),
     case: (el, ev) => { ev.stopPropagation(); faire((et) => { et.cases[el.dataset.k] = !et.cases[el.dataset.k]; }); },
     ligne: (el) => faire((et) => { et.lignes[el.dataset.k] = !et.lignes[el.dataset.k]; }),
