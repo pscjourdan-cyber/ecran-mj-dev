@@ -41,6 +41,40 @@
     return out;
   };
 
+  const typeDe = (meta) => norm(Array.isArray(meta.type) ? meta.type[0] : meta.type);
+  A.typeNote = (n) => typeDe(A.entete(n.texte).meta);
+  A.estRoute = (n) => !/modele/.test(norm(base(n.chemin))) && (/fiche de route/.test(A.typeNote(n)) || /fiche de route/i.test(base(n.chemin)));
+
+  // Parmi des notes candidates (tout un coffre, par exemple), garde les fiches citées par les notes d'un épisode
+  // et, d'un cran, celles que ces fiches citent. En cas de doublon de nom, la première candidate gagne.
+  A.citees = function (semences, candidates) {
+    const parNom = new Map();
+    const ranger = (k, n) => { if (k && !parNom.has(norm(k))) parNom.set(norm(k), n); };
+    const lues = candidates.map((n) => ({ n, meta: A.entete(n.texte).meta }));
+    lues.forEach(({ n }) => ranger(base(n.chemin), n));
+    lues.forEach(({ n, meta }) => [].concat(meta.alias || meta.aliases || []).forEach((a) => ranger(a, n)));
+    const gardees = new Set();
+    const citeesPar = (notes, scenesAussi) => {
+      const trouvees = [];
+      notes.forEach(({ texte }) => {
+        const noms = A.liens(texte);
+        // Répliques en gras **Nom** : « … » : on cherche aussi une fiche de ce nom
+        String(texte).replace(/^\*\*([^*]{2,40})\*\*\s*:\s*(?:\([^)]*\)\s*)?«/gm, (_, nom) => { noms.push(nom); return _; });
+        noms.forEach((c) => {
+          const n = parNom.get(norm(c));
+          if (!n || gardees.has(n)) return;
+          const ty = A.typeNote(n);
+          if (A.estRoute(n) || /recapitulatif|boite aux lettres/.test(ty) || (!scenesAussi && /scene|evenement/.test(ty))) return;
+          gardees.add(n); trouvees.push(n);
+        });
+      });
+      return trouvees;
+    };
+    // D'abord tout ce que l'épisode cite, puis un seul cran de plus : le résultat ne dépend pas de l'ordre des notes
+    citeesPar(citeesPar(semences, true), false);
+    return Array.from(gardees);
+  };
+
   const RE_YT = /(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/;
   const RE_LISTE = /[?&]list=([A-Za-z0-9_-]+)/;
   A.idYoutube = (url) => { const m = String(url).match(RE_YT); return m ? m[1] : null; };
@@ -508,11 +542,11 @@
     const notes = (paquet.notes || []).map((n) => Object.assign({ base: base(n.chemin) }, n, A.entete(n.texte)));
     const parBase = {};
     notes.forEach((n) => { parBase[norm(n.base)] = n; });
-    const typeDe = (n) => norm(Array.isArray(n.meta.type) ? n.meta.type[0] : n.meta.type);
+    const typeDeNote = (n) => typeDe(n.meta);
     const avert = [];
-    const routeNote = notes.find((n) => /fiche de route/.test(typeDe(n))) || notes.find((n) => /fiche de route/i.test(n.base));
-    const recapNote = notes.find((n) => /recapitulatif/.test(typeDe(n))) || notes.find((n) => /récapitulatif/i.test(n.base));
-    const boite = notes.find((n) => /boite aux lettres/.test(typeDe(n)));
+    const routeNote = notes.find((n) => /fiche de route/.test(typeDeNote(n))) || notes.find((n) => /fiche de route/i.test(n.base));
+    const recapNote = notes.find((n) => /recapitulatif/.test(typeDeNote(n))) || notes.find((n) => /récapitulatif/i.test(n.base));
+    const boite = notes.find((n) => /boite aux lettres/.test(typeDeNote(n)));
     const route = routeNote ? A.route(routeNote.texte) : { titre: paquet.episode || 'Épisode', scenes: [], dureeMin: 0, aOuvrir: [] };
     if (!routeNote) avert.push({ q: 'Pas de fiche de route', o: 'les scènes sont rangées par numéro' });
 
@@ -521,7 +555,7 @@
     scenesNotes.filter((x) => !x.n).forEach((x) => avert.push({ q: 'Scène absente du paquet', o: x.r.note }));
     scenesNotes = scenesNotes.filter((x) => x.n);
     if (!scenesNotes.length) {
-      scenesNotes = notes.filter((n) => /scene|evenement/.test(typeDe(n))).sort((a, b) => (parseInt(a.base, 10) || 0) - (parseInt(b.base, 10) || 0)).map((n) => ({ r: { note: n.base, dureeMin: 0, coupable: false, resume: '' }, n }));
+      scenesNotes = notes.filter((n) => /scene|evenement/.test(typeDeNote(n))).sort((a, b) => (parseInt(a.base, 10) || 0) - (parseInt(b.base, 10) || 0)).map((n) => ({ r: { note: n.base, dureeMin: 0, coupable: false, resume: '' }, n }));
     }
     const scenes = scenesNotes.map(({ r, n }, k) => {
       const s = A.scene(n.chemin, n.texte);
@@ -544,7 +578,7 @@
     const tables = [];
     notes.forEach((n) => {
       if (n === routeNote || n === recapNote || n === boite || idsScenes.has(norm(n.base))) return;
-      const ty = typeDe(n);
+      const ty = typeDeNote(n);
       if (/rencontre/.test(ty) || /^rencontres?\b|table de rencontres/i.test(n.base)) { const t = A.rencontres(n.chemin, n.texte); if (t) { tables.push(t); return; } }
       if (/brief|methode|modele|glossaire|continuite|guide/.test(ty) || /^00\./.test(n.base)) return;
       const f = A.fiche(n.chemin, n.texte);
@@ -557,23 +591,29 @@
 
     // Fiches liées par scène, et vérifications
     const pjNorm = new Set(pj.map(norm));
-    const manquantes = {};
+    const manquantes = new Map(); // une seule ligne par fiche, avec toutes ses scènes
+    const manque = (nom, num, combat) => {
+      const m = manquantes.get(norm(nom)) || { nom, scenes: new Map() };
+      m.scenes.set(num, m.scenes.get(num) || !!combat);
+      manquantes.set(norm(nom), m);
+    };
     scenes.forEach((s) => {
       const liees = [];
       const vus = new Set();
       const tete = s.presents.filter((p) => p.qui).map((p) => '[[' + p.qui + ']]').concat(s.but);
       tete.concat(texteBlocs(s.blocs)).forEach((txt) => A.liens(txt).forEach((c) => {
         const id = index[norm(c)];
-        if (id) { if (!vus.has(id)) { vus.add(id); liees.push(id); } } else if (!idsScenes.has(norm(c)) && !pjNorm.has(norm(c)) && !pjNorm.has(norm(c).split(' ')[0])) { (manquantes[c] = manquantes[c] || new Set()).add('scène ' + s.num); }
+        if (id) { if (!vus.has(id)) { vus.add(id); liees.push(id); } } else if (!idsScenes.has(norm(c)) && !pjNorm.has(norm(c)) && !pjNorm.has(norm(c).split(' ')[0])) { manque(c, s.num); }
       }));
       s.blocs.forEach(function rep(b) { if (b.t === 'replique' && b.qui) { const id = index[norm(b.qui)]; if (id && !vus.has(id)) { vus.add(id); liees.push(id); } b.fiche = id || undefined; } if (b.blocs) b.blocs.forEach(rep); });
       s.fiches = liees;
       s.presents.forEach((p) => { if (p.qui) p.fiche = index[norm(p.qui)] || undefined; });
       s.blocs.forEach(function ind(b) { if (b.t === 'indice' && b.essentiel && !b.secours) avert.push({ q: 'Indice essentiel sans secours', o: 'scène ' + s.num + ' · ' + b.texte.replace(/[*[\]]/g, '').slice(0, 60) }); if (b.blocs) b.blocs.forEach(ind); });
       s.blocs.forEach((b) => { const txt = (b.t === 'note' || b.t === 'titre') ? String(b.texte || '').replace(/^[*_(\s]+/, '') : ''; if (/^S['’]ils?\b/.test(txt) && txt.length < 90) avert.push({ q: 'Branche « S\'ils… » hors format ### Si : …', o: 'scène ' + s.num + ' · ' + txt.replace(/\*/g, '').slice(0, 60) }); });
-      s.blocs.forEach(function cb(b) { if (b.t === 'combat') b.groupes.forEach((g) => { if (!index[norm(g.fiche)]) avert.push({ q: 'Combat : fiche introuvable', o: 'scène ' + s.num + ' · ' + g.fiche }); else g.fiche = index[norm(g.fiche)]; }); if (b.blocs) b.blocs.forEach(cb); });
+      s.blocs.forEach(function cb(b) { if (b.t === 'combat') b.groupes.forEach((g) => { if (!index[norm(g.fiche)]) manque(g.fiche, s.num, true); else g.fiche = index[norm(g.fiche)]; }); if (b.blocs) b.blocs.forEach(cb); });
     });
-    Object.keys(manquantes).forEach((c) => avert.push({ q: 'Fiche manquante : ' + c, o: Array.from(manquantes[c]).join(', ') }));
+    const fichesManquantes = Array.from(manquantes.values()).map((m) => ({ nom: m.nom, ou: Array.from(m.scenes).map(([num, combat]) => 'scène ' + num + (combat ? ' (combat)' : '')).join(', ') }));
+    fichesManquantes.forEach((m) => avert.push({ q: 'Fiche manquante : ' + m.nom, o: m.ou, fiche: true }));
     Object.values(fiches).forEach((f) => { if (/pas de table/i.test(JSON.stringify(f.blocs)) && f.combat.d6.length) avert.push({ q: 'Fiche contradictoire : « pas de table » mais une table d6', o: f.nom }); });
 
     // Musique : le morceau prévu de chaque scène (le dernier lancé avant, s'il continue)
@@ -596,7 +636,7 @@
     const ajustements = boite ? lignesAjustements(boite.texte) : [];
     const titre = route.titre || paquet.episode || 'Épisode';
     const dureeMin = route.dureeMin || scenes.reduce((a, s) => a + (s.dureeMin || 0), 0);
-    return { id: paquet.id || norm(paquet.episode || titre).replace(/\W+/g, '-'), titre, episode: paquet.episode || '', dureeMin, scenes, fiches, index, reserve, tables, pj, avertissements: avert, ajustements, aOuvrir: route.aOuvrir.map((c) => index[norm(c)]).filter(Boolean) };
+    return { id: paquet.id || norm(paquet.episode || titre).replace(/\W+/g, '-'), titre, episode: paquet.episode || '', dureeMin, scenes, fiches, index, reserve, tables, pj, avertissements: avert, manquantes: fichesManquantes, ajustements, aOuvrir: route.aOuvrir.map((c) => index[norm(c)]).filter(Boolean) };
   };
 
   function lignesAjustements(texte) {

@@ -31,22 +31,9 @@ const lire = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
 });
 const notesEpisode = lire(opt.dossier).map((p) => ({ chemin: path.relative(path.dirname(opt.dossier), p).split(path.sep).join('/'), texte: fs.readFileSync(p, 'utf8') }));
 const candidates = opt.fiches.flatMap((d) => lire(d).map((p) => ({ chemin: path.relative(path.dirname(d), p).split(path.sep).join('/'), texte: fs.readFileSync(p, 'utf8') })));
-const parBase = new Map(candidates.map((n) => [A.norm(A.base(n.chemin)), n]));
-// Alias des fiches
-candidates.forEach((n) => { const { meta } = A.entete(n.texte); [].concat(meta.alias || []).forEach((a) => { if (!parBase.has(A.norm(a))) parBase.set(A.norm(a), n); }); });
+const gardees = A.citees(notesEpisode, candidates);
 
-const gardees = new Map();
-const ajouterLiens = (texte, profondeur) => {
-  A.liens(texte).forEach((c) => {
-    const n = parBase.get(A.norm(c));
-    if (n && !gardees.has(n.chemin)) { gardees.set(n.chemin, n); if (profondeur > 0) ajouterLiens(n.texte, profondeur - 1); }
-  });
-  // Répliques en gras **Nom** : « … » : on cherche aussi une fiche de ce nom
-  String(texte).replace(/^\*\*([^*]{2,40})\*\*\s*:\s*(?:\([^)]*\)\s*)?«/gm, (_, nom) => { const n = parBase.get(A.norm(nom)); if (n && !gardees.has(n.chemin)) gardees.set(n.chemin, n); return _; });
-};
-notesEpisode.forEach((n) => ajouterLiens(n.texte, 1));
-
-const notes = notesEpisode.concat(Array.from(gardees.values()));
+const notes = notesEpisode.concat(gardees);
 if (opt.boite && fs.existsSync(opt.boite)) notes.push({ chemin: path.basename(opt.boite), texte: fs.readFileSync(opt.boite, 'utf8') });
 const paquet = {
   format: 'ecran-mj/paquet-1',

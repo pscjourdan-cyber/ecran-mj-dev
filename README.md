@@ -14,6 +14,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.
+- `tests/import.js` : import d'un dossier ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
 - `test/` : la page de test v0 (musique et dossier).
@@ -24,7 +25,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/Épisode N" \
   --fiches "<coffre>/Général" --boite "<coffre>/…/00.À compléter - Écran du MJ.md" --pj "Nom1,Nom2" --sortie episode-n.json
 ```
-L'appli sait aussi importer directement les notes `.md` d'un épisode (fiche de route comprise), puis des fiches en plus.
+L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre) ou des fichiers choisis. Elle garde l'épisode et les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil), et propose d'ajouter celles qui manquent.
 
 ## Règles
 - L'appli n'écrit jamais dans le coffre. Le bilan se copie en Markdown.

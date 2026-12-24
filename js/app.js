@@ -7,7 +7,7 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -81,43 +81,154 @@
     ecrireJ(K.liste, l);
     return ep;
   }
-  async function importer(fichiers) {
-    const lus = await Promise.all(Array.from(fichiers).map((f) => f.text().then((t) => ({ nom: f.name, chemin: f.webkitRelativePath || f.name, texte: t }))));
-    const json = lus.filter((f) => /\.json$/i.test(f.nom) || /^\s*\{/.test(f.texte));
-    const md = lus.filter((f) => /\.md$/i.test(f.nom) && !json.includes(f));
-    const bilan = [];
-    try {
-      json.forEach((f) => {
-        const p = JSON.parse(f.texte);
-        if (!p || !Array.isArray(p.notes)) throw new Error(f.nom + ' n\'est pas un paquet d\'épisode');
-        const ep = enregistrerPaquet(p);
-        bilan.push(`« ${ep.titre} » : ${ep.scenes.length} scènes, ${Object.keys(ep.fiches).length} fiches` + (ep.avertissements.length ? `, ${ep.avertissements.length} points à vérifier` : ''));
-      });
-      if (md.length) {
-        const notes = md.map((f) => ({ chemin: f.chemin, texte: f.texte }));
-        const route = notes.find((n) => /fiche de route/i.test(A.entete(n.texte).meta.type || '') || /fiche de route/i.test(n.chemin));
-        if (route) {
-          const r = A.route(route.texte);
-          const nomEp = (route.chemin.split('/').slice(-2, -1)[0]) || r.titre.split('—')[0].trim() || 'Épisode';
-          const id = A.norm(nomEp).replace(/\W+/g, '-');
-          const ancien = lireJ(K.paquet(id), null);
-          const garder = ancien ? ancien.notes.filter((n) => !notes.some((x) => A.base(x.chemin) === A.base(n.chemin))) : [];
-          const ep = enregistrerPaquet({ format: 'ecran-mj/paquet-1', id, episode: nomEp, cree: new Date().toISOString(), pj: ancien ? ancien.pj : [], notes: garder.concat(notes) });
-          bilan.push(`« ${ep.titre} » : ${notes.length} notes lues, ${ep.scenes.length} scènes, ${Object.keys(ep.fiches).length} fiches`);
-        } else {
-          const id = localStorage.getItem(K.dernier);
-          const p = id && lireJ(K.paquet(id), null);
-          if (!p) throw new Error('Ces notes n\'ont pas de fiche de route : ouvre d\'abord un épisode, puis ajoute-lui ces fiches.');
-          p.notes = p.notes.filter((n) => !notes.some((x) => A.base(x.chemin) === A.base(n.chemin))).concat(notes);
-          const ep = enregistrerPaquet(p);
-          bilan.push(`${notes.length} notes ajoutées à « ${ep.titre} » (${Object.keys(ep.fiches).length} fiches en tout)`);
-        }
+  // ---------- Import ----------
+  // Une « lecture » est une liste de notes { chemin, texte } venue d'un dossier entier ou de fichiers choisis un par un.
+  const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+  const dossierDe = (n) => n.chemin.split('/').slice(0, -1).join('/');
+  const dansDossier = (n, d) => d !== '' && n.chemin.startsWith(d + '/');
+  const memeNote = (a, b) => A.norm(A.base(a.chemin)) === A.norm(A.base(b.chemin));
+  const nomEpisode = (route) => dossierDe(route).split('/').pop() || A.route(route.texte).titre.split('—')[0].trim() || 'Épisode';
+
+  async function lireFichiers(fichiers) {
+    const out = []; let i = 0; let vu = 0;
+    const suite = async () => {
+      while (i < fichiers.length) {
+        const k = i++; const f = fichiers[k];
+        out[k] = { chemin: f.chemin, texte: await (await f.ouvrir()).text() };
+        if (Date.now() - vu > 250) { vu = Date.now(); attente('Lecture des notes… ' + k + ' sur ' + fichiers.length); }
       }
-      G.message = { type: 'ok', texte: 'Importé : ' + bilan.join(' · ') + '. Rien n\'est envoyé sur Internet.' };
-    } catch (e) {
-      G.message = { type: 'alerte', texte: 'Import impossible : ' + e.message };
+    };
+    await Promise.all(Array.from({ length: 12 }, suite));
+    return out;
+  }
+  function attente(texte) { G.message = { type: 'attente', texte }; const z = $('[data-message]'); if (z) z.innerHTML = rendreMessage(); else rendre(); }
+  const utile = (chemin) => /\.md$/i.test(chemin) && !/(^|\/)\./.test(chemin); // ni images, ni .obsidian, ni .trash
+
+  // Android ouvre un dossier entier avec Chrome 132 ou plus ; sinon, l'ancienne méthode, puis le choix de fichiers.
+  async function choisirDossier(cible) {
+    if (!window.showDirectoryPicker) { const i = $('#dossier-ancien'); i.dataset.cible = cible || ''; i.click(); return; }
+    let d;
+    try { d = await window.showDirectoryPicker({ id: 'coffre', mode: 'read' }); } catch (e) {
+      if (e.name === 'AbortError') return;
+      G.message = { type: 'alerte', texte: 'Ce dossier n\'a pas pu être ouvert (' + e.name + '). Utilise « Choisir des fichiers » à la place.' }; rendre(); return;
     }
+    await tenter(async () => {
+      attente('Ouverture du dossier « ' + d.name + ' »…');
+      const fichiers = [];
+      const parcourir = async (dir, chemin) => {
+        for await (const [nom, h] of dir.entries()) {
+          const c = chemin + '/' + nom;
+          if (h.kind === 'directory') { if (!nom.startsWith('.')) await parcourir(h, c); } else if (utile(c)) fichiers.push({ chemin: c, ouvrir: () => h.getFile() });
+        }
+      };
+      await parcourir(d, d.name);
+      await importerNotes(await lireFichiers(fichiers), { dossier: true, cible });
+    });
+  }
+  async function tenter(fn) {
+    try { await fn(); } catch (e) { G.message = { type: 'alerte', texte: 'Import impossible : ' + e.message }; }
     rendre();
+  }
+  function importer(liste, cible) {
+    const fichiers = Array.from(liste).map((f) => ({ chemin: f.webkitRelativePath || f.name, ouvrir: () => f }));
+    const dossier = fichiers.some((f) => f.chemin.includes('/'));
+    return tenter(async () => {
+      const lus = await lireFichiers(dossier ? fichiers.filter((f) => utile(f.chemin)) : fichiers);
+      const json = lus.filter((f) => !/\.md$/i.test(f.chemin) && (/\.json$/i.test(f.chemin) || /^\s*\{/.test(f.texte)));
+      const paquets = json.map((f) => {
+        const p = JSON.parse(f.texte);
+        if (!p || !Array.isArray(p.notes)) throw new Error(f.chemin + ' n\'est pas un paquet d\'épisode');
+        return p;
+      });
+      paquets.forEach((p) => annoncer(p, enregistrerPaquet(p)));
+      const md = lus.filter((f) => /\.md$/i.test(f.chemin));
+      if (md.length || !json.length) await importerNotes(md, { dossier, cible });
+    });
+  }
+
+  // cible : l'épisode à compléter. Sans cible, la fiche de route trouvée dit quel épisode importer.
+  function importerNotes(notes, o) {
+    if (!notes.length) throw new Error(o.dossier ? 'ce dossier ne contient aucune note .md.' : 'aucune note .md ni paquet .json dans ce choix.');
+    const routes = notes.filter(A.estRoute);
+    if (o.cible || !routes.length) return completer(notes, routes, o);
+    if (routes.length === 1) return importerEpisode(notes, routes, routes[0], o);
+    routes.sort((a, b) => nomEpisode(b).localeCompare(nomEpisode(a), 'fr', { numeric: true }));
+    G.message = { type: 'choix', texte: 'Quel épisode importer ?', notes, routes, o };
+  }
+  // Les notes rangées dans le dossier d'un épisode passent après les autres : à nom égal, la fiche générale gagne.
+  function candidates(notes, routes) {
+    const ep = (n) => routes.some((r) => dansDossier(n, dossierDe(r)));
+    return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
+  }
+  // Toujours utiles, même sans être citées : les tables de rencontres et la boîte aux lettres (ajustements)
+  const sansCitation = (n) => /rencontre|boite aux lettres/.test(A.typeNote(n)) || /^rencontres?\b|table de rencontres/i.test(A.base(n.chemin));
+
+  function importerEpisode(notes, routes, route, o) {
+    const nom = nomEpisode(route); const id = A.norm(nom).replace(/\W+/g, '-');
+    const ancien = lireJ(K.paquet(id), null);
+    const rd = dossierDe(route); const num = A.norm(A.entete(route.texte).meta.episode);
+    const scenes = new Set(A.route(route.texte).scenes.map((s) => A.norm(s.note)));
+    const autres = routes.filter((r) => r !== route);
+    // L'épisode : son dossier ; ou, pour des fichiers choisis un par un, ce que la route cite et ce qui porte son numéro
+    const deLEpisode = (n) => {
+      if (n === route) return true;
+      if (autres.includes(n)) return false;
+      if (rd) return dansDossier(n, rd) && !autres.some((r) => dossierDe(r) !== rd && !dansDossier(route, dossierDe(r)) && dansDossier(n, dossierDe(r)));
+      return scenes.has(A.norm(A.base(n.chemin))) || (num && A.norm(A.entete(n.texte).meta.episode) === num) || (!autres.length && /scene|evenement|recapitulatif/.test(A.typeNote(n)));
+    };
+    const episode = notes.filter(deLEpisode);
+    const pris = new Set(episode);
+    const reste = candidates(notes.filter((n) => !pris.has(n)), autres);
+    ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj: ancien ? ancien.pj : [], notes: ancien ? ancien.notes : [] }, episode, episode, reste, autres, o);
+  }
+  function completer(notes, routes, o) {
+    const p = lireJ(K.paquet(o.cible || localStorage.getItem(K.dernier) || (listePaquets()[0] || {}).id), null);
+    if (!p) throw new Error('ces notes n\'ont pas de fiche de route. Choisis le dossier de l\'épisode, ou celui qui contient tout.');
+    const ep = A.episode(p);
+    const reste = candidates(notes, routes);
+    // Une note déjà dans l'épisode est mise à jour, sauf si elle vient du dossier d'un autre épisode
+    const maj = notes.filter((n) => !routes.some((r) => r === n || dansDossier(n, dossierDe(r))) && p.notes.some((x) => memeNote(x, n)));
+    const semences = p.notes.filter((n) => !ep.fiches[A.base(n.chemin)]).map((n) => maj.find((x) => memeNote(x, n)) || n);
+    ranger(p, maj, semences, reste, routes, o);
+  }
+  // Garde les notes voulues, les fiches citées, les tables de rencontres et la boîte aux lettres ; le reste du coffre n'encombre pas la tablette.
+  function ranger(p, voulues, semences, reste, routes, o) {
+    const connues = p.notes.filter((n) => !voulues.some((x) => memeNote(x, n)));
+    const libres = reste.filter((n) => !voulues.includes(n));
+    const ailleurs = (n) => routes.some((r) => dansDossier(n, dossierDe(r))); // rangée dans le dossier d'un autre épisode
+    const toujours = libres.filter((n) => sansCitation(n) && !ailleurs(n));
+    const citees = A.citees(semences, libres);
+    const prises = [];
+    const prendre = (n) => { if (!prises.some((x) => memeNote(x, n))) prises.push(n); };
+    voulues.forEach(prendre);
+    toujours.concat(citees).forEach((n) => { if (!ailleurs(n) || !connues.some((x) => memeNote(x, n))) prendre(n); });
+    p.notes = connues.filter((n) => !prises.some((x) => memeNote(x, n))).concat(prises);
+    p.cree = new Date().toISOString();
+    const laissees = libres.filter((n) => !prises.some((x) => memeNote(x, n)));
+    annoncer(p, enregistrerPaquet(p), { laissees: laissees.length, aGarder: o.dossier ? null : laissees, complement: semences !== voulues, ajoutees: prises.length });
+  }
+  function annoncer(p, ep, d) {
+    d = d || {};
+    if (G.ep && G.ep.id === ep.id) { G.ep = ep; G.paquet = p; } // l'épisode ouvert profite tout de suite des notes reçues
+    const n = ep.manquantes.length; const autres = ep.avertissements.length - n;
+    let texte = d.complement ? `« ${ep.titre} » : ${d.ajoutees ? pl(d.ajoutees, 'note') + (d.ajoutees > 1 ? ' ajoutées ou mises à jour' : ' ajoutée ou mise à jour') : 'aucune fiche citée par l\'épisode dans ce choix'}.` : `« ${ep.titre} » est importé : ${pl(ep.scenes.length, 'scène')}, ${pl(Object.keys(ep.fiches).length, 'fiche')}.`;
+    if (!n) texte += ' Aucune fiche ne manque.';
+    if (autres) texte += ` ${pl(autres, 'point')} à voir dans « Vérifier l'épisode ».`;
+    if (d.laissees) texte += d.laissees > 1 ? ` ${d.laissees} autres notes laissées de côté : l'épisode ne les cite pas.` : ' Une autre note laissée de côté : l\'épisode ne la cite pas.';
+    G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null };
+  }
+  const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept=".json,.md,application/json,text/markdown,text/plain" multiple>`;
+  // Le même encadré après un import et dans « Vérifier l'épisode »
+  function blocManquantes(id, l) {
+    return `<p><b>${l.length > 1 ? 'Il manque ' + l.length + ' fiches citées' : 'Il manque une fiche citée'} par l'épisode.</b> Choisis le dossier où elles sont rangées, ou tout ton coffre : l'appli ne prend que celles-là.</p>
+      <div class="duo"><button class="btn or" data-a="dossier" data-cible="${esc(id)}">Ajouter les fiches depuis un dossier</button><label class="btn">Choisir des fichiers${inputFichiers('importer-fiches', id)}</label></div>
+      <details><summary>Voir ${l.length > 1 ? 'les ' + l.length + ' noms' : 'le nom'}</summary><ul>${l.map((m) => `<li><b>${esc(m.nom)}</b> · ${esc(m.ou)}</li>`).join('')}</ul></details>`;
+  }
+  function rendreMessage() {
+    const m = G.message;
+    if (!m) return '';
+    if (m.type === 'choix') return `<div class="message" role="status"><p><b>${esc(m.texte)}</b> Ce dossier en contient ${m.routes.length}.</p><div class="duo">${m.routes.map((r, i) => `<button class="btn or" data-a="choisir-episode" data-i="${i}">${esc(nomEpisode(r))}</button>`).join('')}</div></div>`;
+    return `<div class="message ${m.type}" role="status"><p>${esc(m.texte)}</p>${m.manquantes && m.manquantes.length ? blocManquantes(m.id, m.manquantes) : ''}${m.aGarder ? `<button class="btn" data-a="garder-laissees">${m.aGarder.length > 1 ? 'Garder aussi ces ' + m.aGarder.length + ' notes' : 'Garder aussi cette note'}</button>` : ''}</div>`;
   }
 
   // ---------- Calculs ----------
@@ -213,16 +324,15 @@
         <span class="petit">Tout est gardé sur cet appareil : lecture, choix, combat ouvert.</span></span>
         <span class="go" style="display:flex;align-items:center;gap:12px">${I.fleche}<span>Reprendre</span></span></button>`;
     }
-    const msg = G.message ? `<div class="message ${G.message.type}" role="status">${esc(G.message.texte)}</div>` : '';
     const eps = l.map((p) => `<div class="ligne-ep">
         <button class="carte-ep" data-a="ouvrir" data-id="${esc(p.id)}"><b>${esc(p.titre)}</b><span>${p.scenes} scènes · ${p.fiches} fiches · importé ${depuis(p.importe)}</span></button>
         ${G.suppr === p.id ? `<button class="btn rouge" data-a="supprimer" data-id="${esc(p.id)}">Toucher encore pour supprimer</button><button class="btn" data-a="annuler-suppr">Garder</button>` : `<button class="btn" data-a="supprimer" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.titre)}">${I.croix}</button>`}
       </div>`).join('');
     return `<div class="accueil">
       <div><h1>L'Écran du MJ</h1><div class="sous">Nom provisoire · version ${VERSION} (dev)</div></div>
-      ${msg}
+      <div data-message>${rendreMessage()}</div>
       <div class="cols">
-        ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le paquet de ton épisode (fichier .json) avec le bouton à droite. Il reste sur cet appareil.</span><span></span></div>`}
+        ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le dossier de ton épisode, ou tout ton coffre : l'appli prend les scènes et les fiches qu'elles citent. Tout reste sur cet appareil.</span><span></span></div>`}
         <div class="liste">
           ${dernier ? `<div class="duo">
             <button class="grand-choix violet" data-a="repeter" data-id="${esc(dernier.id)}"><b>Répéter l'épisode</b><span>La veille : tout se parcourt, rien ne compte comme joué.</span></button>
@@ -230,7 +340,8 @@
           </div>` : ''}
           <div class="lbl">${l.length ? 'Ou choisir un épisode' : 'Épisodes'}</div>
           ${eps || '<div class="petit">Aucun épisode sur cet appareil.</div>'}
-          <label class="btn or plein" style="margin-top:6px">Importer un épisode (.json ou notes .md)<input type="file" class="cache" data-a="importer" accept=".json,.md,application/json,text/markdown,text/plain" multiple></label>
+          <div class="lbl">Importer un épisode</div>
+          <div class="duo"><button class="btn or" data-a="dossier">Depuis un dossier du coffre</button><label class="btn">Choisir des fichiers (.json, .md)${inputFichiers('importer')}</label></div>
           <div class="petit">${navigator.onLine === false ? 'Hors ligne : tout marche sauf la musique.' : 'En ligne.'} Les notes ne quittent jamais cet appareil.</div>
         </div>
       </div>
@@ -623,14 +734,19 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   }
 
   function panneauVerifier(retour) {
-    const av = G.ep.avertissements;
+    const manquantes = G.ep.manquantes; const total = G.ep.avertissements.length;
+    const av = G.ep.avertissements.filter((a) => !a.fiche);
+    const msg = G.message && !(G.message.manquantes && G.message.manquantes.length) ? rendreMessage() : G.message ? `<div class="message"><p>${esc(G.message.texte)}</p></div>` : '';
     return retour + `<h2>Vérifier l'épisode</h2><p class="petit" style="margin:0 0 12px">L'appli relit tes notes et signale ce qui lui manque pour mener la séance.</p>
-      ${av.length ? av.map((a) => `<div class="verif"><span class="i">⚠</span><span><b style="color:#efe3c8">${esc(a.q)}</b><br><span class="petit">${esc(a.o)}</span></span></div>`).join('') : '<div class="message ok">Rien à signaler : les fiches, les combats et les branches sont en ordre.</div>'}
-      ${av.length ? `<button class="btn vert plein" style="margin-top:10px" data-a="copier-verif">${G.ui.copieVerif ? 'Copié ✓ · colle-le dans « 00.À compléter - Écran du MJ »' : 'Copier la liste pour la boîte aux lettres'}</button>` : ''}
+      <div data-message>${msg}</div>
+      ${manquantes.length ? `<div class="message alerte">${blocManquantes(G.ep.id, manquantes)}</div>` : ''}
+      ${av.length ? av.map((a) => `<div class="verif"><span class="i">⚠</span><span><b style="color:#efe3c8">${esc(a.q)}</b><br><span class="petit">${esc(a.o)}</span></span></div>`).join('') : total ? '' : '<div class="message ok">Rien à signaler : les fiches, les combats et les branches sont en ordre.</div>'}
+      ${total ? `<button class="btn vert plein" style="margin-top:10px" data-a="copier-verif">${G.ui.copieVerif ? 'Copié ✓ · colle-le dans « 00.À compléter - Écran du MJ »' : 'Copier la liste pour la boîte aux lettres'}</button>` : ''}
       <h3>Ajustements reçus du projet Jeu de rôle</h3>
       ${G.ep.ajustements.length ? `<ul class="b-puces">${G.ep.ajustements.map((l) => `<li>${inl(l)}</li>`).join('')}</ul>` : '<p class="petit">Aucun dans ce paquet.</p>'}
       <h3>Contenu du paquet</h3><p class="petit">${G.ep.scenes.length} scènes, ${Object.keys(G.ep.fiches).length} fiches, ${G.ep.reserve.length} ambiances en réserve. Importé ${depuis((listePaquets().find((p) => p.id === G.ep.id) || {}).importe)}.</p>
-      <label class="btn plein">Ajouter ou mettre à jour des notes de cet épisode<input type="file" class="cache" data-a="importer" accept=".json,.md,application/json,text/markdown,text/plain" multiple></label>`;
+      <div class="lbl" style="margin-bottom:8px">Ajouter ou mettre à jour des notes</div>
+      <div class="duo"><button class="btn" data-a="dossier" data-cible="${esc(G.ep.id)}">Depuis un dossier</button><label class="btn">Choisir des fichiers${inputFichiers('importer', G.ep.id)}</label></div>`;
   }
 
   // ---------- Colonne de droite : fiche, personnages, recherche ----------
@@ -884,7 +1000,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   const ACT = {
     ouvrir: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); },
     repeter: (el) => { G.message = null; ouvrirEpisode(el.dataset.id, true); },
-    verifier: (el) => { ouvrirEpisode(el.dataset.id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); },
+    verifier: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); },
     'fin-repetition': () => { localStorage.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.ecran = 'accueil'; G.ep = null; M.silence(); S.toutArreter(); rendre(); },
     supprimer: (el) => {
       const id = el.dataset.id;
@@ -894,6 +1010,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (localStorage.getItem(K.dernier) === id) localStorage.removeItem(K.dernier);
       G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
     },
+    dossier: (el) => { choisirDossier(el.dataset.cible); },
+    'choisir-episode': (el) => { const m = G.message; tenter(async () => importerEpisode(m.notes, m.routes, m.routes[+el.dataset.i], m.o)); },
+    'garder-laissees': () => { const { id, aGarder } = G.message; tenter(async () => { const p = lireJ(K.paquet(id), null); p.notes = p.notes.concat(aGarder); annoncer(p, enregistrerPaquet(p), { complement: true, ajoutees: aGarder.length }); }); },
     'annuler-suppr': () => { G.suppr = null; rendre(); },
     accueil: () => { sauver(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; rendre(); },
     aller: (el) => allerScene(el.dataset.id, false),
@@ -975,7 +1094,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       et.improvises.push(x); noterPnj(x);
     }),
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj; if (p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
-    panneau: (el) => { G.ui.copie = false; G.ui.copieVerif = false; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
+    panneau: (el) => { G.ui.copie = false; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
     'combat-bloc': (el) => faire((et) => { const b = trouverBloc(el.dataset.k); if (!et.combat) et.combat = nouveauCombat(b.groupes); else b.groupes.forEach((g) => { if (!et.combat.lignes.some((l) => l.fiche === g.fiche)) ajouterAdversaires(et.combat.lignes, g.fiche, g.nombre); }); et.panneau = 'combat'; noter('Combat', 'Scène ' + scene().num + ' · ' + b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ')); }),
@@ -1050,7 +1169,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   document.addEventListener('change', (ev) => {
     const el = ev.target;
     if (!el.dataset) return;
-    if (el.dataset.a === 'importer' && el.files && el.files.length) { importer(el.files); el.value = ''; }
+    if (/^importer/.test(el.dataset.a || '') && el.files && el.files.length) { importer(el.files, el.dataset.cible); el.value = ''; }
     if (el.dataset.a === 'carte') faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); l.carte = el.value === '' ? '' : +el.value; });
     if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); }, { hist: false });
     if (el.dataset.a === 'pnj-qui') { const x = G.etat.improvises.find((y) => y.id === G.etat.pnj.carte.id); if (x) { x.qui = el.value.trim(); noterPnj(x); sauver(); } }
