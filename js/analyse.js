@@ -527,7 +527,6 @@
       }));
       s.blocs.forEach(function rep(b) { if (b.t === 'replique' && b.qui) { const id = index[norm(b.qui)]; if (id && !vus.has(id)) { vus.add(id); liees.push(id); } b.fiche = id || undefined; } if (b.blocs) b.blocs.forEach(rep); });
       s.fiches = liees;
-      if (!aBloc(s.blocs, 'musique')) avert.push({ q: 'Aucune indication de musique', o: 'scène ' + s.num + ' · ' + s.titre });
       s.blocs.forEach((b) => { const txt = (b.t === 'note' || b.t === 'titre') ? String(b.texte || '').replace(/^[*_(\s]+/, '') : ''; if (/^S['’]ils?\b/.test(txt) && txt.length < 90) avert.push({ q: 'Branche « S\'ils… » hors format ### Si : …', o: 'scène ' + s.num + ' · ' + txt.replace(/\*/g, '').slice(0, 60) }); });
       s.blocs.forEach(function cb(b) { if (b.t === 'combat') b.groupes.forEach((g) => { if (!index[norm(g.fiche)]) avert.push({ q: 'Combat : fiche introuvable', o: 'scène ' + s.num + ' · ' + g.fiche }); else g.fiche = index[norm(g.fiche)]; }); if (b.blocs) b.blocs.forEach(cb); });
     });
