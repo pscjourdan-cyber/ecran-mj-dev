@@ -1,0 +1,66 @@
+Sons d'essai. Tous sous licence CC0 1.0 (domaine public), pris dans https://github.com/Robj1925/free-sfx-library
+Rognés, mis au même niveau et convertis en MP3.
+
+rate-01.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Classic Swish 1.wav
+rate-02.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Classic Swish 2.wav
+rate-03.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Classic Swish 3.wav
+rate-04.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Gentle Swish.wav
+rate-05.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Swish 1.wav
+rate-06.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Swish 2.wav
+rate-07.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Swish 3.wav
+rate-08.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Swish 4.wav
+rate-09.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Swish 5.wav
+rate-10.mp3 : lavender-cc0-sounds/Micro Pack - Organic Wooshes/Swish 6.wav
+parade-01.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_01.ogg
+parade-02.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_02.ogg
+parade-03.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_03.ogg
+parade-04.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_04.ogg
+parade-05.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_05.ogg
+parade-06.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_hitwall1.ogg
+parade-07.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_hitwall2.ogg
+parade-08.mp3 : lavender-cc0-sounds/100-CC0-SFX/metal_04.ogg
+parade-09.mp3 : lavender-cc0-sounds/100-CC0-SFX/metal_05.ogg
+parade-10.mp3 : lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_metal_hit_01.ogg
+epee-01.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_hitflsh1.ogg
+epee-02.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_hitflsh2.ogg
+epee-03.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_hitflsh3.ogg
+epee-04.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_strike1.ogg
+epee-05.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_strike2.ogg
+epee-06.mp3 : lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_strike3.ogg
+epee-07.mp3 : lavender-cc0-sounds/kenney_rpgaudio/Audio/knifeSlice.ogg
+epee-08.mp3 : lavender-cc0-sounds/kenney_rpgaudio/Audio/knifeSlice2.ogg
+epee-09.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/blade_01.ogg
+epee-10.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/blade_03.ogg
+marteau-01.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPlate_heavy_000.ogg
+marteau-02.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPlate_heavy_001.ogg
+marteau-03.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPlate_heavy_002.ogg
+marteau-04.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPlate_heavy_003.ogg
+marteau-05.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPlate_heavy_004.ogg
+marteau-06.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_000.ogg
+marteau-07.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_001.ogg
+marteau-08.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_002.ogg
+marteau-09.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_003.ogg
+marteau-10.mp3 : lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_004.ogg
+bouclier-01.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_01.ogg
+bouclier-02.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_02.ogg
+bouclier-03.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_03.ogg
+bouclier-04.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_04.ogg
+bouclier-05.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_05.ogg
+bouclier-06.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_06.ogg
+bouclier-07.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_07.ogg
+bouclier-08.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_08.ogg
+bouclier-09.mp3 : lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_hit_09.ogg
+bouclier-10.mp3 : lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_wood_hit_03.ogg
+monstre-01.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_roar_01.ogg
+monstre-02.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_roar_02.ogg
+monstre-03.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_roar_03.ogg
+monstre-04.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_monster_03.ogg
+monstre-05.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_monster_04.ogg
+monstre-06.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_hurt_01.ogg
+monstre-07.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_hurt_02.ogg
+monstre-08.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_die_01.ogg
+monstre-09.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_misc_03.ogg
+monstre-10.mp3 : lavender-cc0-sounds/80-CC0-RPG-SFX/creature_misc_05.ogg
+feu-01.mp3 : redeclipse-ambience/fire_loop.ogg
+pluie-01.mp3 : lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/loop_rain.ogg
+tonnerre-01.mp3 : lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_thunder_01.ogg
