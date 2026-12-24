@@ -57,12 +57,15 @@
   }
 
   // ---------- Lignes → blocs ----------
-  // Types de blocs : titre, lire, replique, note, secret, puces, cases, tableau, musique, combat, ensuite, branche
+  // Types de blocs : titre, lire, replique, note, secret, puces, cases, tableau, musique, combat, ensuite, branche, indice
   const RE_TITRE = /^(#{2,6})\s+(.*)$/;
   const RE_CASE = /^\s*[-*]\s+\[([ xX])\]\s*(.*)$/;
   const RE_PUCE = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/;
   const RE_REPLIQUE_LIEN = /^\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]\s*:\s*(?:\(([^)]*)\)\s*)?\*?«\s*([\s\S]*?)\s*»\*?\s*(.*)$/;
   const RE_REPLIQUE_GRAS = /^\*\*([^*]{1,60})\*\*\s*:\s*(?:\(([^)]*)\)\s*)?\*?«\s*([\s\S]*?)\s*»\*?\s*(.*)$/;
+  // « **INDICE** : … » ou « **INDICE ESSENTIEL** : … **Secours** : … », avec ou sans tiret devant
+  const RE_INDICE = /^(?:[-*+]\s+)?\*\*INDICE(\s+ESSENTIEL)?\s*(?:\*\*\s*:|:\s*\*\*)\s*(.*)$/i;
+  const RE_SECOURS = /\*\*Secours\s*(?:\*\*\s*:|:\s*\*\*)\s*/i;
   const RE_APARTE = /^\((à|À|au|aux)\s+([^)]+)\)\s*(.*)$/;
 
   A.blocs = function (lignes, options) {
@@ -161,6 +164,21 @@
         continue;
       }
 
+      // Indice, seul sur sa ligne. Le secours peut suivre sur la même ligne ou sur la suivante.
+      const ind = t.match(RE_INDICE);
+      if (ind) {
+        pousserPara();
+        let texte = ind[2];
+        let suite = i + 1;
+        while (suite < lignes.length && lignes[suite].trim() === '') suite++;
+        const apres = (lignes[suite] || '').trim().replace(/^[-*+]\s+/, '');
+        if (!RE_SECOURS.test(texte) && apres.search(RE_SECOURS) === 0) { texte += ' ' + apres; i = suite; }
+        const [quoi, secours] = texte.split(RE_SECOURS);
+        out.push({ t: 'indice', texte: quoi.trim(), essentiel: !!ind[1] || undefined, secours: (secours || '').trim() || undefined });
+        i++;
+        continue;
+      }
+
       // Listes à puces
       if (RE_PUCE.test(l) && !/^\*\*|^\*\(/.test(t)) {
         pousserPara();
@@ -169,6 +187,7 @@
           const li = lignes[i].trimEnd();
           if (li.trim() === '') break;
           const m = li.match(RE_PUCE);
+          if (RE_INDICE.test(li.trim())) break;
           if (m && !RE_CASE.test(li.trim())) { items.push({ texte: m[2], niveau: m[1].replace(/\t/g, '  ').length >= 2 ? 1 : 0 }); i++; continue; }
           if (/^\s{2,}\S/.test(li) && items.length) { items[items.length - 1].texte += ' ' + li.trim(); i++; continue; }
           break;
@@ -293,12 +312,32 @@
   }
 
   // ---------- Une note de scène ----------
+  // « **But** : … » et « **Présents** : … » : lus seulement avant le premier titre de partie, et retirés du texte.
+  function ligneDeTete(lignes, cle) {
+    const re = new RegExp('^\\*\\*' + cle + '\\s*(?:\\*\\*\\s*:|:\\s*\\*\\*)\\s*(.+)$', 'i');
+    for (let i = 0; i < lignes.length && !RE_TITRE.test(lignes[i].trim()); i++) {
+      const m = lignes[i].trim().match(re);
+      if (m) { lignes.splice(i, 1, ''); return m[1].trim(); }
+    }
+    return '';
+  }
+  // « [[Odile]] (cachée), [[Loups gris]] et le meunier » → un élément par présent
+  function decouperPresents(texte) {
+    return texte.replace(/\.$/, '').split(/,\s*(?![^(]*\))|\s+et\s+(?=\[\[)/).map((x) => x.trim()).filter(Boolean).map((x) => {
+      const m = x.match(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/);
+      if (!m) return { nom: x.replace(/\*/g, '') };
+      const reste = (x.slice(0, m.index) + x.slice(m.index + m[0].length)).replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+      return { nom: (m[2] || m[1]).trim(), qui: m[1].trim(), detail: reste || undefined };
+    });
+  }
   A.scene = function (chemin, texte) {
     const { meta, corps } = A.entete(texte);
     const lignes = corps.split('\n');
     let titre = base(chemin);
     const iT = lignes.findIndex((l) => /^#\s+/.test(l));
     if (iT >= 0) { titre = lignes[iT].replace(/^#\s+/, '').trim(); lignes.splice(iT, 1); }
+    const but = ligneDeTete(lignes, 'But');
+    const presents = ligneDeTete(lignes, 'Présents');
     const blocs = A.blocs(lignes, {});
     const mNum = base(chemin).match(/^(\d+)\s*[.)-]/) || titre.match(/^(\d+)\s*[.)-]/);
     const ou = blocs.find((b) => b.t === 'ou');
@@ -307,6 +346,7 @@
       num: mNum ? parseInt(mNum[1], 10) : null,
       titre: titre.replace(/^\d+\s*[.)-]\s*/, ''),
       lieu: ou ? ou.texte : (meta.lieu || ''),
+      but, presents: decouperPresents(presents),
       blocs: blocs.filter((b) => b.t !== 'ou'),
     };
   };
@@ -521,12 +561,15 @@
     scenes.forEach((s) => {
       const liees = [];
       const vus = new Set();
-      texteBlocs(s.blocs).forEach((txt) => A.liens(txt).forEach((c) => {
+      const tete = s.presents.filter((p) => p.qui).map((p) => '[[' + p.qui + ']]').concat(s.but);
+      tete.concat(texteBlocs(s.blocs)).forEach((txt) => A.liens(txt).forEach((c) => {
         const id = index[norm(c)];
         if (id) { if (!vus.has(id)) { vus.add(id); liees.push(id); } } else if (!idsScenes.has(norm(c)) && !pjNorm.has(norm(c)) && !pjNorm.has(norm(c).split(' ')[0])) { (manquantes[c] = manquantes[c] || new Set()).add('scène ' + s.num); }
       }));
       s.blocs.forEach(function rep(b) { if (b.t === 'replique' && b.qui) { const id = index[norm(b.qui)]; if (id && !vus.has(id)) { vus.add(id); liees.push(id); } b.fiche = id || undefined; } if (b.blocs) b.blocs.forEach(rep); });
       s.fiches = liees;
+      s.presents.forEach((p) => { if (p.qui) p.fiche = index[norm(p.qui)] || undefined; });
+      s.blocs.forEach(function ind(b) { if (b.t === 'indice' && b.essentiel && !b.secours) avert.push({ q: 'Indice essentiel sans secours', o: 'scène ' + s.num + ' · ' + b.texte.replace(/[*[\]]/g, '').slice(0, 60) }); if (b.blocs) b.blocs.forEach(ind); });
       s.blocs.forEach((b) => { const txt = (b.t === 'note' || b.t === 'titre') ? String(b.texte || '').replace(/^[*_(\s]+/, '') : ''; if (/^S['’]ils?\b/.test(txt) && txt.length < 90) avert.push({ q: 'Branche « S\'ils… » hors format ### Si : …', o: 'scène ' + s.num + ' · ' + txt.replace(/\*/g, '').slice(0, 60) }); });
       s.blocs.forEach(function cb(b) { if (b.t === 'combat') b.groupes.forEach((g) => { if (!index[norm(g.fiche)]) avert.push({ q: 'Combat : fiche introuvable', o: 'scène ' + s.num + ' · ' + g.fiche }); else g.fiche = index[norm(g.fiche)]; }); if (b.blocs) b.blocs.forEach(cb); });
     });
@@ -566,7 +609,7 @@
   function texteBlocs(blocs) {
     const out = [];
     blocs.forEach(function f(b) {
-      ['texte', 'label'].forEach((k) => { if (b[k]) out.push(b[k]); });
+      ['texte', 'label', 'secours'].forEach((k) => { if (b[k]) out.push(b[k]); });
       if (b.items) b.items.forEach((x) => out.push(typeof x === 'string' ? x : x.texte || ''));
       if (b.lignes) b.lignes.forEach((r) => r.forEach((c) => out.push(c)));
       if (b.t === 'replique' && b.qui) out.push('[[' + b.qui + ']]');

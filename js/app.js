@@ -7,7 +7,7 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
-  const VERSION = '1.1.0';
+  const VERSION = '1.3.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -25,8 +25,8 @@
 
   function etatNeuf(ep) {
     return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
-      branches: {}, cases: {}, lignes: {}, secrets: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
-      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, maj: Date.now() };
+      branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
+      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, maj: Date.now() };
   }
   function sauver() {
     if (!G.ep || !G.etat) return;
@@ -41,7 +41,15 @@
     sauver();
     rendre();
   }
-  function noter(k, t, cle) { G.etat.journal.push({ h: hhmm(Date.now()), k, t, cle: cle || undefined }); }
+  // Une séance se termine quand plus rien n'est noté pendant 6 h : chaque ligne du journal garde la séance où elle a été notée.
+  const PAUSE = 6 * 3600000;
+  const seanceEnCours = () => { const s = G.etat.seance; return s && Date.now() - s.fin < PAUSE ? s : null; };
+  function noter(k, t, cle) {
+    const t0 = Date.now(); const et = G.etat;
+    if (!seanceEnCours()) et.seance = { id: t0 };
+    et.seance.fin = t0;
+    et.journal.push({ h: hhmm(t0), k, t, cle: cle || undefined, s: et.seance.id, sc: scene().num });
+  }
 
   // ---------- Paquets ----------
   function listePaquets() { return lireJ(K.liste, []); }
@@ -56,6 +64,7 @@
     et = Object.assign(etatNeuf(ep), et);
     if (!et.pj || !et.pj.length) et.pj = ep.pj.slice();
     G.etat = et;
+    if (!rep) ouvrirPrecedemment();
     if (rep) sauver();
     localStorage.setItem(K.dernier, id);
     G.ecran = 'seance';
@@ -158,6 +167,8 @@
     fourche: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"/></svg>',
     oeil: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     bulle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    loupe: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20.5 20.5l-5.3-5.3"/></svg>',
+    but: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 13v8M8.5 21h7M4 5h12.5l4 4-4 4H4z"/></svg>',
     joueur: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     cadenas: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     epee: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
@@ -265,6 +276,19 @@
       <div class="scenes defile" data-garde="route">${scs}</div>`;
   }
 
+  // Première lettre en majuscule, pour un texte qui suit « : » dans la note
+  const maj = (t) => String(t).replace(/^[a-zà-ÿ]/, (c) => c.toUpperCase());
+  // En tête de scène : le but, puis les présents (toucher un nom ouvre sa fiche).
+  function rendreTete(sc) {
+    const but = sc.but ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="But de la scène" title="But de la scène">${I.but}</span><p>${inl(maj(sc.but))}</p></div>` : '';
+    const noms = sc.presents.map((p) => {
+      const lib = esc(p.nom) + (p.detail ? ` <small>${esc(p.detail)}</small>` : '');
+      return p.fiche ? `<button class="present" data-a="fiche" data-id="${esc(p.fiche)}">${lib}</button>` : `<span class="present sans">${lib}</span>`;
+    }).join('');
+    const presents = noms ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="Présents" title="Présents">${I.persos}</span><div class="presents">${noms}</div></div>` : '';
+    return but || presents ? `<div class="scene-but">${but}${presents}</div>` : '';
+  }
+
   function rendreScene() {
     const et = G.etat; const sc = scene();
     const jouee = et.jouees.includes(sc.id);
@@ -277,6 +301,7 @@
     return `<main class="scene defile ${et.panneau === 'scene' ? '' : 'masque'}" data-garde="scene:${esc(sc.id)}" style="--zt:${ZS[z]}">
       <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span></div>
       <div class="scene-titre"><button class="rond" data-a="jouee" aria-pressed="${jouee}" aria-label="${jouee ? 'Scène jouée : toucher pour annuler' : 'Marquer la scène comme jouée'}">${jouee ? '✓' : ''}</button><h1>${esc(sc.titre)}</h1></div>
+      ${rendreTete(sc)}
       <div class="barre" data-barre>
         <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
         <div class="sep"></div>
@@ -313,6 +338,13 @@
       case 'secret': {
         const vu = !!et.secrets[cle];
         return `<button class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}"><span class="pastille" role="img" aria-label="Secret, MJ seul${vu ? '' : ' : touche pour voir'}" title="Secret · MJ seul">${I.cadenas}</span><p>${inl(b.texte)}</p></button>`;
+      }
+      case 'indice': {
+        const vu = et.indices[cle];
+        const titre = vu ? 'Trouvé · ' + vu : b.essentiel ? 'Indice essentiel' : 'Indice';
+        return `<section class="b-indice ${vu ? 'trouve' : b.essentiel ? 'essentiel' : ''}"><span class="pastille" aria-hidden="true">${I.loupe}</span><span class="titre-bord">${esc(titre)}</span>
+          <div class="corps"><button class="rond" data-a="indice" data-k="${esc(cle)}" aria-pressed="${!!vu}" aria-label="${vu ? 'Indice trouvé : toucher pour annuler' : 'Marquer l\'indice comme trouvé'}">${vu ? '✓' : ''}</button><p>${inl(maj(b.texte))}</p></div>
+          ${b.secours && !vu ? `<p class="secours"><b>Secours</b> · ${inl(b.secours)}</p>` : ''}</section>`;
       }
       case 'musique': {
         const cur = G.musique.courant;
@@ -369,7 +401,7 @@
   // ---------- Panneaux du centre ----------
   function rendrePanneau() {
     const p = G.etat.panneau;
-    if (p === 'scene') return '';
+    if (p === 'scene' || p === 'precedemment') return '';
     const retour = `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
     const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, bilan: panneauBilan, verifier: panneauVerifier }[p];
     return `<section class="panneau defile" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
@@ -475,7 +507,8 @@
 
   function panneauJournal(retour) {
     const et = G.etat;
-    return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, morts. Ajoute une note quand tu veux.</p>
+    return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts. Ajoute une note quand tu veux.</p>
+      ${seancePassee() ? '<button class="btn" style="margin-bottom:12px" data-a="prec-ouvrir">Précédemment : la dernière séance</button>' : ''}
       <button class="btn or plein" style="margin-bottom:14px" data-a="panneau" data-p="bilan">${I.bilan}<span>Fin de séance · bilan</span></button>
       <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
       <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button></div>
@@ -485,7 +518,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Mort', 'Morts'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -494,8 +527,101 @@
   function panneauBilan(retour) {
     return retour + `<h2>Fin de séance</h2><p class="petit" style="margin:0 0 12px">Copie le bilan, puis colle-le dans Obsidian. L'appli n'écrit jamais dans ton coffre.</p>
       <button class="btn or plein" style="min-height:72px;font-size:20px" data-a="copier-bilan">${G.ui.copie ? 'Copié ✓ · colle-le dans Obsidian' : 'Copier le bilan (Markdown)'}</button>
+      ${G.etat.journal.length ? '<button class="btn plein" style="margin-top:10px" data-a="prec-preparer">Préparer le prochain « Précédemment »</button>' : ''}
       <pre class="md">${esc(bilanMd())}</pre>`;
   }
+
+  // ---------- « Précédemment » : ce qui s'est passé à la dernière séance ----------
+  // et.prec = { seance, retour } : la séance racontée, et le panneau où l'on revient en fermant.
+  const idSeance = (l) => l.s || 'avant'; // « avant » : lignes notées avant que l'appli ne sépare les séances
+  function seancePassee() {
+    const ec = seanceEnCours();
+    const l = G.etat.journal.filter((x) => !ec || idSeance(x) !== ec.id).pop();
+    return l ? idSeance(l) : null;
+  }
+  // À la reprise un autre jour, l'écran s'ouvre tout seul, une fois.
+  function ouvrirPrecedemment() {
+    const et = G.etat;
+    if (et.panneau === 'precedemment' && et.prec && Date.now() - et.maj < PAUSE) return;
+    if (et.panneau === 'precedemment') et.panneau = (et.prec && et.prec.retour) || 'scene';
+    const id = seancePassee();
+    if (!id || seanceEnCours() || Date.now() - et.precVu < PAUSE) return;
+    et.prec = { seance: id, retour: et.panneau === 'combat' ? 'combat' : 'scene' };
+    et.panneau = 'precedemment';
+    G.ui.recit = false;
+  }
+  const RACONTES = ['Choix', 'Indice', 'Mort', 'Note', 'Rencontre'];
+  function pointsDe(id) {
+    const points = [];
+    G.etat.journal.forEach((l, i) => {
+      if (idSeance(l) !== id || !RACONTES.includes(l.k)) return;
+      const m = /^Scène (\S+) · (.*)$/.exec(l.k === 'Choix' || l.k === 'Indice' ? l.t : '');
+      const num = m ? m[1] : l.sc;
+      let texte = m ? m[2] : l.t;
+      if (l.k === 'Mort') {
+        // « Loup 1 », « Loup 2 »… tombés dans la même scène ne font qu'une ligne
+        const nom = texte.replace(/ \(round \d+\)$/, ''); const base = nom.replace(/ \d+$/, '');
+        const deja = points.find((p) => p.k === 'Mort' && p.base === base && p.num === num && p.prive === !!l.prive);
+        if (deja) { deja.lignes.push(i); deja.texte = base + ' × ' + deja.lignes.length; return; }
+        points.push({ k: l.k, num, base, texte: nom, lignes: [i], prive: !!l.prive });
+        return;
+      }
+      points.push({ k: l.k, num, texte: maj(texte), lignes: [i], prive: !!l.prive });
+    });
+    return points;
+  }
+  const scenesJoueesDe = (id) => G.etat.journal.filter((l) => idSeance(l) === id && l.k === 'Scène jouée').map((l) => l.t);
+  const etiquette = (p) => (p.num ? 'Scène ' + p.num + ' · ' : '') + p.k.toLowerCase();
+  // Les lignes sous cadenas ne partent jamais dans ce texte.
+  function consigneRecit(id) {
+    const jouees = scenesJoueesDe(id);
+    return `Écris le « Précédemment » que je lirai à voix haute à mes joueurs au début de la prochaine séance.
+- Ton de conteur, adressé aux joueurs (« vous »), au passé, environ une minute de lecture (150 à 200 mots).
+- Raconte seulement ce qui est noté ci-dessous. N'invente rien, ne révèle aucun secret et n'annonce pas la suite.
+- Termine sur l'endroit où les joueurs se sont arrêtés.
+- Réponds avec le texte seul, sans titre ni commentaire.
+
+Épisode : ${G.ep.titre}
+${jouees.length ? '\nScènes jouées :\n' + jouees.map((t) => '- ' + t).join('\n') + '\n' : ''}
+Ce qui s'est passé, dans l'ordre :
+${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + p.texte).join('\n') || '- (rien de noté)'}
+`;
+  }
+  // Le texte collé vient souvent d'une citation Obsidian en italique : on retire les signes, on garde les paragraphes.
+  const paragraphes = (t) => t.split(/\n/).map((l) => l.replace(/^\s*>\s?/, '')).join('\n').split(/\n\s*\n/).map((x) => x.trim().replace(/^(\*{1,3}|_)([\s\S]*)\1$/, '$2')).filter(Boolean);
+  function generique() {
+    const s = G.ep.scenes[0];
+    return s && s.prevu && s.blocs.some((b) => b.t === 'titre' && A.norm(b.texte).startsWith('precedemment')) ? s.prevu : null;
+  }
+  function rendrePrecedemment() {
+    const et = G.etat; const id = et.prec.seance; const sc = scene();
+    const points = pointsDe(id); const recit = (et.recits[id] || '').trim(); const edite = G.ui.recit;
+    const jouees = scenesJoueesDe(id); const g = generique(); const apresBilan = et.prec.retour === 'bilan';
+    const ligne = (p) => `<div class="pt ${p.prive ? 'prive' : esc(p.k)}"><button class="verrou" data-a="prec-cadenas" data-l="${p.lignes.join(',')}" aria-pressed="${p.prive}" aria-label="${p.prive ? 'Remettre cette ligne à raconter' : 'Garder cette ligne pour moi'}">${I.cadenas}</button><div><span>${esc(etiquette(p))}</span><b>${inl(p.texte)}</b></div></div>`;
+    const dire = points.filter((p) => !p.prive); const garder = points.filter((p) => p.prive);
+    const quand = id === 'avant' ? '' : new Date(id).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<section class="prec defile" data-garde="panneau:precedemment" aria-label="Précédemment">
+      <div class="prec-cote">
+        <span class="petit">${esc(G.ep.titre)}</span><h1>Précédemment</h1>
+        <p class="petit">${quand ? 'Séance du ' + esc(quand) + '. ' : ''}Arrêt : scène ${esc(sc.num)}.</p>
+        ${g ? `<button class="cue" data-a="prec-generique">${I.note}<span>Générique · ${esc(g.titre || 'morceau')}</span></button>` : ''}
+        <button class="btn or prec-suite" data-a="prec-fermer">${apresBilan ? '‹ Retour au bilan' : `<span>${et.prec.retour === 'combat' ? 'Reprendre le combat' : 'Reprendre la scène ' + esc(sc.num)}<small>${esc(sc.titre)}</small></span>`}</button>
+        <button class="btn" data-a="prec-recit">${edite ? '‹ Revenir aux points' : recit ? 'Changer le récit' : 'Ajouter un récit à lire'}</button>
+      </div>
+      <div class="prec-corps">${edite ? `
+        <h2>Préparer le récit, entre deux séances</h2>
+        <p>1. Copie le journal. La consigne d'écriture est dedans, et les lignes sous cadenas n'y sont pas.</p>
+        <button class="btn or" data-a="prec-copier">${G.ui.copieRecit ? 'Copié ✓ · colle-le dans ton projet « Jeu de rôle »' : 'Copier pour l\'IA'}</button>
+        <label for="recit">2. Colle ici le récit reçu. Il est gardé tout de suite. Relis-le avant la séance.</label>
+        <textarea id="recit" class="champ" data-a="recit" rows="9">${esc(et.recits[id] || '')}</textarea>` : `
+        ${recit ? `<section class="b-lire"><span class="pastille" role="img" aria-label="À lire à voix haute">${I.voix}</span>${paragraphes(recit).map((x) => `<p>${inl(x)}</p>`).join('')}</section>` : ''}
+        ${dire.length ? `<p class="petit">À raconter avec tes mots, dans l'ordre. Le cadenas garde une ligne pour toi.</p>${dire.map(ligne).join('')}` : `<p class="petit">${points.length ? 'Toutes les lignes sont sous cadenas.' : 'Aucun choix, indice, mort ou note pendant cette séance.'}</p>`}
+        ${garder.length ? `<h2 class="rouge">Pour toi seul, à ne pas dire</h2>${garder.map(ligne).join('')}` : ''}
+        ${jouees.length ? `<h2>Scènes jouées</h2><ul class="b-puces">${jouees.map((t) => `<li>${inl(t)}</li>`).join('')}</ul>` : ''}`}
+      </div>
+    </section>`;
+  }
+
   function panneauVerifier(retour) {
     const av = G.ep.avertissements;
     return retour + `<h2>Vérifier l'épisode</h2><p class="petit" style="margin:0 0 12px">L'appli relit tes notes et signale ce qui lui manque pour mener la séance.</p>
@@ -672,6 +798,7 @@
       <nav class="route" aria-label="Route de l'épisode">${rendreRoute()}</nav>
       ${G.ui.tiroir ? `<aside class="tiroir" aria-label="Sons">${rendreTiroir()}</aside>` : ''}
       <div class="centre ${coups ? 'avec-coups' : ''}">${rendreScene()}${rendrePanneau()}${coups ? `<div class="coups" role="group" aria-label="Bruits de combat">${B.combat.map(boutonSon).join('')}</div>` : ''}</div>
+      ${et.panneau === 'precedemment' && et.prec ? rendrePrecedemment() : ''}
       ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
       <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
     </div>`;
@@ -792,6 +919,11 @@
       if (et.branches[k]) { delete et.branches[k]; et.journal = et.journal.filter((l) => l.cle !== k); }
       else { et.branches[k] = hhmm(Date.now()); noter('Choix', 'Scène ' + scene().num + ' · ' + el.dataset.l, k); }
     }),
+    indice: (el) => faire((et) => {
+      const k = el.dataset.k; const cleJ = 'indice:' + k;
+      if (et.indices[k]) { delete et.indices[k]; et.journal = et.journal.filter((l) => l.cle !== cleJ); }
+      else { et.indices[k] = hhmm(Date.now()); noter('Indice', 'Scène ' + scene().num + ' · ' + maj(trouverBloc(k).texte), cleJ); }
+    }),
     case: (el, ev) => { ev.stopPropagation(); faire((et) => { et.cases[el.dataset.k] = !et.cases[el.dataset.k]; }); },
     ligne: (el) => faire((et) => { et.lignes[el.dataset.k] = !et.lignes[el.dataset.k]; }),
     cue: (el) => {
@@ -874,6 +1006,13 @@
     }),
     'ajouter-note': () => { const i = $('#note-rapide'); const v = i && i.value.trim(); if (!v) return; faire(() => noter('Note', v)); const j = $('#note-rapide'); if (j) j.focus(); },
     'copier-bilan': () => { copier(bilanMd()); G.ui.copie = true; rendre(); },
+    'prec-ouvrir': () => { G.ui.recit = false; faire((et) => { et.prec = { seance: seancePassee(), retour: 'journal' }; et.panneau = 'precedemment'; }, { hist: false }); },
+    'prec-preparer': () => { G.ui.recit = false; G.ui.copieRecit = false; faire((et) => { et.prec = { seance: idSeance(et.journal[et.journal.length - 1]), retour: 'bilan' }; et.panneau = 'precedemment'; }, { hist: false }); },
+    'prec-fermer': () => { G.ui.recit = false; faire((et) => { et.panneau = et.prec.retour === 'combat' && !et.combat ? 'scene' : et.prec.retour === 'journal' ? 'scene' : et.prec.retour; if (et.panneau !== 'bilan') et.precVu = Date.now(); }, { hist: false }); },
+    'prec-recit': () => { G.ui.recit = !G.ui.recit; G.ui.copieRecit = false; rendre(); },
+    'prec-copier': () => { copier(consigneRecit(G.etat.prec.seance)); G.ui.copieRecit = true; rendre(); },
+    'prec-generique': () => jouerMorceau(generique()),
+    'prec-cadenas': (el) => faire((et) => { const prive = el.getAttribute('aria-pressed') !== 'true'; el.dataset.l.split(',').forEach((i) => { et.journal[+i].prive = prive; }); }),
     'copier-verif': () => { copier('## Épisode ' + G.ep.episode.replace(/^Épisode\s*/i, '') + '\n' + G.ep.avertissements.map((a) => '- [ ] ' + a.q + ' (' + a.o + ')').join('\n')); G.ui.copieVerif = true; rendre(); },
     'pj-retirer': (el) => faire((et) => { et.pj.splice(+el.dataset.i, 1); }),
     'pj-ajouter': () => { const i = $('[data-a="pj-nom"]'); const v = i && i.value.trim(); if (!v) return; faire((et) => { if (!et.pj.includes(v)) et.pj.push(v); }); },
@@ -925,6 +1064,7 @@
       el.parentElement.querySelector('output').textContent = el.value;
       ecrireJ(K.volumes, { bruit: S.volume('bruit'), ambiance: S.volume('ambiance') });
     }
+    if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
     if (el.dataset && el.dataset.a === 'requete') {
       G.etat.requete = el.value; sauver();
       const q = A.norm(el.value);
