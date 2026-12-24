@@ -13,6 +13,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, bilan, « Précédemment », vérification).
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
+- `tests/indices.js` : indices, but et présents, avec un épisode inventé.
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
 - `test/` : la page de test v0 (musique et dossier).

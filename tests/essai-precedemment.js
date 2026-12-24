@@ -29,6 +29,7 @@ async function essai(nom, vue) {
   // Première séance : une scène jouée, des notes, deux morts du même groupe
   await p.click('.rond');
   await noter('ils ont payé le péage');
+  await p.evaluate(() => { const e = window.__ecran.etat; e.journal.push({ h: '20:05', k: 'Indice', t: 'Scène 1 · Une clé rouillée', s: e.seance.id, sc: 1 }); });
   await noter('SECRET la veuve n\'a pas d\'ombre');
   await p.click('.outil[data-p="combat"]');
   if (await voir('[data-a="combat-creer"]')) { await p.selectOption('[data-a="ajout-n"]', '2').catch(() => p.fill('[data-a="ajout-n"]', '2')); await p.click('[data-a="combat-creer"]'); }
@@ -46,7 +47,7 @@ async function essai(nom, vue) {
   await p.click('[data-a="prec-recit"]');
   await p.click('[data-a="prec-copier"]');
   const copie = await p.evaluate(() => navigator.clipboard.readText());
-  ok(/péage/.test(copie) && !/SECRET/.test(copie), 'le texte pour l\'IA contient la note, jamais la ligne sous cadenas');
+  ok(/péage/.test(copie) && /indice : Une clé/.test(copie) && !/SECRET/.test(copie), 'le texte pour l\'IA contient la note et l\'indice, jamais la ligne sous cadenas');
   await photo('prepare');
   await p.click('[data-a="prec-fermer"]');
   ok(await voir('[data-a="copier-bilan"]'), 'retour au bilan');
