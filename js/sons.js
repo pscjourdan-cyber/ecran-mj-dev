@@ -12,6 +12,7 @@
   let creux = null;     // baisse brève des ambiances pendant un bruit, pour qu'il ressorte
   const sons = {};      // id → { boucle, sources, tampons, dernier }
   const boucles = {};   // id → { source, gain } pour les ambiances en cours
+  const bruits = new Set(); // bruits en train de sonner, pour que Silence les coupe aussi
   const ecouteurs = [];
 
   function signaler() { ecouteurs.forEach((f) => { try { f(); } catch (e) {} }); }
@@ -72,9 +73,9 @@
   racine.Sons = {
     declarer(id, o) { sons[id] = { boucle: !!o.boucle, sources: o.sources, tampons: [], dernier: -1 }; },
     connait: (id) => !!sons[id],
-    // Prépare les bruits d'avance, pour qu'ils partent dès qu'on touche le bouton.
+    // Prépare des bruits d'avance (tous, ou ceux de la liste), pour qu'ils partent dès qu'on touche le bouton.
     // Les ambiances, bien plus longues, se chargent au premier toucher.
-    preparer() { return Promise.all(Object.values(sons).filter((s) => !s.boucle).flatMap((s) => s.sources.map((_, i) => tampon(s, i)))); },
+    preparer(ids) { return Promise.all((ids || Object.keys(sons)).map((id) => sons[id]).filter((s) => !s.boucle).flatMap((s) => s.sources.map((_, i) => tampon(s, i)))); },
     // À appeler sur un toucher. Un bruit court se joue une fois ; une ambiance s'allume ou s'éteint.
     // Renvoie le numéro de la variante jouée (à partir de 1), ou 0 si une ambiance vient d'être éteinte.
     async jouer(id) {
@@ -104,6 +105,7 @@
           creux.gain.setTargetAtTime(0.45, t, 0.02);
           creux.gain.setTargetAtTime(1, t + Math.min(audio.duration, 1.5) * 0.7, 0.25);
         }
+        if (!son.boucle) { const b = { source, gain }; bruits.add(b); source.onended = () => bruits.delete(b); }
         source.start();
         return i + 1;
       } catch (e) {
@@ -112,7 +114,10 @@
       }
     },
     arreter,
-    toutArreter() { Object.keys(boucles).forEach(arreter); },
+    toutArreter() {
+      Object.keys(boucles).forEach(arreter);
+      bruits.forEach((b) => { const t = ctx.currentTime; b.gain.gain.setTargetAtTime(0, t, FONDU_S / 4); b.source.stop(t + FONDU_S); });
+    },
     enCours: (id) => !!boucles[id],
     // groupe : 'bruit' ou 'ambiance' ; v entre 0 et 1. Sans v, renvoie le réglage actuel.
     volume(groupe, v) {
