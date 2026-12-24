@@ -158,7 +158,7 @@
     oeil: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     bulle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
     loupe: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20.5 20.5l-5.3-5.3"/></svg>',
-    cible: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg>',
+    but: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 13v8M8.5 21h7M4 5h12.5l4 4-4 4H4z"/></svg>',
     joueur: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     cadenas: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     epee: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
@@ -268,7 +268,7 @@
   const maj = (t) => String(t).replace(/^[a-zà-ÿ]/, (c) => c.toUpperCase());
   // En tête de scène : le but, puis les présents (toucher un nom ouvre sa fiche).
   function rendreTete(sc) {
-    const but = sc.but ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="But de la scène" title="But de la scène">${I.cible}</span><p>${inl(maj(sc.but))}</p></div>` : '';
+    const but = sc.but ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="But de la scène" title="But de la scène">${I.but}</span><p>${inl(maj(sc.but))}</p></div>` : '';
     const noms = sc.presents.map((p) => {
       const lib = esc(p.nom) + (p.detail ? ` <small>${esc(p.detail)}</small>` : '');
       return p.fiche ? `<button class="present" data-a="fiche" data-id="${esc(p.fiche)}">${lib}</button>` : `<span class="present sans">${lib}</span>`;
