@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100d0b">
+<meta name="robots" content="noindex">
+<title>Essai des sons · L'Écran du MJ</title>
+<link rel="stylesheet" href="../css/polices.css">
+<link rel="stylesheet" href="../css/app.css">
+<style>
+  html, body { height: auto; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 20px 250px; }
+  h1 { font-family: var(--titre); font-size: 30px; color: #f3e6c6; margin: 0 0 8px; }
+  h2 { font-size: 21px; margin: 28px 0 10px; color: #efe3c8; }
+  p { line-height: 1.45; margin: 6px 0; }
+  .ligne { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .champ-lien { flex: 1 1 280px; min-height: 56px; font-size: 17px; border-radius: 12px; border: 1px solid #4a3f33; background: var(--bouton); padding: 0 14px; min-width: 0; }
+  .bruits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .bruits .btn { min-height: 72px; flex-direction: column; gap: 2px; font-size: 19px; }
+  .bruits small { color: var(--doux); font-size: 14px; font-weight: 400; }
+  input[type=range] { flex: 1 1 200px; height: 44px; accent-color: var(--or); }
+  #lecteur { bottom: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Les sons coupent-ils la musique ?</h1>
+  <p>À faire sur la tablette, avec l'enceinte Bluetooth, comme en séance.</p>
+
+  <h2>1. Lance une musique</h2>
+  <div class="ligne">
+    <input class="champ-lien" id="lien" placeholder="Colle un lien YouTube" aria-label="Lien YouTube">
+    <button class="btn or" id="musique">Lancer la musique</button>
+  </div>
+  <p class="petit" id="etat-musique" role="status"></p>
+
+  <h2>2. Pendant qu'elle joue, touche les bruits</h2>
+  <div class="bruits" id="bruits"></div>
+
+  <h2>3. Ajoute une ambiance par-dessus</h2>
+  <div class="bruits" id="ambiances"></div>
+
+  <h2>Volume des sons</h2>
+  <div class="ligne"><input type="range" id="volume" min="0" max="100" value="80" aria-label="Volume des sons"></div>
+  <p class="petit" id="etat-sons" role="status">Préparation des sons…</p>
+</main>
+<div id="lecteur" aria-label="Lecteur YouTube"><div class="yt"></div><div class="vide"><b>Musique</b><span>Le lecteur apparaît ici.</span></div></div>
+<script src="../js/musique.js"></script>
+<script src="../js/sons.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const BRUITS = [['rate', 'Coup raté'], ['parade', 'Parade'], ['epee', "Coup d'épée"], ['marteau', 'Marteau'], ['bouclier', 'Bouclier'], ['monstre', 'Monstre'], ['tonnerre', 'Tonnerre', 1]];
+const AMBIANCES = [['feu', 'Feu de camp'], ['pluie', 'Pluie']];
+const fichiers = (id, n) => Array.from({ length: n }, (_, i) => 'sons/' + id + '-' + String(i + 1).padStart(2, '0') + '.mp3');
+BRUITS.forEach(([id, , n]) => Sons.declarer(id, { sources: fichiers(id, n || 10) }));
+AMBIANCES.forEach(([id]) => Sons.declarer(id, { boucle: true, sources: fichiers(id, 1) }));
+
+function bouton(id, nom, detail) {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.dataset.son = id;
+  const d = document.createElement('small'); d.textContent = detail;
+  b.append(nom, d);
+  b.addEventListener('click', async () => {
+    try { const n = await Sons.jouer(id); if (n && !Sons.enCours(id)) d.textContent = 'son n° ' + n; }
+    catch (e) { $('etat-sons').textContent = 'Erreur : ' + e.message; }
+  });
+  return b;
+}
+BRUITS.forEach(([id, nom, n]) => $('bruits').append(bouton(id, nom, n ? '1 son' : '10 sons')));
+AMBIANCES.forEach(([id, nom]) => $('ambiances').append(bouton(id, nom, 'toucher pour lancer')));
+Sons.surChangement(() => AMBIANCES.forEach(([id]) => {
+  const b = document.querySelector('[data-son="' + id + '"]');
+  b.setAttribute('aria-pressed', Sons.enCours(id));
+  b.querySelector('small').textContent = Sons.enCours(id) ? 'en cours, toucher pour arrêter' : 'toucher pour lancer';
+}));
+$('volume').addEventListener('input', (e) => Sons.volume(e.target.value / 100));
+Sons.preparer().then(() => { $('etat-sons').textContent = 'Sons prêts.'; }, (e) => { $('etat-sons').textContent = 'Erreur : ' + e.message; });
+
+// Musique : le même module que l'appli, et par défaut le dernier morceau joué dans l'appli.
+const TEXTES = { arret: 'Pas de musique', chargement: 'Chargement…', lecture: 'La musique joue', pause: 'Musique en pause', silence: 'Silence', horsligne: "Pas d'Internet", bloque: 'Touche lecture dans le lecteur', erreur: 'Erreur' };
+Musique.init($('lecteur'));
+const dernier = Musique.courant();
+if (dernier && dernier.video) $('lien').value = 'https://youtu.be/' + dernier.video;
+const montrer = (e) => {
+  $('etat-musique').textContent = TEXTES[e.statut] + (e.detail ? ' : ' + e.detail : '');
+  $('musique').textContent = e.statut === 'lecture' ? 'Mettre en pause' : 'Lancer la musique';
+};
+Musique.surChangement(montrer); montrer(Musique.etat());
+$('musique').addEventListener('click', () => {
+  if (Musique.etat().statut === 'lecture') { Musique.pause(); return; }
+  const m = $('lien').value.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);
+  if (!m) { $('etat-musique').textContent = 'Colle un lien YouTube valide.'; return; }
+  Musique.jouer({ video: m[1], titre: 'Essai' });
+});
+</script>
+</body>
+</html>
