@@ -545,6 +545,24 @@
     };
   };
 
+  // ---------- Tables d'incidents de voyage ----------
+  // Une note de type « incidents », avec une table par titre (Guide, Provisions, Chasse, Pêche, Camp, Mer), ou une note par table.
+  const INCIDENTS = [['provisions', /provision/], ['chasse', /chasse/], ['peche', /peche/], ['camp', /\bcamp/], ['mer', /\bmer\b|bateau|sur l.eau/], ['guide', /guide|marche|route/]];
+  A.estIncidents = (chemin, type) => /incident/.test(type) || /^incidents?\b/i.test(base(chemin));
+  A.incidents = function (chemin, texte) {
+    const { corps } = A.entete(texte);
+    const sorte = (t) => (INCIDENTS.find(([, re]) => re.test(norm(t))) || [null])[0];
+    let titre = (corps.match(/^#\s+(.*)$/m) || [0, ''])[1] + ' ' + base(chemin);
+    const res = {};
+    A.blocs(corps.split('\n'), {}).forEach((b) => {
+      if (b.t === 'titre') { titre = b.texte; return; }
+      if (b.t !== 'tableau') return;
+      const id = sorte(titre); const lignes = b.lignes.filter((r) => /\d/.test(r[0] || '') && r.slice(1).some((c) => c && c.trim()));
+      if (id && lignes.length) res[id] = { lignes: lignes.map((r) => ({ de: r[0].replace(/\*/g, '').trim(), nom: (r[1] || '').replace(/\*\*/g, '').trim(), texte: r.slice(2).filter(Boolean).join(' · ') })) };
+    });
+    return res;
+  };
+
   // ---------- Construire un épisode à partir des notes d'un paquet ----------
   // paquet = { format, episode, notes: [{ chemin, texte }], pj: [noms] }
   A.episode = function (paquet) {
@@ -585,9 +603,11 @@
     // Fiches : toutes les autres notes du paquet
     const fiches = {};
     const tables = [];
+    const incidents = {};
     notes.forEach((n) => {
       if (n === routeNote || n === recapNote || n === boite || idsScenes.has(norm(n.base))) return;
       const ty = typeDeNote(n);
+      if (A.estIncidents(n.chemin, ty)) { Object.assign(incidents, A.incidents(n.chemin, n.texte)); return; }
       if (/rencontre/.test(ty) || /^rencontres?\b|table de rencontres/i.test(n.base)) { const t = A.rencontres(n.chemin, n.texte); if (t) { tables.push(t); return; } }
       if (/brief|methode|modele|glossaire|continuite|guide/.test(ty) || /^00\./.test(n.base)) return;
       const f = A.fiche(n.chemin, n.texte);
@@ -645,7 +665,7 @@
     const ajustements = boite ? lignesAjustements(boite.texte) : [];
     const titre = route.titre || paquet.episode || 'Épisode';
     const dureeMin = route.dureeMin || scenes.reduce((a, s) => a + (s.dureeMin || 0), 0);
-    return { id: paquet.id || norm(paquet.episode || titre).replace(/\W+/g, '-'), titre, episode: paquet.episode || '', dureeMin, scenes, fiches, index, reserve, tables, pj, avertissements: avert, manquantes: fichesManquantes, ajustements, aOuvrir: route.aOuvrir.map((c) => index[norm(c)]).filter(Boolean) };
+    return { id: paquet.id || norm(paquet.episode || titre).replace(/\W+/g, '-'), titre, episode: paquet.episode || '', dureeMin, scenes, fiches, index, reserve, tables, incidents, pj, avertissements: avert, manquantes: fichesManquantes, ajustements, aOuvrir: route.aOuvrir.map((c) => index[norm(c)]).filter(Boolean) };
   };
 
   function lignesAjustements(texte) {

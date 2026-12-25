@@ -38,7 +38,7 @@ async function essai(nom, vue) {
   dire(m.px >= (vue.width > 1100 ? 16 : large ? 14 : 12), 'légendes de ' + m.px + ' px, ' + m.nb + ' boutons');
   dire(!m.deborde.length && !m.dehors && (!large || !m.chevauche), 'aucune légende coupée, rien ne dépasse ' + m.deborde.join());
   dire(!large || m.titre >= 90, 'titre du morceau : ' + m.titre + ' px');
-  if (large) dire(m.ordre === 'Sons Silence Ambiance Musiques Persos Chercher PNJ Combat Rencontre Journal', 'ordre : ' + m.ordre);
+  if (large) dire(m.ordre === 'Sons Silence Ambiance Musiques Persos Chercher PNJ Combat Rencontre Voyage Journal', 'ordre : ' + m.ordre);
   await photo('ferme');
 
   // Le volet
