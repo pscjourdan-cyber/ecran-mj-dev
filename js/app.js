@@ -10,7 +10,7 @@
   const V = window.Voyage;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.13.1';
+  const VERSION = '1.14.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -683,37 +683,45 @@
     if (d < 0) l.recit = null;
     else if (avant > 0) {
       const fin = l.force === 0 ? 'meurt' : null;
-      l.recit = { fin, grave: d >= 3 || l.force <= l.max / 3, arme: et.combat.arme || 'lame' };
+      l.recit = { fin, grave: d >= 3 || l.force <= l.max / 3, arme: armeDuTour(et) };
       raconter(l);
       if (et.combat.sel !== l.id) { et.combat.sel = l.id; et.combat.d6 = et.combat.issue = null; if (G.ui.combat && !G.ui.combat.carte) G.ui.combat = null; }
     }
   }
   // La phrase proposée après un coup, ou quand l'adversaire tombe. Elle est gardée avec lui : « Annuler » la retire aussi.
   const recents = () => (G.ui.recits = G.ui.recits || []);
+  // L'arme du PJ dont c'est le tour, retenue d'un combat à l'autre. Sinon, l'appli demande « Avec quoi ? » plutôt que de deviner.
+  const pjDuTour = (et) => { const t = et.combat.lignes.find((x) => x.id === et.combat.tour); return t && t.pj ? t.nom : null; };
+  const armeDuTour = (et) => { const n = pjDuTour(et); return (n && et.armes && et.armes[n]) || null; };
   function raconter(l) {
     const f = l.fiche && fiche(l.fiche); const r = l.recit;
     const s = Rc.sorte([l.nom, f && f.nom, f && f.type].concat(f ? f.combat.d6.map((x) => x.nom) : []).join(' '));
-    r.t = r.fin ? Rc.horsCombat(s, r.arme, r.fin, recents()) : Rc.coup(s, r.arme, r.grave, recents());
+    r.t = !r.arme ? null : r.fin ? Rc.horsCombat(s, r.arme, r.fin, recents()) : Rc.coup(s, r.arme, r.grave, recents());
   }
   // Un adversaire tombé sans phrase (combat ouvert avant la v1.13, par exemple) en reçoit une.
-  function direTombe(et, l) { if (l.pj || !l.max || l.force > 0 || l.recit) return; l.recit = { fin: 'meurt', grave: true, arme: et.combat.arme || 'lame' }; raconter(l); }
+  function direTombe(et, l) { if (l.pj || !l.max || l.force > 0 || l.recit) return; l.recit = { fin: 'meurt', grave: true, arme: null }; raconter(l); }
   // Quand la colonne de droite n'est pas là (téléphone, ou fiche ouverte), la phrase se lit sous la ligne de l'adversaire.
   function sousLigne(l, cb, sel) {
     if (l.pj) return '';
     const f = l.fiche && fiche(l.fiche); let h = '';
-    if (l === sel && l.recit) h += `<div class="lbl">${l.recit.fin ? 'Hors combat, à raconter' : 'Le coup, à raconter'}</div>${phrase('recit-autre', l.id, l.recit.t)}<button class="btn plein" data-a="choisir" data-id="${esc(l.id)}">${l.recit.fin ? 'Meurt, inconscient, renonce, arme' : 'Changer l\'arme'} ›</button>`;
+    if (l === sel && l.recit) h += corpsRecit(l);
     if (l.id === cb.tour && debout(l)) h += f && f.combat.d6.length
       ? `<button class="btn plein" data-a="choisir" data-id="${esc(l.id)}">Son attaque au D6 ›</button>`
-      : `<div class="lbl">Son attaque : ce qui arrive</div>${puces('issue', Object.entries(Rc.ISSUES), l === sel && cb.issue ? cb.issue.k : null, l.id)}${l === sel && cb.issue ? phrase('issue-autre', l.id, cb.issue.t) : ''}`;
+      : blocIssue(l, cb, null);
     return h ? `<div class="cbt-dit">${h}</div>` : '';
   }
-  const voirDit = () => { const x = $('.combattants .rc-dit'); if (x && x.offsetParent) x.parentElement.scrollIntoView({ block: 'nearest' }); };
+  const voirDit = () => ['.cbt-dit', '.cb-fiche .recit'].forEach((q) => { const x = $(q); if (!x || !x.offsetParent) return; x.scrollIntoView({ block: 'nearest' }); const d = x.querySelector('.rc-dit'); if (d) d.scrollIntoView({ block: 'nearest' }); });
   const estPeur = (att) => !!att && /\b(peur|terreur|effroi)\b/.test(A.norm(att.nom + ' ' + att.effet));
   const attaqueLue = (cb) => { const l = ligneCombat(cb.sel || cb.tour); const f = l && l.fiche && fiche(l.fiche); return f && cb.d6 ? f.combat.d6.find((x) => x.n === cb.d6) : null; };
   const puces = (a, choix, actif, id, cls) => `<div class="rc-puces ${cls || ''}">${choix.map(([k, nom]) => `<button data-a="${a}" data-id="${esc(id)}" data-v="${k}" aria-pressed="${k === actif}">${nom}</button>`).join('')}</div>`;
   const phrase = (a, id, t) => `<div class="rc-dit"><p>${esc(t)}</p><button class="btn" data-a="${a}" data-id="${esc(id)}" aria-label="Une autre phrase">↻</button></div>`;
-  const blocRecit = (l) => (l.recit ? `<div class="recit ${l.recit.fin ? 'fin' : ''}"><div class="lbl">${l.recit.fin ? 'Hors combat, à raconter' : 'Le coup, à raconter'}</div>${phrase('recit-autre', l.id, l.recit.t)}
-    ${l.recit.fin ? puces('recit-fin', Object.entries(Rc.FINS), l.recit.fin, l.id) : ''}${puces('recit-arme', Object.entries(Rc.ARMES), l.recit.arme, l.id, 'cinq')}</div>` : '');
+  const armes = (a, l, arme) => puces(a, Object.entries(Rc.ARMES), arme, l.id, 'armes');
+  const corpsRecit = (l) => { const r = l.recit; return `<div class="lbl">${(r.fin ? 'Hors combat' : 'Le coup') + (r.t ? ', à raconter' : ' : avec quoi ?')}</div>${r.t ? phrase('recit-autre', l.id, r.t) : ''}${r.fin && r.t ? puces('recit-fin', Object.entries(Rc.FINS), r.fin, l.id) : ''}${armes('recit-arme', l, r.arme)}`; };
+  const blocRecit = (l) => (l.recit ? `<div class="recit ${l.recit.fin ? 'fin' : ''}">${corpsRecit(l)}</div>` : '');
+  // Ce qui arrive à la cible d'un adversaire. La nature vient de l'attaque choisie dans la fiche ; elle se corrige d'un toucher.
+  const natureDe = (l, att) => (att ? Rc.nature(att.nom, att.effet, att.narration) : l.arme || null);
+  const blocIssue = (l, cb, att) => { const peur = estPeur(att); const i = cb.issue && l.id === cb.sel ? cb.issue : null;
+    return `<div class="lbl">Son attaque : ce qui arrive</div>${puces('issue', peur ? [['touche', 'Pris de peur'], ['esquive', 'Tient bon']] : Object.entries(Rc.ISSUES), i && i.k, l.id)}${i ? phrase('issue-autre', l.id, i.t) + (peur ? '' : armes('issue-arme', l, i.arme)) : ''}`; };
   function ecranCombat() {
     const cb = G.etat.combat; const ui = G.ui.combat || {};
     const tri = enOrdre(cb); const carteDe = ui.carte && ligneCombat(ui.carte);
@@ -763,7 +771,7 @@
       ${blocRecit(l)}
       ${debout(l) && f && f.combat.d6.length ? `<div class="lbl">Attaque : lance un D6, touche le résultat</div>${six('d6', 'd6 jet')}
         ${att ? `<div class="attaque"><b>${inl(att.nom)}</b><div class="eff">${inl(att.effet)}</div>${att.narration ? `<div class="nar">${inl(att.narration)}</div>` : ''}</div>` : ''}` : ''}
-      ${debout(l) ? `<div class="lbl">Son attaque : ce qui arrive</div>${puces('issue', estPeur(att) ? [['touche', 'Pris de peur'], ['esquive', 'Tient bon']] : Object.entries(Rc.ISSUES), cb.issue && cb.issue.k, l.id)}${cb.issue ? phrase('issue-autre', l.id, cb.issue.t) : ''}` : ''}
+      ${debout(l) ? blocIssue(l, cb, att) : ''}
       ${f && /monstre|creature/.test(A.norm(f.type || '')) ? '<button class="btn plein" data-a="regles" data-v="monstres">Règles des monstres</button>' : ''}`;
   }
   function choixAdversaires(action) {
@@ -1676,7 +1684,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }),
     force: (el) => { faire((et) => { const l = ligneCombat(el.dataset.id); if (!l) return; if (l.force === 0 && +el.dataset.d > 0) { et.combat.sel = l.id; direTombe(et, l); } else blesser(et, l, +el.dataset.d); }); voirDit(); },
     'recit-autre': (el) => faire(() => { const l = ligneCombat(el.dataset.id); if (l && l.recit) raconter(l); }, { hist: false }),
-    'recit-arme': (el) => faire((et) => { const l = ligneCombat(el.dataset.id); if (!l || !l.recit) return; et.combat.arme = l.recit.arme = el.dataset.v; raconter(l); }, { hist: false }),
+    'recit-arme': (el) => { faire((et) => { const l = ligneCombat(el.dataset.id); if (!l || !l.recit) return; l.recit.arme = el.dataset.v; const n = pjDuTour(et); if (n) (et.armes = et.armes || {})[n] = el.dataset.v; raconter(l); }, { hist: false }); voirDit(); },
     // Un adversaire inconscient ou en fuite n'est pas compté parmi les morts dans le journal.
     'recit-fin': (el) => faire((et) => {
       const l = ligneCombat(el.dataset.id); if (!l || !l.recit) return;
@@ -1684,8 +1692,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const j = et.journal.find((x) => x.cle === 'mort:' + l.id);
       if (j) { j.k = l.recit.fin === 'meurt' ? 'Mort' : 'Hors combat'; j.t = l.nom + ({ inconscient: ', inconscient', renonce: ', renonce' }[l.recit.fin] || '') + ' ' + /\(round \d+\)$/.exec(j.t)[0]; }
     }, { hist: false }),
-    issue: (el) => { faire((et) => { const cb = et.combat; cb.sel = el.dataset.id; cb.issue = { k: el.dataset.v, t: Rc.attaque(el.dataset.v, estPeur(attaqueLue(cb)), recents()) }; }, { hist: false }); const x = $('.cb-fiche > .rc-dit'); if (x) x.scrollIntoView({ block: 'nearest' }); voirDit(); },
-    'issue-autre': () => faire((et) => { const cb = et.combat; if (cb.issue) cb.issue.t = Rc.attaque(cb.issue.k, estPeur(attaqueLue(cb)), recents()); }, { hist: false }),
+    issue: (el) => { faire((et) => { const cb = et.combat; cb.sel = el.dataset.id; const att = attaqueLue(cb); const l = ligneCombat(cb.sel); const arme = cb.issue && cb.issue.arme || natureDe(l, att); cb.issue = { k: el.dataset.v, arme, t: Rc.attaque(el.dataset.v, estPeur(att), arme, recents()) }; }, { hist: false }); const x = $('.cb-fiche > .rc-dit'); if (x) x.scrollIntoView({ block: 'nearest' }); voirDit(); },
+    'issue-autre': () => faire((et) => { const cb = et.combat; if (cb.issue) cb.issue.t = Rc.attaque(cb.issue.k, estPeur(attaqueLue(cb)), cb.issue.arme, recents()); }, { hist: false }),
+    'issue-arme': (el) => { faire((et) => { const cb = et.combat; const l = ligneCombat(el.dataset.id); if (!cb.issue || !l) return; cb.issue.arme = el.dataset.v; if (!attaqueLue(cb)) l.arme = el.dataset.v; cb.issue.t = Rc.attaque(cb.issue.k, false, el.dataset.v, recents()); }, { hist: false }); voirDit(); },
     usure: (el) => faire(() => { const l = ligneCombat(el.dataset.id); if (l) l.prot = Math.max(0, l.prot - 1); }),
     marque: (el) => faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); const m = el.dataset.m; l.marques = l.marques.includes(m) ? l.marques.filter((x) => x !== m) : l.marques.concat(m); }),
     'marque-ouvrir': (el) => { G.ui.marqueLibre = el.dataset.id; rendre(); const i = $('[data-a="marque-libre"]'); if (i) i.focus(); },

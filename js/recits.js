@@ -3,11 +3,12 @@
 (function (racine) {
   'use strict';
   const lignes = (s) => s.trim().split('\n').map((l) => l.trim()).filter(Boolean);
-  const ARMES = { lame: 'Lame', pointe: 'Pointe', choc: 'Choc', tir: 'Tir', feu: 'Feu' };
+  const plat = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const ARMES = { lame: 'Lame', pointe: 'Pointe', choc: 'Choc', poings: 'Poings', tir: 'Tir', feu: 'Feu', magie: 'Magie', crocs: 'Crocs' };
   const FINS = { meurt: 'Meurt', inconscient: 'Inconscient', renonce: 'Renonce' };
   const ISSUES = { touche: 'Touché', esquive: 'Esquivé', pare: 'Paré' };
 
-  // Ce que fait l'arme, léger ou grave. {membre} et {corps} dépendent de qui reçoit.
+  // Ce que fait chaque nature d'attaque : léger, grave, ou mortel. {membre} et {corps} dépendent de qui reçoit.
   const CAUSES = {
     lame: { leger: lignes(`
       La lame entaille {membre}
@@ -17,7 +18,11 @@
       La lame ouvre {corps}
       Le tranchant mord jusqu'à l'os
       Le coup de taille s'abat en plein sur {corps}
-      L'acier entre profond et ressort d'un coup sec`) },
+      L'acier entre profond et ressort d'un coup sec`), mortel: lignes(`
+      Le tranchant s'enfonce à la base du cou
+      La lame fend {corps} de haut en bas
+      Un dernier coup de taille, net, d'une épaule à l'autre
+      L'acier décrit un arc et ne rencontre presque aucune résistance`) },
     pointe: { leger: lignes(`
       La pointe pique {membre} et ressort aussitôt
       La pointe trouve un défaut et s'enfonce d'un doigt
@@ -26,7 +31,11 @@
       La pointe traverse {corps}
       L'estoc entre droit et s'enfonce jusqu'à la garde
       La pointe perce {corps} et reste coincée un instant
-      Le coup passe la défense et transperce {corps}`) },
+      Le coup passe la défense et transperce {corps}`), mortel: lignes(`
+      La pointe entre sous les côtes et ressort dans le dos
+      L'estoc trouve le cœur, droit et sans bruit
+      La pointe traverse la gorge de part en part
+      Le coup cloue {corps}, et l'arme ressort lentement`) },
     choc: { leger: lignes(`
       Le coup sonne sur {membre}
       Le choc fait plier {membre}
@@ -35,7 +44,11 @@
       Quelque chose craque sous le choc
       Le coup écrase {corps}
       L'impact fauche les jambes
-      Le choc frappe en pleine tête`) },
+      Le choc frappe en pleine tête`), mortel: lignes(`
+      Le crâne cède dans un craquement sec
+      Le coup enfonce {corps} comme du bois mort
+      La nuque se brise sous l'impact
+      Un choc sourd, et les os ne tiennent plus rien`) },
     tir: { leger: lignes(`
       Le trait érafle {membre} et file se perdre derrière
       Le projectile se plante dans {membre}
@@ -44,7 +57,11 @@
       Le trait se fiche en plein dans {corps}
       Le projectile siffle et disparaît dans {corps}
       Le tir traverse {corps} de part en part
-      Le trait frappe juste sous la gorge`) },
+      Le trait frappe juste sous la gorge`), mortel: lignes(`
+      Le trait se plante entre les deux yeux
+      Le projectile traverse la gorge et vibre encore
+      Un sifflement, et le trait s'enfonce jusqu'à l'empennage
+      Le tir frappe en plein cœur, avant même le bruit`) },
     feu: { leger: lignes(`
       Les flammes lèchent {membre}
       Une gerbe d'étincelles brûle {membre}
@@ -53,7 +70,50 @@
       Les flammes enveloppent {corps}
       Le feu prend d'un coup et monte jusqu'au visage
       La brûlure dévore {corps}
-      Une langue de feu frappe en pleine poitrine`) },
+      Une langue de feu frappe en pleine poitrine`), mortel: lignes(`
+      Les flammes se referment et ne lâchent plus rien
+      Le feu monte d'un coup, et la silhouette disparaît dedans
+      Il ne reste bientôt que braise et fumée
+      Une torche vivante fait encore trois pas`) },
+    poings: { leger: lignes(`
+      Le poing s'écrase sur {membre}
+      Un coup de genou cogne {corps}
+      Le coude frappe {membre}, sec et bref
+      Une bourrade rejette le corps en arrière`), grave: lignes(`
+      Le poing cueille le menton de plein fouet
+      Un coup de tête fait tout tanguer
+      Les coups pleuvent sur {corps}, sans répit
+      Une prise tord {membre} jusqu'au craquement`), mortel: lignes(`
+      Deux mains se referment sur le cou et ne lâchent plus
+      Un dernier coup de poing, et la nuque part en arrière
+      La prise se resserre, puis un craquement
+      La tête cogne la pierre, une fois de trop`) },
+    magie: { leger: lignes(`
+      Une force invisible bouscule {corps}
+      Un froid qui n'est pas de ce monde saisit {membre}
+      L'air crépite et mord {membre}
+      Une lueur court sur {corps} et laisse une marque noire`), grave: lignes(`
+      Le sort frappe {corps} et y reste, comme une main qui serre
+      L'air se déchire et projette le corps au loin
+      Une lumière malade s'enfonce dans {corps}
+      Les veines noircissent d'un coup sur {membre}`), mortel: lignes(`
+      Le sort se referme, et quelque chose s'éteint au fond des yeux
+      La lueur traverse {corps} et emporte la vie avec elle
+      Un mot, un silence, et le corps se vide de toute force
+      L'air se plie autour du corps, puis se referme`) },
+    crocs: { leger: lignes(`
+      Les crocs se plantent dans {membre} et lâchent aussitôt
+      Les griffes laissent trois sillons sur {corps}
+      La mâchoire claque et n'attrape que la peau
+      Un coup de griffe ouvre {membre}`), grave: lignes(`
+      Les crocs se referment sur {membre} et secouent
+      Les griffes labourent {corps}
+      La mâchoire arrache un morceau et recule
+      Le poids de l'attaquant renverse tout, crocs en avant`), mortel: lignes(`
+      Les crocs trouvent la gorge et ne la lâchent plus
+      Les griffes ouvrent {corps} de part en part
+      La mâchoire se referme sur la nuque, puis un craquement
+      Les crocs arrachent, encore et encore`) },
   };
 
   // Qui reçoit : ce qu'on touche, sa réaction, et sa façon de quitter le combat.
@@ -165,9 +225,72 @@
       Un frisson, une respiration, et la peur retombe.`),
   };
 
+  // L'attaque d'un adversaire selon sa nature ; sans phrase propre, celles d'ATTAQUES servent.
+  const NATURES = {
+    lame: { touche: lignes(`
+      La lame passe la garde et ouvre une longue entaille.
+      Le tranchant mord la chair, et le sang coule aussitôt.
+      Un éclair d'acier, puis la brûlure de la coupure.`) },
+    pointe: { touche: lignes(`
+      La pointe s'enfonce et ressort, rouge.
+      L'estoc trouve la faille : un trou net, une douleur profonde.
+      La pointe perce, et le souffle se bloque.`) },
+    choc: { touche: lignes(`
+      Le choc résonne jusque dans les dents.
+      Un craquement sourd, et le bras ne répond plus tout à fait.
+      L'impact vide les poumons et fait plier les genoux.`) },
+    poings: { touche: lignes(`
+      Le coup cueille la mâchoire, et le décor bascule.
+      Un coup au ventre, et l'air s'en va.
+      La prise se resserre : chaque mouvement fait plus mal.`) },
+    tir: { touche: lignes(`
+      Un sifflement, puis le trait vibre, planté dans la chair.
+      Le projectile frappe avant même le bruit.
+      Le trait déchire l'épaule et y reste.`), esquive: lignes(`
+      Un sifflement tout près de l'oreille, et le trait se perd derrière.
+      Un pas de côté : le trait se plante là où battait le cœur.`), pare: lignes(`
+      Le trait claque contre le bouclier et y reste planté.
+      Le projectile ricoche sur la défense.`) },
+    feu: { touche: lignes(`
+      Les flammes accrochent les vêtements : ça sent le cuir brûlé.
+      Une vague de chaleur, puis la peau qui cloque.
+      Le feu lèche le visage et coupe le souffle.`), esquive: lignes(`
+      Une roulade, et les flammes passent au-dessus.
+      La chaleur roussit les cheveux, mais le feu manque sa proie.`), pare: lignes(`
+      Les flammes s'écrasent sur le bouclier et retombent en étincelles.
+      Un manteau rabattu à temps étouffe le feu.`) },
+    magie: { touche: lignes(`
+      Le sort frappe sans bruit : un froid descend jusqu'aux os.
+      Une main invisible serre la poitrine.
+      Les oreilles sifflent, la vue se brouille, et la douleur vient de l'intérieur.`), esquive: lignes(`
+      Le sort passe tout près : les poils se dressent, rien de plus.
+      L'air se tord là où se tenait la cible, une seconde trop tard.`), pare: lignes(`
+      Le sort se brise sur la défense dans un éclat de lumière.
+      La volonté tient bon : le sort s'effiloche.`) },
+    crocs: { touche: lignes(`
+      Les crocs se referment et secouent avant de lâcher.
+      Les griffes laissent trois sillons brûlants.
+      La mâchoire broie, et une haleine tiède monte au visage.`), esquive: lignes(`
+      La mâchoire claque dans le vide, à un doigt de la peau.
+      Un bond en arrière : les griffes ne prennent que l'air.`), pare: lignes(`
+      Les crocs raclent la défense et glissent.
+      Les griffes s'accrochent au bouclier, puis lâchent prise.`) },
+  };
+  // La nature d'une attaque d'après ses mots : son nom d'abord, puis son effet, puis sa narration. null si rien ne le dit.
+  const INDICES = [
+    ['crocs', /mors(?:ure|ures)|\bmord|griff|\bcrocs?\b|machoire|mandibule|devor/], ['tir', /fleche|\barc\b|arbalete|carreau|projectile|\btir\b|fronde/],
+    ['feu', /\bfeux?\b|flamme|brul|brasier|incendi/], ['magie', /\bsorts?\b|sortilege|magi(?:e|que)|malefice|maledicti|foudre|incantation/],
+    ['pointe', /estoc|\blances?\b|trident|(?:^|[^n] )pique\b|pointu|\bdague|poignard|empal|\bcornes?\b|\bdard/], ['lame', /\bepees?\b|\bhaches?\b|\blames?\b|tranch|\btaille\b|sabre|cimeterre|\bfaux\b/],
+    ['choc', /marteau|\bmasse\b|gourdin|massue|pietin|\becras|\bbaton|\bqueue\b|contondant|tentacule|\bcharge\b/], ['poings', /\bpoings?\b|coup de (?:tete|pied|genou)|gifle|etrangl|etreinte|desarm/],
+  ];
+  function nature(...textes) {
+    for (const x of textes) { const t = plat(x); const i = INDICES.find(([, re]) => re.test(t)); if (i) return i[0]; }
+    return null;
+  }
+
   // D'après le type, le nom et les attaques de la fiche. « mort » : un corps qui ne saigne pas. « bete » : une créature ou un animal. Sinon, un être qui parle.
   function sorte(texte) {
-    const t = String(texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const t = plat(texte);
     if (/squelette|mort-vivant|morts-vivants|spectre|fantome|goule|zombi|revenant/.test(t)) return 'mort';
     return /creature|animal|bete|monstre|\bloup|\bours\b|araignee|serpent|insecte|morsure|griffe|mandibule|croc/.test(t) ? 'bete' : 'humain';
   }
@@ -178,13 +301,16 @@
     vus.push(x); if (vus.length > 24) vus.shift();
     return x;
   }
+  // Un choc, un sort ou une flamme ne font pas couler le sang.
+  const reaction = (s, quoi, arme) => (['choc', 'poings', 'feu', 'magie'].includes(arme) ? SORTES[s][quoi].filter((t) => !/sang|blessure/.test(t)) : SORTES[s][quoi]);
+  const maj = (t) => t.replace(/^./, (c) => c.toUpperCase());
   const poser = (t, s) => t.replace(/\{(membre|corps)\}/g, (_, k) => SORTES[s][k][Math.floor(Math.random() * SORTES[s][k].length)]);
 
   racine.Recits = {
-    ARMES, FINS, ISSUES, sorte,
-    coup: (s, arme, grave, vus) => { const g = grave ? 'grave' : 'leger'; return poser(tirer(CAUSES[arme][g], vus), s) + ' : ' + tirer(SORTES[s][g], vus) + '.'; },
-    horsCombat: (s, arme, fin, vus) => poser(tirer(CAUSES[arme][fin === 'renonce' ? 'leger' : 'grave'], vus), s) + '. ' + tirer(SORTES[s][fin], vus).replace(/^./, (c) => c.toUpperCase()).replace(/([^.»])$/, '$1.'),
-    attaque: (issue, peur, vus) => tirer(ATTAQUES[peur ? (issue === 'touche' ? 'peur' : 'calme') : issue], vus),
-    tout: { CAUSES, SORTES, ATTAQUES }, // pour les tests
+    ARMES, FINS, ISSUES, sorte, nature,
+    coup: (s, arme, grave, vus) => { const g = grave ? 'grave' : 'leger'; return poser(tirer(CAUSES[arme][g], vus), s) + ' : ' + tirer(reaction(s, g, arme), vus) + '.'; },
+    horsCombat: (s, arme, fin, vus) => maj(poser(tirer(CAUSES[arme][{ meurt: 'mortel', inconscient: 'grave', renonce: 'leger' }[fin]], vus), s)) + '. ' + maj(tirer(reaction(s, fin, arme), vus)).replace(/([^.»])$/, '$1.'),
+    attaque: (issue, peur, arme, vus) => tirer(peur ? ATTAQUES[issue === 'touche' ? 'peur' : 'calme'] : (NATURES[arme] && NATURES[arme][issue]) || ATTAQUES[issue], vus),
+    tout: { CAUSES, SORTES, ATTAQUES, NATURES }, // pour les tests
   };
 })(typeof window === 'undefined' ? globalThis : window);
