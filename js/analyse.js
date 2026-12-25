@@ -102,6 +102,14 @@
   const RE_SECOURS = /\*\*Secours\s*(?:\*\*\s*:|:\s*\*\*)\s*/i;
   const RE_APARTE = /^\((à|À|au|aux)\s+([^)]+)\)\s*(.*)$/;
 
+  // Sous une ligne COMBAT : « But de l'ennemi », « Fin possible » et « Décor » suivent dans l'écran de combat.
+  function consignesCombat(combat, suite) {
+    if (!suite || suite.t !== 'puces') return;
+    suite.items.forEach((x) => {
+      const m = x.texte.replace(/\*\*/g, '').match(/^(but|fin|décor)(?: [^:]{0,20})?\s*:\s*(.+)$/i);
+      if (m) (combat.consignes = combat.consignes || {})[norm(m[1])] = m[2].trim();
+    });
+  }
   A.blocs = function (lignes, options) {
     const opt = options || {};
     const out = [];
@@ -246,6 +254,7 @@
       i++;
     }
     pousserPara();
+    out.forEach((c, k) => { if (c.t === 'combat') consignesCombat(c, out[k + 1]); });
     return out;
   };
 

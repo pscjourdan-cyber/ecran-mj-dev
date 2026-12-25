@@ -33,6 +33,7 @@ async function essai(nom, vue) {
   await noter('SECRET la veuve n\'a pas d\'ombre');
   await p.click('.outil[data-p="combat"]');
   if (await voir('[data-a="combat-creer"]')) { await p.selectOption('[data-a="ajout-n"]', '2').catch(() => p.fill('[data-a="ajout-n"]', '2')); await p.click('[data-a="combat-creer"]'); }
+  await p.click('[data-a="cb-fermer"]'); // les cartes, plus tard
   const ids = await p.$$eval('.moins[data-a="force"]', (l) => l.map((e) => e.dataset.id));
   for (const id of ids.slice(0, 2)) for (let i = 0; i < 60; i++) { const f = await p.evaluate((x) => window.__ecran.etat.combat.lignes.find((l) => l.id === x).force, id); if (!f) break; await p.click(`.moins[data-id="${id}"]`); }
   ok(await p.evaluate(() => window.__ecran.etat.journal.filter((l) => l.k === 'Mort').length) === 2, 'deux morts notées au journal');

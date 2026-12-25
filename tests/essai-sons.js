@@ -55,6 +55,7 @@ async function essai(nom, vue) {
   // Combat : le bruit part au doigt posé, une seule fois
   await p.evaluate(() => { const i = window.__ecran.ep.scenes.findIndex((s) => JSON.stringify(s.blocs).includes('"combat"')); window.__ecran.etat.scene = window.__ecran.ep.scenes[i].id; });
   await p.click('.outil[data-p="combat"]');
+  await p.click('[data-a="bruits"]');
   await p.waitForSelector('.coups');
   n = await lances();
   for (const e of await p.$$('.coups .son')) await e.tap();
@@ -63,8 +64,6 @@ async function essai(nom, vue) {
   ok(await p.evaluate(() => Sons.enCours('feu')), 'le feu continue pendant le combat');
   ok(await lecteurLibre(), 'les bruits de combat ne touchent pas le lecteur YouTube');
   await photo('combat');
-  const fin = await p.$eval('.panneau', (e) => { e.scrollTop = 1e6; const r = e.querySelector('[data-a="combat-ajouter"]').getBoundingClientRect(); const l = document.getElementById('lecteur').getBoundingClientRect(); return r.bottom <= l.top || r.right <= l.left; });
-  ok(fin, 'le bas du combat remonte au-dessus du lecteur');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rien ne dépasse en largeur');
   // Hors ligne
   await p.waitForFunction(async () => (await (await caches.open(Banques.cache)).keys()).length === Banques.tousLesFichiers().length, null, { timeout: 30000 });
@@ -77,6 +76,7 @@ async function essai(nom, vue) {
   await p.click('.liste-sons [data-son="pluie"]');
   await p.waitForFunction(() => window.lances === 1);
   if (vue.width < 1000) await p.click('[data-a="tiroir"]');
+  await p.click('[data-a="bruits"]');
   await p.tap('.coups [data-son="epee"]');
   await p.waitForFunction(() => window.lances === 2);
   ok(!(await p.$eval('.panneau', () => (document.querySelector('.erreur-son') || {}).textContent)), 'hors ligne : ambiance et bruit se jouent');

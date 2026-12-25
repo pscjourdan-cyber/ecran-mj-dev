@@ -70,17 +70,20 @@ async function essai(nom, vue) {
     await p.waitForSelector('.panneau .cbt');
     const lignes = await p.$$eval('.panneau .cbt', (x) => x.length);
     ok(lignes >= 6, lignes + ' lignes dans le combat');
+    const attendues = Math.min(10, lignes);
+    for (let k = 1; k <= lignes; k++) await p.click(`.cartes [data-n="${Math.min(k, attendues)}"]`);
+    ok(!(await p.$('.cartes')), 'toutes les cartes données, une par une');
     await p.click('.panneau .cbt:not(.pj) .moins');
     await p.click('.panneau .cbt:not(.pj) .moins');
-    await p.selectOption('.panneau .cbt select >> nth=0', '3');
-    await p.click('.d6 button >> nth=2');
-    await p.click('.rounds .carre.or');
+    for (let k = 0; k <= lignes; k++) await p.click('[data-a="suivant"]');
+    await p.click('.panneau .cbt:not(.pj) .qui');
+    if (await p.$('.d6.jet')) await p.click('.d6.jet button >> nth=2');
     await p.screenshot({ path: path.join(SORTIE, nom + '-combat.png') });
     // Fermer l'onglet en plein combat, rouvrir : tout doit être là
     await p.reload();
     await p.click('.reprendre');
     await p.waitForSelector('.panneau .cbt');
-    const round = await p.textContent('.rounds .r');
+    const round = await p.textContent('.cb-tete h2');
     const force = await p.$$eval('.panneau .cbt:not(.pj) .force b', (x) => x.map((e) => e.textContent));
     ok(/Round 2/.test(round) && force.some((f) => /^2 \//.test(f) || /^\d+ \//.test(f)), 'après rechargement : ' + round + ', forces ' + force.slice(0, 3).join(' | '));
   }

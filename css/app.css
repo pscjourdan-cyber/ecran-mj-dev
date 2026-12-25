@@ -204,28 +204,51 @@ em.it { font-style: italic; }
 .panneau p { font-size: 17px; line-height: 1.45; }
 .tete-panneau { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tete-panneau .esp { flex: 1; }
-.rounds { display: flex; align-items: center; gap: 8px; }
-.rounds .r { font-family: var(--titre); font-size: 22px; font-weight: 700; color: #f3e6c6; min-width: 110px; text-align: center; }
-.carre { width: 56px; height: 56px; border-radius: 12px; border: 1px solid #4a3f33; background: var(--bouton); font-size: 26px; }
-.carre.or { border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
-.combattants { display: flex; flex-direction: column; gap: 8px; }
-.cbt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--carte); border: 1px solid var(--trait); flex-wrap: wrap; }
+/* Combat : à gauche la liste et « Suivant », à droite le combattant choisi, au-dessus du lecteur YouTube. */
+.panneau.combat { padding: 0 12px; display: flex; flex-direction: column; }
+.cb-tete { flex: none; height: 60px; display: flex; align-items: center; gap: 10px; }
+.cb-tete h2 { flex: 1; min-width: 0; margin: 0 0 0 6px; font-size: 25px; white-space: nowrap; }
+.cb-tete .btn, .cb-stats .btn { min-width: 46px; } .cb-tete .btn { min-height: 48px; padding: 0 14px; font-weight: 700; gap: 0; white-space: pre; }
+.cb-but { flex: none; display: flex; gap: 6px 20px; padding: 8px 0; margin-bottom: 6px; border: solid var(--trait2); border-width: 1px 0; font-size: 16px; line-height: 1.25; }
+.cb-but div { flex: 1 1 auto; max-width: 50%; } .cb-but b { color: var(--or); }
+.cb-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr) 74px; column-gap: 14px; }
+.combattants { display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+.cbt { flex: 1 0 47px; max-height: 58px; display: flex; align-items: stretch; gap: 6px; padding: 2px; border-radius: 10px; background: var(--carte); border: 1px solid var(--trait); }
 .cbt.pj { background: var(--bleu-fond); border-color: var(--bleu-trait); }
 .cbt.mort { opacity: .5; background: #16130f; }
-.cbt select { width: 68px; height: 56px; border-radius: 10px; border: 2px solid #6a5a48; background: var(--fond); color: var(--or-clair); font-size: 22px; font-weight: 700; text-align: center; }
-.cbt .qui { flex: 1; min-width: 140px; display: flex; flex-direction: column; } .cbt .qui b { font-size: 19px; } .cbt .qui span { font-size: 14px; color: var(--doux); }
-.cbt .force { display: flex; align-items: center; gap: 6px; } .cbt .force b { min-width: 64px; text-align: center; font-size: 20px; }
-.cbt .moins { width: 52px; height: 52px; border-radius: 10px; border: 2px solid var(--rouge); background: var(--rouge-fond); color: var(--rouge-clair); font-size: 24px; }
-.cbt .plus { width: 52px; height: 52px; border-radius: 10px; border: 1px solid #4a3f33; background: var(--bouton); font-size: 24px; }
-.marques { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.cbt.choisi { border-color: var(--texte); } .cbt.tour { border: 2px solid var(--or); padding: 1px; background: var(--or-fond); }
+.carte-i { width: 48px; flex: none; border-radius: 8px; border: 1px solid #6a5a48; background: var(--fond); color: var(--or-clair); font-size: 21px; font-weight: 700; padding: 0; }
+.cbt .qui { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0 4px; text-align: left; white-space: nowrap; overflow: hidden; }
+.cbt .qui b { font-size: 19px; overflow: hidden; text-overflow: ellipsis; } .cbt .qui span { flex: 0 10 auto; min-width: 40px; font-size: 16px; color: #ffd9ad; overflow: hidden; text-overflow: ellipsis; }
+.cbt .joue { font-style: normal; font-size: 15px; font-weight: 700; color: var(--or-clair); }
+.cbt .force { display: flex; align-items: center; gap: 4px; } .cbt .force b { min-width: 62px; text-align: center; font-size: 20px; }
+.cbt .moins { width: 56px; align-self: stretch; border-radius: 8px; border: 2px solid var(--rouge); background: var(--rouge-fond); color: var(--rouge-clair); font-size: 24px; padding: 0; }
+.cb-bar { grid-row: 2; position: relative; display: flex; gap: 8px; padding: 6px 0; }
+.cb-bar .btn { font-weight: 700; } .cb-bar .suivant { flex: 1; min-width: 0; font-size: 21px; } .suivant span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-cote { grid-column: 2; grid-row: 1 / 3; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.cb-fiche { flex: 1; min-height: 0; border: 1px solid var(--trait); border-radius: 14px; background: var(--panneau); padding: 10px 14px; }
+.cb-cote .marques { flex: none; width: 192px; height: 204px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(46px, auto); gap: 6px; }
+.cb-cote .marque { border-radius: 12px; padding: 0 2px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; } .cb-cote .marques .champ { min-height: 46px; padding: 0 8px; font-size: 16px; }
+.cb-fiche:last-child { margin-bottom: 212px; }
+.cb-nom { display: flex; align-items: center; gap: 8px; } .cb-nom h3 { flex: 1; min-width: 0; margin: 0; font-size: 23px; line-height: 1.1; color: #f3e6c6; overflow-wrap: anywhere; }
+.cb-nom .btn, .cb-stats .btn { min-height: 44px; padding: 0 12px; font-size: 16px; font-weight: 700; } .cb-nom .btn.tel { display: none; }
+.cb-stats { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 18px; } .cb-stats .prot { margin-left: auto; } .cb-stats small { color: var(--doux); font-size: 15px; }
+.cb-fiche .lbl { margin: 9px 0 0; }
+.cartes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.cartes button { height: 76px; border-radius: 12px; border: 1px solid #6a5a48; background: var(--fond); font-size: 30px; font-weight: 700; padding: 0; } .cartes .prise { opacity: .3; } .cartes [aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); }
+.cb-fiche .btn.plein { margin-bottom: 8px; font-size: 16px; }
+.avec-fiche .cb-corps { grid-template-columns: minmax(0, 1fr); } .avec-fiche .cb-cote, .avec-fiche .cb-tete .mot { display: none; }
+.cb-fiche .ajout { margin-top: 12px; }
 .marque { min-height: 40px; border-radius: 20px; border: 1px solid #6a5a48; background: #1b1713; color: #e6d8b8; font-size: 15px; padding: 0 12px; }
 .marque[aria-pressed="true"] { border: 2px solid var(--orange); background: var(--orange-fond); color: #ffd9ad; font-weight: 700; }
 .encadre { margin-top: 16px; background: #1b1814; border: 1px solid var(--trait); border-radius: 12px; padding: 14px 16px; }
 .d6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .d6 button { min-height: 64px; border-radius: 12px; font-size: 26px; font-weight: 700; border: 1px solid #4a3f33; background: var(--bouton); }
+.cb-fiche .d6 { gap: 6px; margin-top: 5px; } .cb-fiche .d6 button { min-height: 52px; font-size: 22px; padding: 0; } .degats button { border: 2px solid var(--rouge); background: var(--rouge-fond); }
 .d6 button[aria-pressed="true"] { border: 2px solid var(--rouge); background: #3a1a1a; color: #fbe3df; }
 .attaque { margin-top: 12px; border: 2px solid var(--rouge); background: var(--rouge-fond); border-radius: 10px; padding: 12px 16px; }
 .attaque b { font-size: 20px; color: #fbe3df; } .attaque .eff { font-size: 18px; margin: 4px 0; color: #f2c48d; } .attaque .nar { font-family: var(--lire); font-style: italic; font-size: 20px; line-height: 1.45; color: #f4ead4; }
+.cb-fiche .attaque { margin-top: 8px; padding: 8px 12px; } .cb-fiche .attaque .nar { font-size: 18px; line-height: 1.35; }
 .onglets { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .onglets button { flex: 1 1 140px; min-height: 56px; border-radius: 12px; font-size: 16px; font-weight: 700; border: 1px solid #4a3f33; background: var(--bouton); color: #cfc4b4; }
 .onglets button[aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
@@ -333,9 +356,6 @@ footer.bandeau { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: c
 .extrait mark { background: none; color: var(--or-clair); font-weight: 700; text-decoration: underline; text-decoration-color: var(--or); text-underline-offset: 3px; }
 .vise { outline: 3px solid var(--or); outline-offset: 6px; border-radius: 6px; }
 @media (max-width: 999px) { .scenes { padding-bottom: 230px; } }
-.combat-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-@media (min-width: 1000px) { .combat-grille { grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr); align-items: start; } .combat-cote { position: sticky; top: 0; } .combat-cote .encadre:first-child { margin-top: 42px; } }
-.cbt .marque[aria-expanded] { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Sons : tiroir par-dessus la route, bruits du combat ---------- */
 .son { min-height: 50px; min-width: 0; border-radius: 11px; border: 1.5px solid #41596e; background: #16202a; color: #cfe3f7; font-size: 16px; font-weight: 700; line-height: 1.02; padding: 3px 6px 3px 8px; display: flex; align-items: center; gap: 8px; text-align: left; user-select: none; -webkit-user-select: none; }
@@ -364,12 +384,10 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
 .son-en-cours { position: relative; width: 46px; height: 64px; flex: none; border-radius: 12px; border: 1.5px solid #8fc0e8; background: #1b2c3b; color: #dff0ff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; }
 .son-en-cours i { font-style: normal; font-size: 14px; line-height: 1; }
 .son-en-cours ~ .morceau-en-cours { width: 130px; }
-/* Combat : les 8 bruits restent sous la main gauche, à côté du lecteur, sans jamais le recouvrir. */
-.coups { position: absolute; left: 0; right: 212px; bottom: 0; height: 180px; padding: 8px 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; background: var(--fond); border-top: 1px solid var(--trait2); }
-.avec-fiche .coups { right: 0; }
-.coups .son { flex-direction: column; justify-content: center; text-align: center; gap: 4px; font-size: 18px; padding: 4px; touch-action: none; }
+/* Les 8 bruits de combat s'ouvrent au-dessus de « Suivant », à côté du lecteur, sans jamais le recouvrir. */
+.coups { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 5; height: 180px; padding: 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; border-radius: 16px; border: 2px solid #6a5a48; background: #1d1712; box-shadow: 0 8px 30px #000; }
+.coups .son { flex-direction: column; justify-content: center; text-align: center; gap: 4px; font-size: 16px; padding: 4px; touch-action: none; }
 .coups .son svg { width: 30px; height: 30px; }
-@media (min-width: 1000px) { .avec-coups .panneau { bottom: 180px; padding-bottom: 50px; } }
 @media (max-width: 999px) {
   .son-en-cours { display: none; }
   /* Le lecteur garde son coin en bas à droite : les deux volumes se placent à sa gauche. */
@@ -378,10 +396,15 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
   .grille-sons .son { flex-direction: column; justify-content: center; text-align: center; gap: 3px; font-size: 14px; min-height: 64px; padding: 4px 2px; }
   .mixage { height: 220px; padding-right: 220px; align-content: center; gap: 12px; }
   .vol span { inset: 0 10px; font-size: 15px; }
-  .coups { inset: 0 0 auto 0; height: 152px; gap: 6px; border-top: 0; border-bottom: 1px solid var(--trait2); }
-  .avec-fiche .coups { right: 0; }
-  .coups .son { font-size: 14px; } .coups .son svg { width: 26px; height: 26px; }
-  .avec-coups .panneau { top: 152px; }
+  .coups .son { font-size: 14px; }
+  /* Téléphone : la liste, puis « Suivant » et « Bruits » à gauche du lecteur ; le combattant touché s'ouvre par-dessus la liste. */
+  .cb-tete .mot { display: none; } .cb-tete h2 { font-size: 22px; } .cb-tete .btn { padding: 0 12px; } .cb-nom .btn.tel { display: inline-flex; }
+  .cb-but { flex-direction: column; font-size: 15px; } .cb-but div { flex: none; max-width: none; }
+  .cb-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 218px; }
+  .combattants { grid-column: 1; grid-row: 1; } .cb-bar { flex-direction: column; width: calc(100% - 208px); } .cb-bar .suivant { font-size: 19px; } .suivant span { white-space: normal; }
+  .coups { right: auto; width: calc(100vw - 24px); bottom: 220px; }
+  .cb-cote { display: none; } .cb-cote.ouvert { display: flex; grid-column: 1; grid-row: 1; z-index: 4; padding: 0; background: var(--fond); }
+  .cb-cote .marques { width: auto; height: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 44px; } .cb-cote .marque { font-size: 14px; } .cb-fiche:last-child { margin-bottom: 0; }
 }
 
 /* ---------- Précédemment : par-dessus la route et la scène, boutons sous la main gauche ---------- */
