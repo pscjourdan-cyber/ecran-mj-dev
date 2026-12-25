@@ -16,6 +16,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.
 - `tests/import.js` : import d'un dossier, d'un zip ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
+- `tests/confort.js` : sauvegarde et restauration, recherche dans le texte, colonne de droite dégagée du lecteur, changements à la réimportation (épisode inventé, et réel si `PAQUET=…`).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
 - `test/` : la page de test v0 (musique et dossier).
@@ -27,6 +28,9 @@ node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/
   --fiches "<coffre>/Général" --boite "<coffre>/…/00.À compléter - Écran du MJ.md" --pj "Nom1,Nom2" --sortie episode-n.json
 ```
 L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode et les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil), et propose d'ajouter celles qui manquent.
+
+## Sauvegarde
+« Tout sauvegarder » (accueil et fin de séance) télécharge un seul fichier `.json` : tout ce que l'appli garde sous `ecran-mj/` dans la mémoire du navigateur, sauf les répétitions. « Restaurer une sauvegarde » le relit, le vérifie, demande confirmation, puis remet ses épisodes comme ils étaient. Ce fichier contient les notes du MJ : il ne doit jamais être versé ici.
 
 ## Règles
 - L'appli n'écrit jamais dans le coffre. Le bilan se copie en Markdown.
