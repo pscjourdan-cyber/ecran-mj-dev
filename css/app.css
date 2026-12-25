@@ -357,6 +357,27 @@ footer.bandeau { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: c
 .vise { outline: 3px solid var(--or); outline-offset: 6px; border-radius: 6px; }
 @media (max-width: 999px) { .scenes { padding-bottom: 230px; } }
 
+/* ---------- Campagne ---------- */
+.camp-tete { display: flex; align-items: center; gap: 8px; } .camp-tete .btn { min-height: 48px; font-weight: 700; } .camp-tete h1 { margin-left: 8px; }
+.camp { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 0 18px; align-items: start; }
+.camp-t { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 10px 0 6px; } .camp-t h2, .panneau .camp-t h2 { flex: 1; margin: 0; font-family: var(--titre); font-size: 20px; color: var(--or); } .camp-t .btn { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 16px; font-weight: 700; }
+.camp-l { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 7px 12px 7px 8px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--trait); background: var(--carte); font-size: 18px; line-height: 1.25; }
+.camp-l .btn { flex: none; width: 84px; min-height: 46px; padding: 0; font-size: 16px; } .camp-l > div { min-width: 0; overflow-wrap: anywhere; } .camp-l small, .compte small { display: block; font-size: 15px; color: var(--doux); margin-top: 2px; }
+.camp-l.fait .tx { text-decoration: line-through; color: var(--doux); } .es { color: #f0a49c; }
+.camp .ajout { margin-bottom: 8px; } .camp .ajout .champ { flex: 1 1 100%; } .camp .ajout .btn { flex: 1; }
+.compte { padding: 4px 10px 10px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--trait); background: var(--carte); font-size: 18px; } .compte .camp-t { margin: 0; } .compte .camp-t b { flex: 1; min-width: 0; } .compte.pleine { border: 2px solid var(--rouge); } .compte.pleine small { color: var(--rouge-clair); font-weight: 700; }
+.cases-h { display: flex; gap: 5px; margin-top: 6px; } .cases-h button { flex: 1; min-width: 0; height: 46px; padding: 0; border-radius: 8px; border: 1px solid #6a5a48; background: var(--fond); } .cases-h [aria-pressed="true"] { border: 2px solid var(--rouge); background: #7a2f2a; }
+.camp-p { display: flex; flex-wrap: wrap; gap: 6px; } .camp-p > button { min-height: 46px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--trait); background: var(--carte); font-size: 17px; } .camp-p i { font-style: normal; font-size: 15px; } .camp-p small { font-size: 15px; color: var(--doux); }
+.etats { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; } .etats button { min-height: 48px; padding: 0; border-radius: 12px; border: 1px solid #6a5a48; background: #1b1713; font-size: 17px; font-weight: 700; } .etats [aria-pressed="true"] { border: 2px solid currentColor; background: #2a2218; }
+.e-allie { color: #a9d6a0; } .e-hostile { color: #f0a49c; } .e-neutre, .e-disparu { color: #d8b865; } .e-mort { color: #b9aa9a; }
+.etat-mort { text-decoration: line-through; opacity: .7; }
+.rappel { margin: 0 0 18px; padding: 2px 10px 2px 14px; border: 2px solid var(--or); border-radius: 14px; background: var(--or-fond2); } .rappel-t { width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: var(--or-clair); font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; text-align: left; } .rappel p { margin: 0 0 8px; font-size: 18px; } .rappel .camp-l { background: var(--fond); }
+.grand-choix.or { border: 2px solid var(--or); background: var(--or-fond2); color: var(--or-clair); }
+.avec-fiche .camp { grid-template-columns: minmax(0, 1fr); }
+/* Tablette : deux colonnes qui défilent seules ; celle de droite s'arrête au-dessus du lecteur YouTube. */
+@media (min-width: 1000px) { .seance:not(.avec-fiche) .p-campagne { padding: 8px 12px 0; display: flex; flex-direction: column; overflow: hidden; } .seance:not(.avec-fiche) .camp { flex: 1; min-height: 0; align-items: stretch; } .seance:not(.avec-fiche) .camp section { min-height: 0; overflow-y: auto; } .seance:not(.avec-fiche) .camp section:last-child { margin-bottom: 220px; } }
+@media (max-width: 999px) { .camp { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---------- Sons : tiroir par-dessus la route, bruits du combat ---------- */
 .son { min-height: 50px; min-width: 0; border-radius: 11px; border: 1.5px solid #41596e; background: #16202a; color: #cfe3f7; font-size: 16px; font-weight: 700; line-height: 1.02; padding: 3px 6px 3px 8px; display: flex; align-items: center; gap: 8px; text-align: left; user-select: none; -webkit-user-select: none; }
 .son svg, .son-en-cours svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }

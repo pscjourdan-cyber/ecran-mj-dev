@@ -7,19 +7,19 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier', volumes: 'ecran-mj/volumes-sons', sauvegarde: 'ecran-mj/derniere-sauvegarde' };
+  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier', campagne: 'ecran-mj/campagne', volumes: 'ecran-mj/volumes-sons', sauvegarde: 'ecran-mj/derniere-sauvegarde' };
   const lireJ = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const ecrireJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
   function alerteStockage() { G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine : la dernière action n\'a pas pu être gardée.' }; }
 
   // ---------- État global ----------
   const G = {
-    ecran: 'accueil', ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -31,12 +31,14 @@
   function sauver() {
     if (!G.ep || !G.etat) return;
     G.etat.maj = Date.now();
+    G.camp.pnj = G.etat.improvises;
     ecrireJ(K.etat(G.ep.id, G.repetition), G.etat);
+    if (!G.repetition) ecrireJ(K.campagne, G.camp);
   }
   // Toute action qui change la partie passe par ici : on garde l'annulation, on sauvegarde, on redessine.
   function faire(fn, o) {
     o = o || {};
-    if (o.hist !== false) { G.hist.push(JSON.stringify(G.etat)); if (G.hist.length > 40) G.hist.shift(); }
+    if (o.hist !== false) { G.hist.push(JSON.stringify([G.etat, G.camp])); if (G.hist.length > 40) G.hist.shift(); }
     fn(G.etat);
     sauver();
     rendre();
@@ -64,6 +66,7 @@
     et = Object.assign(etatNeuf(ep), et);
     if (!et.pj || !et.pj.length) et.pj = ep.pj.slice();
     G.etat = et;
+    ouvrirCampagne(id, rep);
     if (!rep) ouvrirPrecedemment();
     if (rep) sauver();
     localStorage.setItem(K.dernier, id);
@@ -349,7 +352,7 @@
       const brut = cible.replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim();
       const texte = lib || cible;
       const id = G.ep && G.ep.index[A.norm(brut)];
-      if (id) return `<button class="lien" data-a="fiche" data-id="${esc(id)}">${texte}</button>`;
+      if (id) return `<button class="lien ${clsMort(id)}" data-a="fiche" data-id="${esc(id)}">${texte}</button>`;
       const sc = G.ep && G.ep.scenes.find((x) => A.norm(x.id) === A.norm(brut));
       if (sc) return `<button class="lien" data-a="aller" data-id="${esc(sc.id)}">${texte}</button>`;
       return `<span class="sans-fiche">${texte}</span>`;
@@ -433,7 +436,8 @@
           ${dernier ? `<div class="duo">
             <button class="grand-choix violet" data-a="repeter" data-id="${esc(dernier.id)}"><b>Répéter l'épisode</b><span>La veille : tout se parcourt, rien ne compte comme joué.</span></button>
             <button class="grand-choix verdure" data-a="verifier" data-id="${esc(dernier.id)}"><b>Vérifier l'épisode</b><span>Ce qui manque dans les notes</span></button>
-          </div>` : ''}
+          </div>
+          <button class="grand-choix or" data-a="campagne"><b>Campagne</b><span>${esc(resumeCampagne())}</span></button>` : ''}
           <div class="lbl">${l.length ? 'Ou choisir un épisode' : 'Épisodes'}</div>
           ${eps || '<div class="petit">Aucun épisode sur cet appareil.</div>'}
           <div class="lbl">Importer un épisode</div>
@@ -493,7 +497,7 @@
     const but = sc.but ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="But de la scène" title="But de la scène">${I.but}</span><p>${inl(maj(sc.but))}</p></div>` : '';
     const noms = sc.presents.map((p) => {
       const lib = esc(p.nom) + (p.detail ? ` <small>${esc(p.detail)}</small>` : '');
-      return p.fiche ? `<button class="present" data-a="fiche" data-id="${esc(p.fiche)}">${lib}</button>` : `<span class="present sans">${lib}</span>`;
+      return p.fiche ? `<button class="present ${clsMort(p.fiche)}" data-a="fiche" data-id="${esc(p.fiche)}">${lib}</button>` : `<span class="present sans">${lib}</span>`;
     }).join('');
     const presents = noms ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="Présents" title="Présents">${I.persos}</span><div class="presents">${noms}</div></div>` : '';
     return but || presents ? `<div class="scene-but">${but}${presents}</div>` : '';
@@ -518,7 +522,7 @@
         <button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
-      <div class="blocs">${corps}</div>
+      ${rendreRappel(sc)}<div class="blocs">${corps}</div>
     </main>`;
   }
 
@@ -615,10 +619,11 @@
   function rendrePanneau() {
     const p = G.etat.panneau;
     if (p === 'scene' || p === 'precedemment') return '';
-    const retour = `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
-    const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, bilan: panneauBilan, verifier: panneauVerifier }[p];
+    const onglet = (id, lib) => `<button class="btn" data-a="panneau" data-p="${id}" aria-pressed="${p === id}">${lib}</button>`;
+    const retour = p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
+    const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), bilan: panneauBilan, verifier: panneauVerifier }[p];
     if (p === 'combat' && G.etat.combat) return `<section class="panneau combat">${ecranCombat()}</section>`;
-    return `<section class="panneau defile" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
+    return `<section class="panneau defile p-${p}" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
   }
 
   function nouveauCombat(groupes, consignes) {
@@ -759,21 +764,23 @@
 
   function panneauJournal(retour) {
     const et = G.etat;
-    return retour + `<h2>Journal</h2><p class="petit" style="margin:0 0 12px">Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts. Ajoute une note quand tu veux.</p>
+    return retour + `<p class="petit" style="margin:10px 0 12px">Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts. Ajoute une note quand tu veux.</p>
       ${seancePassee() ? '<button class="btn" style="margin-bottom:12px" data-a="prec-ouvrir">Précédemment : la dernière séance</button>' : ''}
       <button class="btn or plein" style="margin-bottom:14px" data-a="panneau" data-p="bilan">${I.bilan}<span>Fin de séance · bilan</span></button>
       <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
-      <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button></div>
+      <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button><button class="btn" data-a="note-tenir">À tenir</button></div>
       <div class="journal">${et.journal.slice().reverse().map((l) => `<div class="jl ${esc(l.k.split(' ')[0])}"><span class="h">${esc(l.h)}</span><span class="k">${esc(l.k)}</span><span>${inl(l.t)}</span></div>`).join('') || '<p class="petit">Rien pour l\'instant.</p>'}</div>`;
   }
 
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
+    const reste = G.camp.tenir.filter((l) => !l.fait);
+    if (reste.length) parties.push('### Reste à tenir\n' + reste.map((l) => '- ' + l.t + (l.o ? ' (' + l.o + ')' : '')).join('\n') + '\n');
     return '## Bilan · ' + G.ep.titre + ' · ' + d.toLocaleDateString('fr-FR') + '\n\n' + (parties.join('\n') || '*Rien de noté.*\n');
   }
   function panneauBilan(retour) {
@@ -782,6 +789,126 @@
       ${G.etat.journal.length ? '<button class="btn plein" style="margin-top:10px" data-a="prec-preparer">Préparer le prochain « Précédemment »</button>' : ''}
       ${G.repetition ? '' : `<button class="btn plein" style="margin-top:10px" data-a="sauvegarder">Tout sauvegarder</button>${G.ui.sauve ? `<div class="message ok" role="status" style="margin-top:10px"><p>${esc(G.ui.sauve)}</p></div>` : ''}`}
       <pre class="md">${esc(bilanMd())}</pre>`;
+  }
+
+  // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
+  // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
+  // En répétition, G.camp est une copie qui n'est jamais écrite.
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [] }, lireJ(K.campagne, {}));
+  const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
+  const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
+  // Depuis l'accueil, il n'y a pas de séance ouverte : seule la campagne est écrite.
+  function faireCampagne(fn) {
+    if (G.ecran === 'seance') { faire(fn); return; }
+    fn(); ecrireJ(K.campagne, G.camp); rendre();
+  }
+  function noterCampagne(k, t, cle, oui) {
+    if (G.ecran !== 'seance') return;
+    G.etat.journal = G.etat.journal.filter((l) => l.cle !== cle);
+    if (oui) noter(k, t, cle);
+  }
+  // Ce qu'on vient de régler reste barré sous les yeux jusqu'à la scène suivante.
+  function basculerRegle(id) { const c = G.ui.camp; c.regles = c.regles.includes(id) ? c.regles.filter((x) => x !== id) : c.regles.concat(id); }
+  function ajouterTenir(t, o, cle, sc) {
+    const ici = sc || (G.ecran === 'seance' ? scene() : null);
+    G.camp.tenir.push({ de: ici ? G.ep.id + '|' + ici.id : '', id: idCampagne(), t, o: o || (G.ecran === 'seance' ? titreCourt(G.ep.titre) + ' · scène ' + scene().num : ''), cle: cle || null, fait: null });
+  }
+  function basculerIndice(et, k) {
+    const cleJ = 'indice:' + k; const sc = G.ep.scenes.find((s) => k.startsWith(s.id + ':')) || scene();
+    if (et.indices[k]) { delete et.indices[k]; et.journal = et.journal.filter((l) => l.cle !== cleJ); }
+    else { et.indices[k] = hhmm(Date.now()); noter('Indice', 'Scène ' + sc.num + ' · ' + maj(trouverBloc(k).texte), cleJ); }
+  }
+  // « **Conséquence** : … » dans la branche choisie ; les branches rangées dedans attendent d'être choisies à leur tour.
+  function garderConsequences(k) {
+    const b = trouverBloc(k); if (!b || !b.blocs) return;
+    const sc = G.ep.scenes.find((s) => k.startsWith(s.id + ':')); const cle = G.ep.id + '|' + k;
+    b.blocs.filter((x) => x.t !== 'branche').forEach((x) => [x.texte].concat((x.items || []).map((i) => i.texte)).forEach((t) => {
+      const m = /\*\*Conséquences?\s*(?:\*\*\s*:|:\s*\*\*)\s*(.+)$/i.exec(t || '');
+      if (m) ajouterTenir(maj(sansMarques(m[1])), titreCourt(G.ep.titre) + (sc ? ' · scène ' + sc.num : '') + ' · ' + avecSi(sansMarques(b.label)), cle, sc);
+    }));
+  }
+  function indicesDe(ep) {
+    const l = [];
+    ep.scenes.forEach((sc) => (function voir(blocs, chemin) { blocs.forEach((b, i) => { const k = chemin + i; if (b.t === 'indice') l.push({ k, b, sc }); if (b.blocs) voir(b.blocs, k + '.'); }); })(sc.blocs, sc.id + ':'));
+    return l;
+  }
+  // Un épisode commencé laisse à la campagne les indices manqués de ses scènes jouées, et tous ses indices essentiels.
+  function reporterIndices(id) {
+    const et = lireJ(K.etat(id), null); if (!et || !et.jouees || !et.jouees.length) return;
+    let ep; try { ep = A.episode(lireJ(K.paquet(id), null)); } catch (e) { return; }
+    indicesDe(ep).forEach(({ k, b, sc }) => {
+      const cle = id + '|' + k; const trouve = (et.indices || {})[k]; const deja = G.camp.indices.find((x) => x.cle === cle);
+      if (trouve) { if (deja && !deja.fait) G.camp.indices = G.camp.indices.filter((x) => x !== deja); return; }
+      if (!deja && (b.essentiel || et.jouees.includes(sc.id))) G.camp.indices.push({ id: idCampagne(), cle, t: maj(sansMarques(b.texte)), secours: sansMarques(b.secours), essentiel: !!b.essentiel, o: titreCourt(ep.titre) + ' · scène ' + sc.num, fait: null });
+    });
+  }
+  function ouvrirCampagne(id, rep) {
+    const et = G.etat; G.camp = lireCampagne(); G.ui.camp.regles = [];
+    listePaquets().forEach((p) => { if (p.id !== id) reporterIndices(p.id); });
+    // Les indices de l'épisode ouvert se lisent dans ses scènes, pas dans le report.
+    G.camp.indices = G.camp.indices.filter((x) => { if (!x.cle.startsWith(id + '|')) return true; const k = x.cle.slice(id.length + 1); if (x.fait && !rep) et.indices[k] = et.indices[k] || hhmm(x.fait); return false; });
+    if (!et.campVu) {
+      et.campVu = true;
+      et.improvises.forEach((x) => { x.de = id; if (!G.camp.pnj.some((y) => y.id === x.id)) G.camp.pnj.push(x); });
+      Object.keys(et.branches).forEach(garderConsequences);
+    }
+    et.improvises = G.camp.pnj;
+  }
+
+  const ETATS = ['Allié', 'Neutre', 'Hostile', 'Disparu', 'Mort'];
+  const estPerso = (f) => /pnj|cr[ée]ature|groupe|monstre|personnage/i.test(f.type || '');
+  const statutLu = (t) => (/\bmorte?s?\b/i.test(t) ? 'Mort' : /disparu|perdu/i.test(t) ? 'Disparu' : /hostile|ennemi/i.test(t) ? 'Hostile' : /alli[ée]/i.test(t) ? 'Allié' : /neutre/i.test(t) ? 'Neutre' : '');
+  // L'état choisi à la main passe avant le statut écrit dans la fiche.
+  function etatDe(nom, f) { const e = G.camp.etats[A.norm(nom)]; return e ? e.etat : f && estPerso(f) ? statutLu(f.statut || '') : ''; }
+  const clsMort = (id) => { const f = G.ep && fiche(id); return f && etatDe(f.nom, f) === 'Mort' ? 'etat-mort' : ''; };
+  const choixEtat = (nom, f) => `<div class="etats" role="group" aria-label="État de ${esc(nom)}">${ETATS.map((e) => `<button class="e-${A.norm(e)}" data-a="etat" data-nom="${esc(nom)}" data-e="${e}" aria-pressed="${etatDe(nom, f) === e}">${e}</button>`).join('')}</div>`;
+
+  const ligneCampagne = (l) => `<div class="camp-l ${l.fait ? 'fait' : ''}"><button class="btn ${l.fait ? '' : 'or'}" data-a="${l.a}" ${l.a === 'camp-indice' ? `data-k="${esc(l.id)}"` : `data-id="${esc(l.id)}"`} aria-label="${l.fait ? 'Annuler' : l.mot} : ${esc(l.t)}">${l.fait ? 'Annuler' : l.mot}</button><div><span class="tx">${l.essentiel ? '<b class="es">Essentiel · </b>' : ''}${esc(l.t)}</span>${l.secours && !l.fait ? `<small>Secours : ${esc(l.secours)}</small>` : ''}${l.o ? `<small>${esc(l.o)}</small>` : ''}</div></div>`;
+  const lignesTenir = () => G.camp.tenir.map((l) => Object.assign({ a: 'camp-regler', mot: 'Réglé' }, l));
+  function lignesIndices() {
+    const vivants = G.ecran === 'seance' ? indicesDe(G.ep).map(({ k, b, sc }) => ({ id: k, a: 'camp-indice', mot: 'Trouvé', sc, essentiel: b.essentiel, t: maj(sansMarques(b.texte)), secours: sansMarques(b.secours), o: 'Scène ' + sc.num + (G.etat.jouees.includes(sc.id) ? ' · manqué' : ''), fait: G.etat.indices[k] })) : [];
+    return vivants.concat(G.camp.indices.map((l) => Object.assign({ a: 'camp-regler', mot: 'Trouvé' }, l)));
+  }
+  const aVoir = (l) => !l.fait || G.ui.camp.regles.includes(l.id);
+  function resumeCampagne() {
+    const n = G.camp.tenir.filter((l) => !l.fait).length; const h = G.camp.horloges.length; const p = Object.keys(G.camp.etats).length;
+    return [n && n + ' à tenir', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
+  }
+  function personnagesSuivis() {
+    const vus = new Map(); const seance = G.ecran === 'seance';
+    if (seance) Object.values(G.ep.fiches).filter(estPerso).forEach((f) => { const e = etatDe(f.nom, f); if (e) vus.set(A.norm(f.nom), { nom: f.nom, e, a: `data-a="fiche" data-id="${esc(f.id)}"` }); });
+    G.camp.pnj.forEach((x) => { if (!vus.has(A.norm(x.nom))) vus.set(A.norm(x.nom), { nom: x.nom, qui: x.qui || 'improvisé', e: etatDe(x.nom), a: seance ? `data-a="pnj-voir" data-id="${esc(x.id)}"` : '' }); });
+    Object.entries(G.camp.etats).forEach(([k, x]) => { if (!vus.has(k)) vus.set(k, { nom: x.nom, e: x.etat }); });
+    return [...vus.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  }
+  function pageCampagne() {
+    const u = G.ui.camp; const tenir = lignesTenir(); const indices = lignesIndices(); const finis = tenir.concat(indices).filter((l) => !aVoir(l)); const persos = personnagesSuivis();
+    const vide = (t) => `<p class="petit">${t}</p>`;
+    return `<div class="camp">
+      <section data-garde="camp:g"><div class="camp-t"><h2>À tenir</h2><button class="btn" data-a="camp-ajout" data-k="tenir" aria-expanded="${u.ajout === 'tenir'}">+ Ajouter</button></div>
+        ${u.ajout === 'tenir' ? '<div class="ajout"><input class="champ" data-a="camp-texte" placeholder="Ex. Odile attend des nouvelles de son fils" aria-label="Promesse ou conséquence" enterkeyhint="done"><button class="btn or" data-a="camp-tenir">Ajouter</button></div>' : ''}
+        ${tenir.filter(aVoir).map(ligneCampagne).join('') || vide('Rien en attente. Les lignes « Conséquence » des branches choisies arrivent ici.')}
+        <div class="camp-t"><h2>Indices restants</h2></div>
+        ${indices.filter(aVoir).map(ligneCampagne).join('') || vide(G.ecran === 'seance' ? 'Aucun indice en attente.' : 'Aucun indice manqué dans les épisodes passés. Ceux de l\'épisode en cours se voient en séance.')}
+        ${finis.length ? `<button class="btn plein" data-a="camp-finis" aria-expanded="${u.finis}">Déjà réglé · ${finis.length} ${u.finis ? '▾' : '▸'}</button>${u.finis ? finis.map(ligneCampagne).join('') : ''}` : ''}</section>
+      <section data-garde="camp:d"><div class="camp-t"><h2>Horloges</h2><button class="btn" data-a="camp-ajout" data-k="horloge" aria-expanded="${u.ajout === 'horloge'}">+ Horloge</button></div>
+        ${u.ajout === 'horloge' ? `<div class="ajout"><input class="champ" data-a="camp-texte" placeholder="Ce qui avance, ex. le barrage cède" aria-label="Nom de l'horloge"><input class="champ" data-a="camp-fin" placeholder="À la fin, ex. le village est inondé" aria-label="Ce qui arrive à la fin" enterkeyhint="done">${[4, 6, 8].map((n) => `<button class="btn" data-a="camp-taille" data-n="${n}" aria-pressed="${n === 6}">${n} cases</button>`).join('')}<button class="btn or" data-a="camp-horloge">Créer</button></div>` : ''}
+        ${G.camp.horloges.map((h) => `<div class="compte ${h.k >= h.n ? 'pleine' : ''}"><div class="camp-t"><b>${esc(h.t)}</b><button class="btn ${u.supprH === h.id ? 'rouge' : ''}" data-a="camp-suppr" data-id="${h.id}" aria-label="Supprimer l'horloge ${esc(h.t)}">${u.supprH === h.id ? 'Supprimer ?' : '✕'}</button></div>${h.fin ? `<small>${h.k >= h.n ? 'Maintenant' : 'À la fin'} : ${esc(h.fin)}</small>` : ''}<div class="cases-h">${Array.from({ length: h.n }, (_, i) => `<button data-a="camp-case" data-id="${h.id}" data-n="${i + 1}" aria-pressed="${i < h.k}" aria-label="Case ${i + 1} sur ${h.n}"></button>`).join('')}</div></div>`).join('') || vide('Une menace qui avance case par case, quand tu le décides.')}
+        <div class="camp-t"><h2>Personnages</h2></div>
+        <div class="camp-p">${persos.map((x) => `<button ${x.a || `data-a="camp-etat" data-nom="${esc(x.nom)}" aria-expanded="${u.etatDe === x.nom}"`}><span class="${x.e === 'Mort' ? 'etat-mort' : ''}">${esc(x.nom)}</span>${x.qui ? `<small>${esc(x.qui)}</small>` : ''}${x.e ? `<i class="e-${A.norm(x.e)}">${x.e}</i>` : ''}</button>${u.etatDe === x.nom && !x.a ? choixEtat(x.nom) : ''}`).join('') || vide('L\'état d\'un personnage se choisit sur sa fiche.')}</div></section></div>`;
+  }
+  // En haut d'une scène : seulement ce qui concerne les personnages présents.
+  function rendreRappel(sc) {
+    const ids = (sc.presents.length ? sc.presents.map((p) => p.fiche).filter(Boolean) : sc.fiches).filter((id, i, l) => fiche(id) && estPerso(fiche(id)) && l.indexOf(id) === i);
+    const noms = sc.presents.map((p) => p.nom).concat(...ids.map((id) => [fiche(id).nom, id].concat(fiche(id).alias))).map((n) => A.norm(sansMarques(n))).filter((n, i, l) => n.length > 2 && l.indexOf(n) === i);
+    const cite = (l) => { const t = ' ' + A.norm(l.t + ' ' + (l.secours || '')).replace(/[^\p{L}\p{N}]+/gu, ' ') + ' '; return noms.some((n) => t.includes(' ' + n.replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ')); };
+    const rang = G.ep.scenes.indexOf(sc);
+    const l = lignesTenir().filter((x) => x.de !== G.ep.id + '|' + sc.id).concat(lignesIndices().filter((x) => !x.sc || (x.sc !== sc && (x.essentiel || G.ep.scenes.indexOf(x.sc) < rang)))).filter((x) => aVoir(x) && cite(x));
+    const absents = ids.map(fiche).filter((f) => ['Mort', 'Disparu'].includes(etatDe(f.nom, f)));
+    if (!l.length && !absents.length) return '';
+    const n = l.filter((x) => !x.fait).length + absents.length; const ouvert = G.ui.camp.rappel;
+    return `<section class="rappel"><button class="rappel-t" data-a="camp-rappel" aria-expanded="${ouvert}"><span>À te rappeler ici${n ? ' · ' + n : ' · tout est réglé'}</span><span>${ouvert ? '▾' : '▸'}</span></button>${ouvert ? absents.map((f) => `<p><b>${esc(f.nom)}</b> · noté « ${etatDe(f.nom, f).toLowerCase()} »</p>`).join('') + l.map(ligneCampagne).join('') : ''}</section>`;
   }
 
   // ---------- « Précédemment » : ce qui s'est passé à la dernière séance ----------
@@ -904,7 +1031,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const stats = [];
       if (f.combat.types.length && f.combat.force != null) stats.push(f.combat.types.map((t) => (t.nom ? t.nom + ' ' : '') + 'Force ' + t.force + (t.nombre > 1 ? ' (' + t.nombre + ')' : '')).join(' · ') + (f.combat.protection != null ? ' · protection ' + f.combat.protection : ''));
       corps = `<div class="lbl">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
-        <h2>${esc(f.nom)}</h2>
+        <h2 class="${clsMort(f.id)}">${esc(f.nom)}</h2>
+        ${estPerso(f) ? choixEtat(f.nom, f) : ''}
         ${f.accroche ? `<p class="accroche">${inl(f.accroche)}</p>` : ''}
         ${f.cles.map((k) => `<div class="cle ${k.secret ? 'secret' : ''}"><div class="lbl">${esc(k.label)}</div><div>${inl(k.valeur)}</div></div>`).join('')}
         ${stats.length ? `<div class="cle"><div class="lbl">Combat</div><div>${esc(stats.join(' '))}</div></div>` : ''}
@@ -922,7 +1050,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       <div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
   }
   function resultats(liste, scenesTrouvees, improvises) {
-    return ((improvises || []).map(ligneImprovise).join('') + liste.map((id) => fiche(id)).filter(Boolean).map((f) => `<button class="perso" data-a="fiche" data-id="${esc(f.id)}"><b>${esc(f.nom)}</b><span>${esc(f.type || '')}</span></button>`).join('') +
+    return ((improvises || []).map(ligneImprovise).join('') + liste.map((id) => fiche(id)).filter(Boolean).map((f) => `<button class="perso" data-a="fiche" data-id="${esc(f.id)}"><b class="${clsMort(f.id)}">${esc(f.nom)}</b><span>${esc(f.type || '')}${etatDe(f.nom, f) ? ' · ' + esc(etatDe(f.nom, f).toLowerCase()) : ''}</span></button>`).join('') +
       (scenesTrouvees || []).map((s) => `<button class="perso" data-a="aller" data-id="${esc(s.id)}"><b>Scène ${s.num} · ${esc(s.titre)}</b><span>scène</span></button>`).join('')) || '<p class="petit">Rien.</p>';
   }
   // La recherche regarde les noms (2 lettres), puis tout le texte des scènes et des fiches (3 lettres, en début de mot).
@@ -1012,7 +1140,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <button class="pnj-ligne" data-a="pnj-change" data-k="trait" aria-label="Trait : ${esc(c.trait)}. Toucher pour changer">${I.oeil}<span>${esc(c.trait)}</span></button>
       </section>
       <div class="pnj-actions"><button class="btn or" data-a="pnj-autre">Un autre</button>${garde ? `<button class="btn vert" data-a="pnj-garder" aria-pressed="true">Gardé ✓</button>` : `<button class="btn" data-a="pnj-garder">Garder</button>`}<button class="btn" data-a="pnj-avant" aria-label="Revenir au précédent" ${p.avant ? '' : 'disabled'}>↶</button></div>
-      ${garde ? `<input class="champ" style="margin-top:8px" data-a="pnj-qui" value="${esc(garde.qui || '')}" placeholder="Qui est-ce ? (facultatif)" aria-label="Qui est ${esc(c.nom)}" enterkeyhint="done">` : ''}`;
+      ${garde ? `<input class="champ" style="margin-top:8px" data-a="pnj-qui" value="${esc(garde.qui || '')}" placeholder="Qui est-ce ? (facultatif)" aria-label="Qui est ${esc(c.nom)}" enterkeyhint="done">${choixEtat(garde.nom)}` : ''}`;
   }
   function tablePj() {
     const et = G.etat;
@@ -1068,7 +1196,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
     const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
     const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
-    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau === 'bilan' ? 'journal' : et.panneau;
+    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau === 'bilan' || et.panneau === 'campagne' ? 'journal' : et.panneau;
     const outil = ([id, lib, cls]) => `<button class="outil ${cls || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : actId === id}">${I[id]}<span>${lib}</span></button>`;
     const amb = AMB5.find(([cle]) => cur && cur.amb === cle);
     const ambiance = `<button class="outil amb" style="--c:${amb ? amb[2] : '#ece4d6'}" data-a="volet" aria-expanded="${G.ui.volet}" aria-label="Ambiances${amb ? ', en cours : ' + amb[1] : ''}">${I[amb ? amb[3] : 'ambiance']}<span>Ambiance</span></button>`;
@@ -1096,11 +1224,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const pos = {};
     app.querySelectorAll('[data-garde]').forEach((el) => { pos[el.dataset.garde] = el.scrollTop; });
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.a : null;
-    document.body.classList.toggle('sur-accueil', G.ecran === 'accueil');
+    document.body.classList.toggle('sur-accueil', G.ecran !== 'seance');
     const lect = $('#lecteur');
-    if (G.ecran === 'accueil' || !G.ep) {
+    if (G.ecran !== 'seance' || !G.ep) {
       app.className = '';
-      app.innerHTML = rendreAccueil();
+      app.innerHTML = G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1></div>${pageCampagne()}</div>` : rendreAccueil();
       lect.classList.toggle('cache-accueil', !lect.classList.contains('actif'));
       lect.style.bottom = '12px';
       return;
@@ -1190,6 +1318,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const sc = scene();
       if (marquer && !et.jouees.includes(sc.id)) { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); }
       et.scene = id; et.panneau = 'scene'; et.debutScene = Date.now(); et.fiche = null; et.cote = null;
+      G.ui.camp.regles = []; G.ui.camp.rappel = false;
     });
     G.ui.voirRoute = false;
     const main = $('main.scene'); if (main) main.scrollTop = G.etat.defil[id] || 0;
@@ -1202,10 +1331,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     ouvrir: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); },
     repeter: (el) => { G.message = null; ouvrirEpisode(el.dataset.id, true); },
     verifier: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); },
-    'fin-repetition': () => { localStorage.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.ecran = 'accueil'; G.ep = null; M.silence(); S.toutArreter(); rendre(); },
+    'fin-repetition': () => { localStorage.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.camp = lireCampagne(); G.ecran = 'accueil'; G.ep = null; M.silence(); S.toutArreter(); rendre(); },
     supprimer: (el) => {
       const id = el.dataset.id;
       if (G.suppr !== id) { G.suppr = id; rendre(); return; }
+      reporterIndices(id); ecrireJ(K.campagne, G.camp);
       localStorage.removeItem(K.paquet(id)); localStorage.removeItem(K.etat(id)); localStorage.removeItem(K.etat(id, true));
       ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
       if (localStorage.getItem(K.dernier) === id) localStorage.removeItem(K.dernier);
@@ -1222,7 +1352,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'restaurer-non': () => { G.message = null; rendre(); },
     'restaurer-oui': () => { const m = G.message; try { restaurer(m); } catch (e) { G.message = { type: 'alerte', texte: 'Restauration impossible : ' + e.message }; rendre(); } },
     'annuler-suppr': () => { G.suppr = null; rendre(); },
-    accueil: () => { G.ui.volet = false; sauver(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; rendre(); },
+    accueil: () => { G.ui.volet = false; G.ui.voirRoute = false; if (G.ecran === 'seance') sauver(); if (G.repetition) G.camp = lireCampagne(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; rendre(); },
     aller: (el) => allerScene(el.dataset.id, false),
     passage: (el) => {
       const { id, k, f } = el.dataset;
@@ -1235,7 +1365,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     jouee: () => faire((et) => { const sc = scene(); if (et.jouees.includes(sc.id)) { et.jouees = et.jouees.filter((x) => x !== sc.id); et.journal = et.journal.filter((l) => !(l.k === 'Scène jouée' && l.t.startsWith('Scène ' + sc.num + ' '))); } else { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } }),
     debut: () => { faire((et) => { et.debut = Date.now(); et.debutScene = Date.now(); et.offset = 0; et.jouesAvantDebut = et.jouees.slice(); et.ecranAllume = true; noter('Début', 'Début de séance'); }); M.ecranAllume(true); },
     plus10: () => faire((et) => { et.offset += 10; }),
-    annuler: () => { const h = G.hist.pop(); if (!h) return; G.etat = JSON.parse(h); sauver(); rendre(); },
+    annuler: () => { const h = G.hist.pop(); if (!h) return; [G.etat, G.camp] = JSON.parse(h); sauver(); rendre(); },
     nuit: () => faire((et) => { et.nuit = !et.nuit; }, { hist: false }),
     veille: () => { faire((et) => { et.ecranAllume = !et.ecranAllume; }, { hist: false }); M.ecranAllume(G.etat.ecranAllume); },
     zoom: (el) => faire((et) => { et.zoom = Math.max(0, Math.min(3, (et.zoom || 0) + +el.dataset.d)); }, { hist: false }),
@@ -1249,14 +1379,33 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     secret: (el) => faire((et) => { et.secrets[el.dataset.k] = !et.secrets[el.dataset.k]; }, { hist: false }),
     branche: (el) => faire((et) => {
       const k = el.dataset.k;
-      if (et.branches[k]) { delete et.branches[k]; et.journal = et.journal.filter((l) => l.cle !== k); }
-      else { et.branches[k] = hhmm(Date.now()); noter('Choix', 'Scène ' + scene().num + ' · ' + el.dataset.l, k); }
+      if (et.branches[k]) { delete et.branches[k]; et.journal = et.journal.filter((l) => l.cle !== k); G.camp.tenir = G.camp.tenir.filter((l) => l.cle !== G.ep.id + '|' + k); }
+      else { et.branches[k] = hhmm(Date.now()); garderConsequences(k); noter('Choix', 'Scène ' + scene().num + ' · ' + el.dataset.l, k); }
     }),
-    indice: (el) => faire((et) => {
-      const k = el.dataset.k; const cleJ = 'indice:' + k;
-      if (et.indices[k]) { delete et.indices[k]; et.journal = et.journal.filter((l) => l.cle !== cleJ); }
-      else { et.indices[k] = hhmm(Date.now()); noter('Indice', 'Scène ' + scene().num + ' · ' + maj(trouverBloc(k).texte), cleJ); }
+    indice: (el) => faire((et) => basculerIndice(et, el.dataset.k)),
+    campagne: () => { G.ecran = 'campagne'; G.message = null; G.suppr = null; rendre(); },
+    'camp-indice': (el) => faire((et) => { basculerIndice(et, el.dataset.k); basculerRegle(el.dataset.k); }),
+    'camp-regler': (el) => faireCampagne(() => {
+      const l = G.camp.tenir.concat(G.camp.indices).find((x) => x.id === el.dataset.id); if (!l) return;
+      const promesse = G.camp.tenir.includes(l);
+      l.fait = l.fait ? null : Date.now(); basculerRegle(l.id);
+      noterCampagne(promesse ? 'Réglé' : 'Indice', l.t, 'camp:' + l.id, l.fait);
     }),
+    'camp-ajout': (el) => { G.ui.camp.ajout = G.ui.camp.ajout === el.dataset.k ? null : el.dataset.k; rendre(); const i = $('[data-a="camp-texte"]'); if (i) i.focus(); },
+    'camp-tenir': () => { const v = $('[data-a="camp-texte"]').value.trim(); if (!v) return; G.ui.camp.ajout = null; faireCampagne(() => ajouterTenir(v)); },
+    'note-tenir': () => { const v = $('#note-rapide').value.trim(); if (!v) { $('#note-rapide').focus(); return; } faire(() => { noter('Note', v + ' (à tenir)'); ajouterTenir(v); }); },
+    'camp-taille': (el) => { document.querySelectorAll('[data-a="camp-taille"]').forEach((x) => x.setAttribute('aria-pressed', x === el)); },
+    'camp-horloge': () => {
+      const t = $('[data-a="camp-texte"]').value.trim(); if (!t) return;
+      const fin = $('[data-a="camp-fin"]').value.trim(); const n = +$('[data-a="camp-taille"][aria-pressed="true"]').dataset.n;
+      G.ui.camp.ajout = null; faireCampagne(() => G.camp.horloges.push({ id: idCampagne(), t, fin, n, k: 0 }));
+    },
+    'camp-case': (el) => faireCampagne(() => { const h = G.camp.horloges.find((x) => x.id === el.dataset.id); const n = +el.dataset.n; h.k = h.k === n ? n - 1 : n; noterCampagne('Horloge', h.t + (h.fin ? ' : ' + h.fin : ''), 'camp:' + h.id, h.k === h.n); }),
+    'camp-suppr': (el) => { const id = el.dataset.id; if (G.ui.camp.supprH !== id) { G.ui.camp.supprH = id; rendre(); return; } G.ui.camp.supprH = null; faireCampagne(() => { G.camp.horloges = G.camp.horloges.filter((x) => x.id !== id); }); },
+    'camp-finis': () => { G.ui.camp.finis = !G.ui.camp.finis; rendre(); },
+    'camp-rappel': () => { G.ui.camp.rappel = !G.ui.camp.rappel; rendre(); },
+    'camp-etat': (el) => { G.ui.camp.etatDe = G.ui.camp.etatDe === el.dataset.nom ? null : el.dataset.nom; rendre(); },
+    etat: (el) => faireCampagne(() => { const { nom, e } = el.dataset; const k = A.norm(nom); if (G.camp.etats[k] && G.camp.etats[k].etat === e) delete G.camp.etats[k]; else G.camp.etats[k] = { nom, etat: e }; }),
     case: (el, ev) => { ev.stopPropagation(); faire((et) => { et.cases[el.dataset.k] = !et.cases[el.dataset.k]; }); },
     ligne: (el) => faire((et) => { et.lignes[el.dataset.k] = !et.lignes[el.dataset.k]; }),
     cue: (el) => {
@@ -1292,7 +1441,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         }
         if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
         if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) { et.combat = nouveauCombat(b.groupes, b.consignes); donnerCartes(et); } }
-        et.panneau = et.panneau === p ? 'scene' : p;
+        et.panneau = et.panneau === p || (p === 'journal' && et.panneau === 'campagne') ? 'scene' : p;
         if (et.panneau === 'combat') { et.fiche = null; et.cote = null; }
         if (window.innerWidth < 1000) { et.fiche = null; et.cote = null; }
       }, { hist: false });
@@ -1307,9 +1456,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (et.improvises.some((x) => x.id === c.id)) { et.improvises = et.improvises.filter((x) => x.id !== c.id); et.journal = et.journal.filter((l) => l.cle !== 'pnj:' + c.id); delete c.id; return; }
       c.id = 'i' + Date.now();
       const x = { id: c.id, g: c.g, nom: c.nom, ton: c.ton, trait: c.trait, qui: '', scene: scene().num };
-      et.improvises.push(x); noterPnj(x);
+      x.de = G.ep.id; et.improvises.push(x); noterPnj(x);
     }),
-    'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj; if (p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
+    'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
     panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
@@ -1378,7 +1527,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   function noterPnj(x) {
     const t = 'Scène ' + x.scene + ' · ' + x.nom + (x.qui ? ', ' + x.qui : '') + ' (' + x.ton + ' ; ' + x.trait + ')';
     const l = G.etat.journal.find((j) => j.cle === 'pnj:' + x.id);
-    if (l) l.t = t; else noter('PNJ', t, 'pnj:' + x.id);
+    if (l) l.t = t; else if (!x.de || x.de === G.ep.id) noter('PNJ', t, 'pnj:' + x.id);
   }
   function premierCombat(blocs) { for (const b of blocs) { if (b.t === 'combat') return b; if (b.blocs) { const r = premierCombat(b.blocs); if (r) return r; } } return null; }
   // Cartes et ajout prennent la place de la fiche ouverte à droite.
@@ -1437,6 +1586,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const a = ev.target.dataset.a;
     if (a === 'pnj-qui') ev.target.blur();
     if (a === 'note') ACT['ajouter-note']();
+    if (a === 'camp-texte' || a === 'camp-fin') ACT['camp-' + G.ui.camp.ajout]();
     if (a === 'marque-libre') ACT['marque-ok'](ev.target);
     if (a === 'pj-nom') ACT['pj-ajouter']();
     if (a === 'lien-yt') ACT['jouer-lien']();
@@ -1464,6 +1614,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   garderSons();
   G.musique = M.etat();
   try { const t = sessionStorage.getItem('ecran-mj/message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem('ecran-mj/message'); } } catch (e) {}
+  G.camp = lireCampagne();
   const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);
   if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();
