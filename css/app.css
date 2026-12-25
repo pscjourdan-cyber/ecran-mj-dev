@@ -237,7 +237,7 @@ em.it { font-style: italic; }
 .cartes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .cartes button { height: 76px; border-radius: 12px; border: 1px solid #6a5a48; background: var(--fond); font-size: 30px; font-weight: 700; padding: 0; } .cartes .prise { opacity: .3; } .cartes [aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); }
 .cb-fiche .btn.plein { margin-bottom: 8px; font-size: 16px; }
-.avec-fiche .cb-corps { grid-template-columns: minmax(0, 1fr); } .avec-fiche .cb-cote, .avec-fiche .cb-tete .mot { display: none; }
+.avec-fiche .cb-corps { grid-template-columns: minmax(0, 1fr); } .avec-fiche .cb-cote, .avec-fiche .cb-tete .mot { display: none; } .avec-fiche .cb-tete h2 { font-size: 20px; }
 .cb-fiche .ajout { margin-top: 12px; }
 .marque { min-height: 40px; border-radius: 20px; border: 1px solid #6a5a48; background: #1b1713; color: #e6d8b8; font-size: 15px; padding: 0 12px; }
 .marque[aria-pressed="true"] { border: 2px solid var(--orange); background: var(--orange-fond); color: #ffd9ad; font-weight: 700; }
@@ -419,7 +419,7 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
   .vol span { inset: 0 10px; font-size: 15px; }
   .coups .son { font-size: 14px; }
   /* Téléphone : la liste, puis « Suivant » et « Bruits » à gauche du lecteur ; le combattant touché s'ouvre par-dessus la liste. */
-  .cb-tete .mot { display: none; } .cb-tete h2 { font-size: 22px; } .cb-tete .btn { padding: 0 12px; } .cb-nom .btn.tel { display: inline-flex; }
+  .cb-tete { gap: 6px; } .cb-tete .mot { display: none; } .cb-tete h2, .avec-fiche .cb-tete h2 { font-size: 17px; margin: 0; } .cb-tete .btn { padding: 0 9px; } .cb-nom .btn.tel { display: inline-flex; }
   .cb-but { flex-direction: column; font-size: 15px; } .cb-but div { flex: none; max-width: none; }
   .cb-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 218px; }
   .combattants { grid-column: 1; grid-row: 1; } .cb-bar { flex-direction: column; width: calc(100% - 208px); } .cb-bar .suivant { font-size: 19px; } .suivant span { white-space: normal; }
@@ -506,3 +506,14 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
   .vo-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vo-grille .btn { font-size: 15px; } .vo-etats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vo-res { grid-template-columns: repeat(5, minmax(0, 1fr)); } .vo-res span { grid-column: 1 / -1; }
   .vo-fin { max-width: none; grid-template-rows: minmax(0, 1fr) 218px; } .vo-table { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vo-table > span { display: none; } .vo-table .n { grid-column: 1 / -1; margin-top: 6px; } .vo-table .c { flex-direction: column; align-items: stretch; text-align: center; padding: 6px; }
 }
+
+/* ---------- Aide-mémoire, dans la colonne de droite ---------- */
+.ru-tete { flex: none; padding: 10px 12px 0; } .ru-tete .champ { width: 100%; min-height: 48px; margin-top: 8px; }
+.ru-onglets { display: flex; gap: 6px; } .fiche-corps .ru-onglets { margin-bottom: 10px; } .ru-onglets button { flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid var(--trait); background: #1b1713; font-size: 17px; font-weight: 700; } .ru-onglets [aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond2); color: var(--or-clair); }
+.ru-sections { display: grid; grid-template-columns: 1fr 1.4fr 1.5fr 1.6fr; gap: 6px; padding: 8px 0; } .ru-sections .btn { min-height: 46px; min-width: 0; padding: 0; font-size: 16px; font-weight: 700; }
+[data-regles] { padding: 0 12px 12px; }
+.ru { border-radius: 12px; border: 1px solid var(--trait); background: var(--carte); margin-bottom: 6px; } .ru.ouv { border: 2px solid var(--or); background: var(--or-fond2); }
+.ru > button { width: 100%; min-height: 50px; border: 0; background: none; text-align: left; padding: 6px 14px; font-size: 19px; font-weight: 700; display: flex; align-items: center; } .ru > button::after { content: '▾'; margin-left: auto; color: var(--doux); } .ru.ouv > button { color: var(--or-clair); } .ru.ouv > button::after { content: '▴'; }
+.ru-d { padding: 0 14px 12px; } .ru-d p { margin: 0 0 7px; padding-left: 14px; position: relative; font-size: 18px; line-height: 1.35; } .ru-d p::before { content: ''; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; background: var(--or); transform: rotate(45deg); } .ru-d p b { color: var(--or-clair); } .ru-d small { color: var(--doux); font-size: 15px; }
+.ru-d table { width: 100%; border-collapse: collapse; margin: 0 0 9px; font-size: 17px; line-height: 1.25; } .ru-d th { text-align: left; color: var(--doux); font-weight: 400; font-size: 15px; padding: 2px 8px 4px 0; } .ru-d td { padding: 6px 8px 6px 0; border-top: 1px solid #5b4a2c; vertical-align: top; } .ru-d td:first-child { font-weight: 700; }
+.ru-lien { width: 100%; min-height: 50px; margin-bottom: 6px; padding: 6px 14px; text-align: left; border-radius: 12px; border: 1px solid var(--trait); background: var(--carte); font-size: 18px; font-weight: 700; }
