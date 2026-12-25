@@ -18,7 +18,7 @@
   let minuterieFondu = null;
   let ecouteurs = [];
   let derniereSauvegarde = 0;
-  const CLE = 'ecran-mj/musique';
+  const CLE = racine.Canal.memoire + 'musique';
 
   try { const s = JSON.parse(localStorage.getItem(CLE) || '{}'); positions = s.positions || {}; courant = s.courant || null; } catch (e) {}
   function memoriser() { try { localStorage.setItem(CLE, JSON.stringify({ positions, courant })); } catch (e) {} }
