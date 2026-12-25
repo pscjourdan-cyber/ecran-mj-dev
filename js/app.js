@@ -7,11 +7,11 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier', volumes: 'ecran-mj/volumes-sons' };
+  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier', volumes: 'ecran-mj/volumes-sons', sauvegarde: 'ecran-mj/derniere-sauvegarde' };
   const lireJ = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const ecrireJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
   function alerteStockage() { G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine : la dernière action n\'a pas pu être gardée.' }; }
@@ -75,12 +75,80 @@
   function enregistrerPaquet(p) {
     p.id = p.id || A.norm(p.episode || 'episode').replace(/\W+/g, '-');
     const ep = A.episode(p);
+    const ancien = lireJ(K.paquet(p.id), null);
+    ep.diff = ancien ? changements(ancien.notes, p.notes) : null;
     if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
     const l = listePaquets().filter((x) => x.id !== p.id);
-    l.unshift({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now() });
+    l.unshift({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now(), diff: ep.diff });
     ecrireJ(K.liste, l);
     return ep;
   }
+  // Ce qui change entre deux imports du même épisode, note par note.
+  function changements(avant, apres) {
+    const parNom = (l) => new Map(l.map((n) => [A.norm(A.base(n.chemin)), n]));
+    const texte = (n) => n.texte.replace(/\r\n/g, '\n').trim();
+    const noms = (l) => l.map((n) => A.base(n.chemin)).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    const a = parNom(avant); const b = parNom(apres);
+    return {
+      modifiees: noms([...b].filter(([k, n]) => a.has(k) && texte(a.get(k)) !== texte(n)).map(([, n]) => n)),
+      nouvelles: noms([...b].filter(([k]) => !a.has(k)).map(([, n]) => n)),
+      retirees: noms([...a].filter(([k]) => !b.has(k)).map(([, n]) => n)),
+    };
+  }
+  const SORTES = [['modifiees', 'modifiée'], ['nouvelles', 'nouvelle'], ['retirees', 'retirée']];
+  const resumeDiff = (d) => SORTES.filter(([k]) => d[k].length).map(([k, mot], i) => d[k].length + (i ? ' ' : d[k].length > 1 ? ' notes ' : ' note ') + mot + (d[k].length > 1 ? 's' : '')).join(', ');
+  const listeDiff = (d) => (resumeDiff(d) ? `<details><summary>Voir ce qui a changé</summary><ul>${SORTES.map(([k, mot]) => d[k].map((n) => `<li><b>${esc(n)}</b> · ${mot}</li>`).join('')).join('')}</ul></details>` : '');
+
+  // ---------- Sauvegarde ----------
+  // Un seul fichier avec tout ce que l'appli garde sur l'appareil : épisodes, séances, journal, volumes, positions des morceaux.
+  const PREFIXE = 'ecran-mj/'; const FORMAT_SAUV = 'ecran-mj/sauvegarde-1';
+  const aSauver = (k) => k.startsWith(PREFIXE) && k !== K.sauvegarde && !k.endsWith('#repetition');
+  function sauvegarder() {
+    if (G.ecran === 'seance') sauver();
+    const donnees = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (aSauver(k)) donnees[k] = localStorage.getItem(k); }
+    const d = new Date(); const deux = (n) => String(n).padStart(2, '0');
+    const nom = `ecran-mj-sauvegarde-${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}-${deux(d.getHours())}h${deux(d.getMinutes())}.json`;
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: FORMAT_SAUV, version: VERSION, date: d.getTime(), donnees })], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    ecrireJ(K.sauvegarde, d.getTime());
+    return nom;
+  }
+  // Lit une sauvegarde sans rien changer : tout est vérifié avant de proposer la restauration.
+  function lireSauvegarde(s) {
+    const abimee = () => new Error('cette sauvegarde est incomplète ou abîmée. Rien n\'a été changé.');
+    if (s.format !== FORMAT_SAUV) throw new Error('cette sauvegarde vient d\'une version plus récente de l\'appli.');
+    const donnees = {}; let episodes;
+    try {
+      Object.entries(s.donnees).forEach(([k, v]) => { if (!aSauver(k)) return; if (k !== K.dernier) JSON.parse(v); donnees[k] = String(v); });
+      episodes = JSON.parse(donnees[K.liste] || '[]');
+      episodes.forEach((e) => A.episode(JSON.parse(donnees[K.paquet(e.id)])));
+    } catch (e) { throw abimee(); }
+    if (!episodes.length) throw new Error('cette sauvegarde ne contient aucun épisode.');
+    const recents = episodes.filter((e) => { const et = lireJ(K.etat(e.id), null); return et && et.maj > s.date && et.journal.length; }).map((e) => e.titre);
+    return { type: 'restaurer', donnees, episodes, recents, date: s.date };
+  }
+  // Les épisodes de la sauvegarde reviennent comme ils étaient ; ceux qui n'y sont pas restent en place.
+  function restaurer(m) {
+    const ids = m.episodes.map((e) => e.id);
+    const ecrire = Object.assign({}, m.donnees, { [K.liste]: JSON.stringify(m.episodes.concat(listePaquets().filter((x) => !ids.includes(x.id)))) });
+    const oter = ids.map((id) => K.etat(id)).concat(ids.map((id) => K.etat(id, true))).filter((k) => !(k in ecrire));
+    const avant = Object.keys(ecrire).concat(oter).map((k) => [k, localStorage.getItem(k)]);
+    try {
+      oter.forEach((k) => localStorage.removeItem(k));
+      Object.entries(ecrire).forEach(([k, v]) => localStorage.setItem(k, v));
+    } catch (e) {
+      avant.forEach(([k]) => localStorage.removeItem(k));
+      avant.forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); });
+      throw new Error('mémoire de l\'appareil pleine. Rien n\'a été changé.');
+    }
+    try { sessionStorage.setItem('ecran-mj/message', 'Sauvegarde du ' + dateHeure(m.date) + ' restaurée : ' + pl(ids.length, 'épisode') + '.'); } catch (e) {}
+    G.ep = null; // rien de l'ancienne séance ne doit être réécrit en quittant la page
+    location.replace(location.pathname);
+  }
+  const dateHeure = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ' à ' + hhmm(t);
+
   // ---------- Import ----------
   // Une « lecture » est une liste de notes { chemin, texte } venue d'un dossier entier ou de fichiers choisis un par un.
   const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
@@ -155,10 +223,14 @@
       const dossier = parDossier || zips.length > 0;
       const json = lus.filter((f) => !/\.md$/i.test(f.chemin) && (/\.json$/i.test(f.chemin) || /^\s*\{/.test(f.texte)));
       const paquets = json.map((f) => {
-        const p = JSON.parse(f.texte);
+        let p;
+        try { p = JSON.parse(f.texte); } catch (e) { throw new Error('« ' + f.chemin + ' » est incomplet ou abîmé.'); }
+        if (p && /^ecran-mj\/sauvegarde/.test(p.format)) return p;
         if (!p || !Array.isArray(p.notes)) throw new Error(f.chemin + ' n\'est pas un paquet d\'épisode');
         return p;
       });
+      const sauvegarde = paquets.find((p) => p.donnees);
+      if (sauvegarde) { G.message = lireSauvegarde(sauvegarde); return; }
       paquets.forEach((p) => annoncer(p, enregistrerPaquet(p)));
       const md = lus.filter((f) => /\.md$/i.test(f.chemin));
       if (md.length || !json.length) await importerNotes(md, { dossier, cible, zip: zips.length > 0 });
@@ -231,10 +303,11 @@
     if (G.ep && G.ep.id === ep.id) { G.ep = ep; G.paquet = p; } // l'épisode ouvert profite tout de suite des notes reçues
     const n = ep.manquantes.length; const autres = ep.avertissements.length - n;
     let texte = d.complement ? `« ${ep.titre} » : ${d.ajoutees ? pl(d.ajoutees, 'note') + (d.ajoutees > 1 ? ' ajoutées ou mises à jour' : ' ajoutée ou mise à jour') : 'aucune fiche citée par l\'épisode dans ce choix'}.` : `« ${ep.titre} » est importé : ${pl(ep.scenes.length, 'scène')}, ${pl(Object.keys(ep.fiches).length, 'fiche')}.`;
+    if (ep.diff && !d.complement) texte += resumeDiff(ep.diff) ? ` Depuis le dernier import : ${resumeDiff(ep.diff)}.` : ' Rien n\'a changé depuis le dernier import.';
     if (!n) texte += ' Aucune fiche ne manque.';
     if (autres) texte += ` ${pl(autres, 'point')} à voir dans « Vérifier l'épisode ».`;
     if (d.laissees) texte += d.laissees > 1 ? ` ${d.laissees} autres notes laissées de côté : l'épisode ne les cite pas.` : ' Une autre note laissée de côté : l\'épisode ne la cite pas.';
-    G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null };
+    G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, diff: ep.diff, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null };
   }
   const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept="${/zip$/.test(a) ? '' : '.json,.md,application/json,text/markdown,text/plain,'}.zip,application/zip,application/x-zip-compressed" multiple>`;
   // Le même encadré après un import et dans « Vérifier l'épisode »
@@ -247,7 +320,10 @@
     const m = G.message;
     if (!m) return '';
     if (m.type === 'choix') return `<div class="message" role="status"><p><b>${esc(m.texte)}</b> Ce ${m.o.zip ? 'zip' : 'dossier'} en contient ${m.routes.length}.</p><div class="duo">${m.routes.map((r, i) => `<button class="btn or" data-a="choisir-episode" data-i="${i}">${esc(nomEpisode(r))}</button>`).join('')}</div></div>`;
-    return `<div class="message ${m.type}" role="status"><p>${esc(m.texte)}</p>${m.manquantes && m.manquantes.length ? blocManquantes(m.id, m.manquantes) : ''}${m.aGarder ? `<button class="btn" data-a="garder-laissees">${m.aGarder.length > 1 ? 'Garder aussi ces ' + m.aGarder.length + ' notes' : 'Garder aussi cette note'}</button>` : ''}</div>`;
+    if (m.type === 'restaurer') return `<div class="message alerte" role="status"><p><b>Restaurer la sauvegarde du ${esc(dateHeure(m.date))} ?</b> ${m.episodes.length > 1 ? 'Ces épisodes reviennent' : 'Cet épisode revient'} comme ce jour-là, avec journal et séance : ${esc(m.episodes.map((e) => '« ' + e.titre + ' »').join(', '))}. Les autres épisodes de l'appareil ne bougent pas.</p>
+      ${m.recents.length ? `<p><b>Attention :</b> tu as joué depuis cette sauvegarde. Ce qui a été noté après sera perdu pour ${esc(m.recents.map((t) => '« ' + t + ' »').join(', '))}.</p>` : ''}
+      <div class="duo"><button class="btn" data-a="restaurer-non">Ne rien changer</button><button class="btn rouge" data-a="restaurer-oui">Restaurer</button></div></div>`;
+    return `<div class="message ${m.type}" role="status"><p>${esc(m.texte)}</p>${m.diff ? listeDiff(m.diff) : ''}${m.manquantes && m.manquantes.length ? blocManquantes(m.id, m.manquantes) : ''}${m.aGarder ? `<button class="btn" data-a="garder-laissees">${m.aGarder.length > 1 ? 'Garder aussi ces ' + m.aGarder.length + ' notes' : 'Garder aussi cette note'}</button>` : ''}</div>`;
   }
 
   // ---------- Calculs ----------
@@ -361,6 +437,9 @@
           ${eps || '<div class="petit">Aucun épisode sur cet appareil.</div>'}
           <div class="lbl">Importer un épisode</div>
           <div class="duo"><button class="btn or" data-a="dossier">Depuis un dossier du coffre</button><label class="btn or">Depuis un zip${inputFichiers('importer-zip')}</label><label class="btn">Choisir des fichiers (.json, .md)${inputFichiers('importer')}</label></div>
+          <div class="lbl">Sauvegarde</div>
+          <div class="duo">${l.length ? `<button class="btn or" data-a="sauvegarder">Tout sauvegarder</button>` : ''}<label class="btn">Restaurer une sauvegarde${inputFichiers('importer-sauvegarde')}</label></div>
+          ${l.length ? `<div class="petit">${lireJ(K.sauvegarde, 0) ? 'Dernière sauvegarde : ' + depuis(lireJ(K.sauvegarde, 0)) + '.' : 'Jamais sauvegardé. Si la tablette tombe en panne, épisodes et journal sont perdus.'}</div>` : ''}
           <div class="petit">${navigator.onLine === false ? 'Hors ligne : tout marche sauf la musique.' : 'En ligne.'} Les notes ne quittent jamais cet appareil.</div>
         </div>
       </div>
@@ -442,7 +521,10 @@
     </main>`;
   }
 
-  function bloc(b, cle, ctx) {
+  const avecSi = (t) => (/^ils?\s/i.test(t) ? 'S\'' + t.replace(/^I/, 'i') : 'Si ' + t);
+  // Chaque bloc porte sa clé, pour que la recherche puisse y mener.
+  const bloc = (b, cle, ctx) => rendreBloc(b, cle, ctx).replace(/^<(\w+)/, (m) => m + ' data-b="' + esc(cle) + '"');
+  function rendreBloc(b, cle, ctx) {
     const et = G.etat;
     switch (b.t) {
       case 'titre': {
@@ -497,7 +579,7 @@
         return `<div class="b-combat-l"><button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}" title="Ouvrir le combat">${I.epee}<b>Combat</b><span>· ${inl(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></button></div>`;
       case 'branche': {
         const ouvert = !!et.branches[cle];
-        const tete = `<button class="branche" data-a="branche" data-k="${esc(cle)}" data-l="${esc(b.label)}" aria-expanded="${ouvert}"><span class="pastille" aria-hidden="true">${I.fourche}</span><span>Si ${inl(b.label)}</span><span class="fl">${ouvert ? '▾' : '▸'}</span></button>`;
+        const tete = `<button class="branche" data-a="branche" data-k="${esc(cle)}" data-l="${esc(b.label)}" aria-expanded="${ouvert}"><span class="pastille" aria-hidden="true">${I.fourche}</span><span>${inl(avecSi(b.label))}</span><span class="fl">${ouvert ? '▾' : '▸'}</span></button>`;
         return ouvert ? `<section class="branche-cadre">${tete}<div class="branche-corps">${b.blocs.map((x, k) => bloc(x, cle + '.' + k, ctx)).join('')}</div></section>` : tete;
       }
       case 'ensuite': {
@@ -658,6 +740,7 @@
     return retour + `<h2>Fin de séance</h2><p class="petit" style="margin:0 0 12px">Copie le bilan, puis colle-le dans Obsidian. L'appli n'écrit jamais dans ton coffre.</p>
       <button class="btn or plein" style="min-height:72px;font-size:20px" data-a="copier-bilan">${G.ui.copie ? 'Copié ✓ · colle-le dans Obsidian' : 'Copier le bilan (Markdown)'}</button>
       ${G.etat.journal.length ? '<button class="btn plein" style="margin-top:10px" data-a="prec-preparer">Préparer le prochain « Précédemment »</button>' : ''}
+      ${G.repetition ? '' : `<button class="btn plein" style="margin-top:10px" data-a="sauvegarder">Tout sauvegarder</button>${G.ui.sauve ? `<div class="message ok" role="status" style="margin-top:10px"><p>${esc(G.ui.sauve)}</p></div>` : ''}`}
       <pre class="md">${esc(bilanMd())}</pre>`;
   }
 
@@ -753,6 +836,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   }
 
   function panneauVerifier(retour) {
+    const paquet = listePaquets().find((p) => p.id === G.ep.id) || {};
     const manquantes = G.ep.manquantes; const total = G.ep.avertissements.length;
     const av = G.ep.avertissements.filter((a) => !a.fiche);
     const msg = G.message && !(G.message.manquantes && G.message.manquantes.length) ? rendreMessage() : G.message ? `<div class="message"><p>${esc(G.message.texte)}</p></div>` : '';
@@ -763,7 +847,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       ${total ? `<button class="btn vert plein" style="margin-top:10px" data-a="copier-verif">${G.ui.copieVerif ? 'Copié ✓ · colle-le dans « 00.À compléter - Écran du MJ »' : 'Copier la liste pour la boîte aux lettres'}</button>` : ''}
       <h3>Ajustements reçus du projet Jeu de rôle</h3>
       ${G.ep.ajustements.length ? `<ul class="b-puces">${G.ep.ajustements.map((l) => `<li>${inl(l)}</li>`).join('')}</ul>` : '<p class="petit">Aucun dans ce paquet.</p>'}
-      <h3>Contenu du paquet</h3><p class="petit">${G.ep.scenes.length} scènes, ${Object.keys(G.ep.fiches).length} fiches, ${G.ep.reserve.length} ambiances en réserve. Importé ${depuis((listePaquets().find((p) => p.id === G.ep.id) || {}).importe)}.</p>
+      <h3>Contenu du paquet</h3><p class="petit">${G.ep.scenes.length} scènes, ${Object.keys(G.ep.fiches).length} fiches, ${G.ep.reserve.length} ambiances en réserve. Importé ${depuis(paquet.importe)}.${paquet.diff ? (resumeDiff(paquet.diff) ? ' Changé au dernier import : ' + resumeDiff(paquet.diff) + '.' : ' Rien n\'a changé au dernier import.') : ''}</p>
+      ${paquet.diff ? listeDiff(paquet.diff) : ''}
       <div class="lbl" style="margin-bottom:8px">Ajouter ou mettre à jour des notes</div>
       <div class="duo"><button class="btn" data-a="dossier" data-cible="${esc(G.ep.id)}">Depuis un dossier</button><label class="btn">Choisir un zip ou des fichiers${inputFichiers('importer', G.ep.id)}</label></div>`;
   }
@@ -778,8 +863,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const f = fiche(et.fiche);
       const stats = [];
       if (f.combat.types.length && f.combat.force != null) stats.push(f.combat.types.map((t) => (t.nom ? t.nom + ' ' : '') + 'Force ' + t.force + (t.nombre > 1 ? ' (' + t.nombre + ')' : '')).join(' · ') + (f.combat.protection != null ? ' · protection ' + f.combat.protection : ''));
-      corps = `<button class="btn plein" data-a="fermer-fiche">${I.croix}<span>Fermer la fiche</span></button>
-        <div class="lbl" style="margin-top:14px">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
+      corps = `<div class="lbl">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
         <h2>${esc(f.nom)}</h2>
         ${f.accroche ? `<p class="accroche">${inl(f.accroche)}</p>` : ''}
         ${f.cles.map((k) => `<div class="cle ${k.secret ? 'secret' : ''}"><div class="lbl">${esc(k.label)}</div><div>${inl(k.valeur)}</div></div>`).join('')}
@@ -787,30 +871,81 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <div class="blocs">${f.blocs.map((b, i) => bloc(b, 'f:' + f.id + ':' + i, { sc: null, n: 1000, som: [] })).join('')}</div>`;
     } else {
       const mode = et.cote;
-      const q = A.norm(et.requete || '');
-      let liste = [];
-      let titre = 'Dans cette scène';
-      if (mode === 'chercher' && q.length >= 2) {
-        titre = 'Résultats';
-        liste = Object.values(G.ep.fiches).filter((f) => [f.nom, f.id].concat(f.alias).some((n) => A.norm(n).includes(q))).map((f) => f.id);
-      } else {
-        titre = mode === 'persos' ? 'Fiches de la scène' : 'Dans cette scène';
-        liste = scene().fiches.slice();
-        if (mode === 'chercher') { titre = 'Résultats'; }
-      }
-      const improvises = mode === 'chercher' && q.length >= 2 ? improvisesTrouves(q) : [];
-      const scenesTrouvees = mode === 'chercher' && q.length >= 2 ? G.ep.scenes.filter((s) => A.norm(s.titre).includes(q)) : [];
-      corps = `${mode === 'chercher' ? `<label for="cherche" class="lbl" style="display:block;margin-bottom:6px">Chercher un nom</label><input id="cherche" class="champ" data-a="requete" value="${esc(et.requete || '')}" placeholder="3 lettres suffisent" autocomplete="off">` : ''}
+      const titre = mode === 'persos' ? 'Fiches de la scène' : 'Dans cette scène';
+      corps = `${mode === 'chercher' ? `<label for="cherche" class="lbl" style="display:block;margin-bottom:6px">Chercher un nom ou un mot</label><input id="cherche" class="champ" data-a="requete" value="${esc(et.requete || '')}" placeholder="3 lettres suffisent" autocomplete="off">` : ''}
         ${mode === 'persos' ? tablePj() : ''}
-        <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px"><span class="lbl">${titre}</span><button class="btn" style="min-height:44px;font-size:15px" data-a="fermer-fiche">Fermer</button></div>
-        <div data-resultats>${resultats(liste, scenesTrouvees, improvises)}</div>
+        ${mode === 'chercher' ? '' : titreListe(titre)}
+        <div data-resultats>${mode === 'chercher' ? chercher(et.requete) : resultats(scene().fiches)}</div>
         ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
-    return `${tabs ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}</div>` : ''}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>`;
+    return `${tabs ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}</div>` : ''}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>
+      <div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
   }
   function resultats(liste, scenesTrouvees, improvises) {
     return ((improvises || []).map(ligneImprovise).join('') + liste.map((id) => fiche(id)).filter(Boolean).map((f) => `<button class="perso" data-a="fiche" data-id="${esc(f.id)}"><b>${esc(f.nom)}</b><span>${esc(f.type || '')}</span></button>`).join('') +
       (scenesTrouvees || []).map((s) => `<button class="perso" data-a="aller" data-id="${esc(s.id)}"><b>Scène ${s.num} · ${esc(s.titre)}</b><span>scène</span></button>`).join('')) || '<p class="petit">Rien.</p>';
+  }
+  // La recherche regarde les noms (2 lettres), puis tout le texte des scènes et des fiches (3 lettres, en début de mot).
+  const titreListe = (t) => `<div class="lbl" style="margin:14px 0 8px">${t}</div>`;
+  const MAX_PASSAGES = 30;
+  function chercher(requete) {
+    const q = A.norm(requete || '');
+    if (q.length < 2) return titreListe('Dans cette scène') + resultats(scene().fiches);
+    const fiches = Object.values(G.ep.fiches).filter((f) => [f.nom, f.id].concat(f.alias).some((n) => A.norm(n).includes(q))).map((f) => f.id);
+    const scenes = G.ep.scenes.filter((s) => A.norm(s.titre).includes(q));
+    const passages = q.length >= 3 ? passagesTrouves(q) : [];
+    const noms = fiches.length || scenes.length || improvisesTrouves(q).length;
+    if (!passages.length) return titreListe('Résultats') + resultats(fiches, scenes, improvisesTrouves(q));
+    return (noms ? titreListe('Noms') + resultats(fiches, scenes, improvisesTrouves(q)) : '') + titreListe('Dans le texte') +
+      passages.slice(0, MAX_PASSAGES).map((p) => `<button class="perso" data-a="passage" data-id="${esc(p.id)}" data-k="${esc(p.cle || '')}" data-f="${p.fiche ? 1 : ''}"><span>${esc(p.ou)}</span>${p.secret ? `<b class="extrait">${I.cadenas} Passage secret</b>` : `<b class="extrait">${extrait(p.texte, p.pos, p.mot)}</b>`}</button>`).join('') +
+      (passages.length > MAX_PASSAGES ? `<p class="petit">${passages.length - MAX_PASSAGES} autres passages : précise ta recherche.</p>` : '');
+  }
+  // Sans accents ni majuscules, lettre pour lettre : les positions restent celles du texte affiché.
+  const plat = (t) => Array.from(t, (c) => (c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() + c).slice(0, c.length)).join('').replace(/’/g, '\'');
+  const nu = (t) => String(t).normalize('NFC').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+  function passages() {
+    if (G.ep.passages) return G.ep.passages;
+    const out = [];
+    const ajouter = (o, texte) => { const t = nu(texte); if (t) out.push(Object.assign({ texte: t, plat: plat(t) }, o)); };
+    const parcourir = (blocs, base, o, secret) => blocs.forEach((b, i) => {
+      const cle = base + i; const s = secret || b.t === 'secret';
+      ajouter(Object.assign({ cle, secret: s }, o), A.texteBlocs([Object.assign({}, b, { blocs: null })]).join(' '));
+      if (b.blocs) parcourir(b.blocs, cle + '.', o, s);
+    });
+    G.ep.scenes.forEach((s) => {
+      const o = { id: s.id, ou: 'Scène ' + s.num + ' · ' + s.titre };
+      ajouter(o, [s.lieu, s.but].concat(s.presents.map((p) => p.nom + ' ' + (p.detail || ''))).filter(Boolean).join(' · '));
+      parcourir(s.blocs, s.id + ':', o);
+    });
+    Object.values(G.ep.fiches).forEach((f) => {
+      const o = { id: f.id, fiche: true, ou: f.nom };
+      ajouter(o, f.accroche || '');
+      f.cles.forEach((k) => ajouter(Object.assign({ secret: k.secret }, o), k.label + ' : ' + k.valeur));
+      parcourir(f.blocs, 'f:' + f.id + ':', o);
+    });
+    G.ep.passages = out;
+    return out;
+  }
+  function passagesTrouves(q) {
+    const mots = plat(q.replace(/’/g, '\'')).split(/\s+/).filter(Boolean);
+    const debut = (t, m) => { let i = t.indexOf(m); while (i > 0 && /[\p{L}\p{N}]/u.test(t[i - 1])) i = t.indexOf(m, i + 1); return i; };
+    return passages().map((p) => { const pos = mots.map((m) => debut(p.plat, m)); return pos.every((i) => i >= 0) ? Object.assign({ pos: pos[0], mot: mots[0].length }, p) : null; }).filter(Boolean);
+  }
+  function extrait(t, pos, long) {
+    let a = Math.max(0, pos - 45); if (a) a = t.indexOf(' ', a) + 1;
+    if (a > pos) a = pos;
+    let b = Math.min(t.length, pos + long + 70); if (b < t.length) b = Math.max(pos + long, t.lastIndexOf(' ', b));
+    return (a ? '… ' : '') + esc(t.slice(a, pos)) + '<mark>' + esc(t.slice(pos, pos + long)) + '</mark>' + esc(t.slice(pos + long, b)) + (b < t.length ? ' …' : '');
+  }
+  // Mène au passage trouvé et l'entoure un instant. Dans une branche fermée, on s'arrête sur la branche : l'ouvrir noterait un choix.
+  function viser(boite, cle) {
+    if (!boite) return;
+    let el = null;
+    for (let k = cle; k && !el; k = /\.\d+$/.test(k) ? k.replace(/\.\d+$/, '') : '') el = boite.querySelector('[data-b="' + CSS.escape(k) + '"]');
+    if (!el) { boite.scrollTop = 0; return; }
+    const barre = boite.querySelector('[data-barre]');
+    boite.scrollTop += el.getBoundingClientRect().top - boite.getBoundingClientRect().top - (barre ? barre.offsetHeight : 0) - 26;
+    el.classList.add('vise'); setTimeout(() => el.classList.remove('vise'), 4000);
   }
   const improvisesTrouves = (q) => G.etat.improvises.filter((x) => A.norm(x.nom + ' ' + (x.qui || '')).includes(q));
   const ligneImprovise = (x) => `<button class="perso" data-a="pnj-voir" data-id="${esc(x.id)}"><b>${esc(x.nom)}${x.qui ? ' · ' + esc(x.qui) : ''}</b><span>${esc(x.ton)} · ${esc(x.trait)}</span></button>`;
@@ -830,7 +965,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   function panneauPnj() {
     const p = G.etat.pnj; const c = p.carte;
     const garde = c.id && G.etat.improvises.find((x) => x.id === c.id);
-    return `<div class="pnj-tete"><select data-a="pnj-peuple" aria-label="Peuple">${P.peuples.map(([id, nom]) => `<option value="${id}" ${id === p.peuple ? 'selected' : ''}>${nom}</option>`).join('')}</select><button class="btn" data-a="fermer-fiche" aria-label="Fermer">${I.croix}</button></div>
+    return `<div class="pnj-tete"><select data-a="pnj-peuple" aria-label="Peuple">${P.peuples.map(([id, nom]) => `<option value="${id}" ${id === p.peuple ? 'selected' : ''}>${nom}</option>`).join('')}</select></div>
       <section class="pnj-carte" aria-live="polite">
         <div class="pnj-nom"><h2>${esc(c.nom)}</h2><button data-a="pnj-change" data-k="nom" aria-label="Changer seulement le nom">${I.refaire}</button></div>
         <button class="pnj-ligne" data-a="pnj-change" data-k="ton" aria-label="Ton : ${esc(c.ton)}. Toucher pour changer">${I.voix}<span>${esc(c.ton)}</span></button>
@@ -1032,9 +1167,22 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     dossier: (el) => { choisirDossier(el.dataset.cible); },
     'choisir-episode': (el) => { const m = G.message; tenter(async () => importerEpisode(m.notes, m.routes, m.routes[+el.dataset.i], m.o)); },
     'garder-laissees': () => { const { id, aGarder } = G.message; tenter(async () => { const p = lireJ(K.paquet(id), null); p.notes = p.notes.concat(aGarder); annoncer(p, enregistrerPaquet(p), { complement: true, ajoutees: aGarder.length }); }); },
+    sauvegarder: () => {
+      const texte = 'Sauvegarde « ' + sauvegarder() + ' » envoyée dans les téléchargements de l\'appareil. Copie-la ailleurs, sur ton PC ou ton Drive. Elle contient tes secrets : ne la partage pas.';
+      if (G.ecran === 'accueil') G.message = { type: 'ok', texte }; else G.ui.sauve = texte;
+      rendre();
+    },
+    'restaurer-non': () => { G.message = null; rendre(); },
+    'restaurer-oui': () => { const m = G.message; try { restaurer(m); } catch (e) { G.message = { type: 'alerte', texte: 'Restauration impossible : ' + e.message }; rendre(); } },
     'annuler-suppr': () => { G.suppr = null; rendre(); },
     accueil: () => { sauver(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; rendre(); },
     aller: (el) => allerScene(el.dataset.id, false),
+    passage: (el) => {
+      const { id, k, f } = el.dataset;
+      if (f) { ouvrirFiche(id); viser($('.fiche-corps'), k); return; }
+      if (id !== scene().id) allerScene(id, false); else faire((et) => { et.panneau = 'scene'; et.fiche = null; et.cote = null; }, { hist: false });
+      viser($('main.scene'), k);
+    },
     ensuite: (el) => allerScene(el.dataset.id, true),
     'fin-episode': () => faire((et) => { const sc = scene(); if (!et.jouees.includes(sc.id)) { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } et.panneau = 'bilan'; }),
     jouee: () => faire((et) => { const sc = scene(); if (et.jouees.includes(sc.id)) { et.jouees = et.jouees.filter((x) => x !== sc.id); et.journal = et.journal.filter((l) => !(l.k === 'Scène jouée' && l.t.startsWith('Scène ' + sc.num + ' '))); } else { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } }),
@@ -1113,7 +1261,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       et.improvises.push(x); noterPnj(x);
     }),
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj; if (p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
-    panneau: (el) => { G.ui.copie = false; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
+    panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
     'combat-bloc': (el) => faire((et) => { const b = trouverBloc(el.dataset.k); if (!et.combat) et.combat = nouveauCombat(b.groupes); else b.groupes.forEach((g) => { if (!et.combat.lignes.some((l) => l.fiche === g.fiche)) ajouterAdversaires(et.combat.lignes, g.fiche, g.nombre); }); et.panneau = 'combat'; noter('Combat', 'Scène ' + scene().num + ' · ' + b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ')); }),
@@ -1205,12 +1353,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
     if (el.dataset && el.dataset.a === 'requete') {
       G.etat.requete = el.value; sauver();
-      const q = A.norm(el.value);
       const box = $('[data-resultats]');
-      if (box) {
-        const liste = q.length >= 2 ? Object.values(G.ep.fiches).filter((f) => [f.nom, f.id].concat(f.alias).some((n) => A.norm(n).includes(q))).map((f) => f.id) : scene().fiches;
-        box.innerHTML = resultats(liste, q.length >= 2 ? G.ep.scenes.filter((s) => A.norm(s.titre).includes(q)) : [], q.length >= 2 ? improvisesTrouves(q) : []);
-      }
+      if (box) box.innerHTML = chercher(el.value);
     }
   });
   document.addEventListener('keydown', (ev) => {
@@ -1244,6 +1388,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   S.surChangement(majSons);
   garderSons();
   G.musique = M.etat();
+  try { const t = sessionStorage.getItem('ecran-mj/message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem('ecran-mj/message'); } } catch (e) {}
   const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);
   if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();

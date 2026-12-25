@@ -316,7 +316,12 @@ footer.bandeau { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: c
 @media (min-width: 1000px) { .outil.tel { display: none; } }
 @media (max-width: 1100px) and (min-width: 1000px) { :root { --route: 240px; --fiche: 340px; } .morceau-en-cours { width: 130px; } .outil { width: 54px; } }
 /* Le lecteur (200 × 200, en bas à droite) recouvre le bas des colonnes : on leur laisse de la marge pour tout faire remonter au-dessus. */
-.fiche-corps { padding-bottom: 230px; }
+/* La colonne de droite s'arrête au-dessus du lecteur ; à sa gauche, toujours au même endroit, le bouton Fermer. */
+.fiche-pied { flex: none; height: 224px; padding: 12px 224px 12px 12px; border-top: 1px solid var(--trait2); display: flex; }
+.fiche-pied .btn { flex: 1; flex-direction: column; gap: 4px; padding: 0; font-weight: 700; }
+.extrait { font-weight: 400; line-height: 1.35; } .perso .extrait { font-size: 17px; } .extrait svg { vertical-align: -3px; }
+.extrait mark { background: none; color: var(--or-clair); font-weight: 700; text-decoration: underline; text-decoration-color: var(--or); text-underline-offset: 3px; }
+.vise { outline: 3px solid var(--or); outline-offset: 6px; border-radius: 6px; }
 @media (max-width: 999px) { .scenes { padding-bottom: 230px; } }
 .combat-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 @media (min-width: 1000px) { .combat-grille { grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr); align-items: start; } .combat-cote { position: sticky; top: 0; } .combat-cote .encadre:first-child { margin-top: 42px; } }
