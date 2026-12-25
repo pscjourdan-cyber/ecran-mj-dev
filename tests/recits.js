@@ -24,9 +24,11 @@ ok(Rc.sorte('Loup gris créature') === 'bete' && Rc.sorte('Squelette créature')
   for (const s of ['humain', 'bete', 'mort']) for (const a of Object.keys(Rc.ARMES)) for (let i = 0; i < 40; i++) {
     dits.push(Rc.coup(s, a, i % 2, vus)); Object.keys(Rc.FINS).forEach((f) => dits.push(Rc.horsCombat(s, a, f, vus)));
   }
-  const mal = dits.filter((t) => /[{}]|undefined|\.\.|  /.test(t) || !/[.»]$/.test(t) || t.length > 145);
+  const mal = dits.filter((t) => /[{}]|undefined|\.\.|  /.test(t) || !/[.»]$/.test(t) || t.length > 145 || /de un |\b[Ll]es [^.:]* n'est /.test(t));
   ok(!mal.length, dits.length + ' phrases bien formées et courtes ' + mal.slice(0, 3).join(' | '));
-  const v = []; ok(Rc.attaque('touche', false, v) !== Rc.attaque('touche', false, v), 'deux phrases de suite sont différentes');
+  ok(!Object.keys(Rc.FINS).some((f) => ['feu', 'choc', 'magie', 'poings'].some((a) => Array.from({ length: 80 }, () => Rc.horsCombat('humain', a, f, []) + Rc.coup('humain', a, true, [])).some((t) => /sang/.test(t)))), 'pas de sang pour un choc, un sort ou une flamme');
+  ok([['Morsure', 'crocs'], ['Coup d\'épée', 'lame'], ['Lance courte', 'pointe'], ['Attaque en piqué', null], ['Volée de flèches', 'tir'], ['Souffle', 'feu', 'une gerbe de flammes'], ['Balayage', 'choc', 'un coup de queue'], ['Chanson', null]].every(([n, a, e]) => Rc.nature(n, e) === a), 'nature des attaques lue dans leurs mots');
+  const v = []; ok(Rc.attaque('touche', false, 'feu', v) !== Rc.attaque('touche', false, 'feu', v), 'deux phrases de suite sont différentes');
 }
 
 async function essai(nom, vue) {
@@ -59,11 +61,14 @@ async function essai(nom, vue) {
   await choisir('Vieille louve');
   dire(!(await p.$('.recit')), 'aucune phrase avant le premier coup');
   await p.click('.degats [data-n="2"]');
-  dire(/^Le coup/.test(await p.textContent('.recit .lbl')) && (await dit('.recit')).length > 20 && !(await p.$('.recit.fin')), 'un coup reçu propose une phrase'); await place('coup'); await photo('coup');
+  dire(/avec quoi/.test(await p.textContent('.recit .lbl')) && !(await p.$('.recit .rc-dit')), 'un coup reçu : l\'appli demande avec quoi, sans deviner');
+  dire(await p.evaluate(() => { const c = document.querySelector('.cb-fiche').getBoundingClientRect(); const q = document.querySelector('.recit').getBoundingClientRect(); return q.top >= c.top - 1 && q.bottom <= c.bottom + 1; }), 'les huit natures sont toutes à l\'écran');
+  await p.click('.recit [data-v="lame"]');
+  dire(/à raconter/.test(await p.textContent('.recit .lbl')) && (await dit('.recit')).length > 20 && !(await p.$('.recit.fin')), 'l\'arme touchée donne la phrase'); await place('coup'); await photo('coup');
   const avant = await dit('.recit'); await p.click('.recit [data-a="recit-autre"]');
   dire(await dit('.recit') !== avant, '« ↻ » en propose une autre');
   await p.click('.recit [data-v="feu"]');
-  dire(/feu|flamme|brûl|chaleur/i.test(await dit('.recit')), 'l\'arme touchée change la phrase');
+  dire(/feu|flamme|brûl|chaleur|étincelle/i.test(await dit('.recit')), 'une autre nature change la phrase');
   // Son attaque
   await p.click('.jet [data-n="2"]'); await p.click('[data-a="issue"][data-v="esquive"]');
   dire((await dit('.cb-fiche >')).length > 20, 'attaque esquivée : une phrase'); await place('attaque'); await photo('attaque');
@@ -71,8 +76,9 @@ async function essai(nom, vue) {
   dire(/Pris de peur/.test(await p.textContent('.cb-fiche')) && !(await p.$('.cb-fiche > .rc-dit')), 'attaque de peur : deux issues, et l\'ancienne phrase s\'en va');
   // Hors combat
   await p.click('.degats [data-n="6"]');
-  dire(/^Hors combat/.test(await p.textContent('.recit .lbl')) && !(await p.$('.jet')) && !(await p.$('[data-a="issue"]')), 'à 0 Force : la phrase « hors combat », et plus d\'attaque'); await place('hors combat'); await photo('fin');
+  dire(/^Hors combat : avec quoi/.test(await p.textContent('.recit .lbl')) && !(await p.$('.jet')) && !(await p.$('[data-a="issue"]')), 'à 0 Force : la phrase « hors combat », et plus d\'attaque'); await place('hors combat'); await photo('fin');
   dire((await morts())[0] === 'Mort=Vieille louve (round 1)', 'noté mort au journal');
+  await p.click('.recit [data-v="magie"]'); dire((await dit('.recit')).length > 20, 'la nature du coup donne la mort'); await photo('mort');
   await p.click('.recit [data-v="renonce"]');
   dire((await morts())[0] === 'Hors combat=Vieille louve, renonce (round 1)', '« Renonce » : le journal ne dit plus mort');
   await fermer();
@@ -80,10 +86,11 @@ async function essai(nom, vue) {
   const moins = '.cbt:has(.qui b:text-is("Brigand 2")) .moins';
   const sous = () => p.evaluate(() => { const c = document.querySelector('.combattants').getBoundingClientRect(); const x = [...document.querySelectorAll('.cbt-dit .rc-dit')].find((e) => e.offsetParent); if (!x) return ''; const q = x.getBoundingClientRect(); return q.top >= c.top - 1 && q.bottom <= c.bottom + 1 ? x.textContent : 'cachée'; });
   await p.click(moins);
+  await p.click(large ? '.recit [data-v="tir"]' : '.cbt-dit [data-v="tir"]');
   if (large) dire(/Brigand 2/.test(await p.textContent('.cb-nom')) && !!(await p.$('.recit')) && !(await sous()), '« − » de la liste : la phrase est à droite');
   else dire((await sous()).length > 20, '« − » de la liste : la phrase se lit sous la ligne, sans rien ouvrir');
   for (let i = 0; i < 3; i++) await p.click(moins);
-  if (!large) { dire((await sous()).length > 20 && /Hors combat/.test(await p.textContent('.cbt-dit')), 'tombé par la liste : la phrase « hors combat » est sous la ligne'); await photo('liste'); }
+  if (!large) { await p.click('.cbt-dit [data-v="pointe"]');  dire((await sous()).length > 20 && /Hors combat/.test(await p.textContent('.cbt-dit')), 'tombé par la liste : la phrase « hors combat » est sous la ligne'); await photo('liste'); }
   if (!large) await choisir('Brigand 2');
   dire(/Brigand 2/.test(await p.textContent('.cb-nom')) && !!(await p.$('.recit.fin')), 'tombé par la liste : sa phrase est là');
   await p.click('.cb-stats [data-d="-1"]');
@@ -98,6 +105,13 @@ async function essai(nom, vue) {
     await p.click('.cbt-dit [data-a="issue"][data-v="pare"]');
     dire((await sous()).length > 20, 'à son tour : l\'attaque se raconte depuis la liste'); await photo('tour');
   }
+  // Au tour d'un PJ, son arme est retenue
+  await fermer(); await p.evaluate(() => { const c = window.__ecran.etat.combat; c.tour = c.lignes.find((x) => x.pj).id; });
+  await choisir('Brigand 3'); await p.click('.degats [data-n="1"]'); await p.click('.recit [data-v="choc"]'); await p.click('.degats [data-n="1"]');
+  dire(await p.getAttribute('.recit [data-v="choc"]', 'aria-pressed') === 'true' && !!(await p.$('.recit .rc-dit')), 'l\'arme d\'Aldric est retenue : la phrase vient seule au coup suivant');
+  // L'attaque d'un adversaire sans table : sa nature se choisit, puis se garde
+  await fermer(); await choisir('Brigand 1'); await p.click('.cb-fiche [data-a="issue"][data-v="touche"]'); await p.click('.cb-fiche [data-a="issue-arme"][data-v="crocs"]');
+  dire(/croc|griffe|mâchoire/i.test(await dit('.cb-fiche >')), 'nature de l\'attaque d\'un adversaire : la phrase suit'); await place('nature'); await photo('nature');
   // Un combat commencé avant ces phrases : l'adversaire déjà tombé en reçoit une ; seul debout, « Suivant » annonce le round
   await fermer();
   await p.evaluate(() => { const c = window.__ecran.etat.combat; c.lignes = c.lignes.filter((x) => /Brigand [12]/.test(x.nom)); c.lignes[1].force = 0; c.lignes[1].recit = null; c.tour = c.sel = c.lignes[0].id; });
