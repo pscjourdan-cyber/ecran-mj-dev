@@ -41,7 +41,7 @@ const paquet = (id) => ({ format: 'ecran-mj/paquet-1', id, episode: id, pj: ['Al
   ok(await cles(dev, 'ecran-mj/') === avant, 'jouer sur le stable ne change rien au dev');
   const s0 = await cles(st, 'mj-stable/'); await importer(await ouvrir('dev'), 'brouillon'); ok(await cles(st, 'mj-stable/') === s0 && !/brouillon/.test(s0), 'importer sur le dev ne change rien au stable');
   // Une sauvegarde passe d'un site à l'autre
-  const [t] = await Promise.all([dev.waitForEvent('download'), (async () => { await dev.click('[data-a="panneau"][data-p="bilan"]'); await dev.click('[data-a="sauvegarder"]'); })()]);
+  const [t] = await Promise.all([dev.waitForEvent('download'), (async () => { await dev.click('.panneau [data-p="experience"]'); await dev.click('.panneau [data-p="bilan"]'); await dev.click('[data-a="sauvegarder"]'); })()]);
   const fichier = await t.path(); const st2 = await ouvrir('stable'); await st2.setInputFiles('input[data-a="importer-sauvegarde"]', { name: 's.json', mimeType: 'application/json', buffer: fs.readFileSync(fichier) });
   await st2.click('[data-a="restaurer-oui"]'); await st2.waitForSelector('.message:has-text("restaurée")');
   ok(!/Note du stable/.test(await cles(st2, 'mj-stable/')) && /Une note/.test(await cles(st2, 'mj-stable/')), 'une sauvegarde du dev se restaure sur le stable');

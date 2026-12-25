@@ -48,7 +48,7 @@ async function essai(nom, vue) {
   await p.click('button.outil[data-p="chercher"]'); await p.fill('#cherche', 'auberg');
   await p.click('[data-resultats] [data-a="pnj-voir"]');
   ok((await carte()).nom === n, 'retrouvé par la recherche');
-  await p.click('button.outil[data-p="journal"]'); await p.click('.panneau [data-p="bilan"]');
+  await p.click('button.outil[data-p="journal"]'); await p.click('.panneau [data-p="experience"]'); await p.click('.panneau [data-p="bilan"]');
   ok(/PNJ improvisés[\s\S]*aubergiste/.test(await p.textContent('pre.md')), 'présent dans le bilan');
   // Tous les peuples : pas de répétition rapprochée, jamais un nom gardé ni un nom de fiche
   if (!(await p.$('.pnj-carte'))) await p.click(bouton);

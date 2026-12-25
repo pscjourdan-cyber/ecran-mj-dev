@@ -92,7 +92,7 @@ async function essai(nom, vue) {
   await p.fill('#note-rapide', 'Note d\'essai');
   await p.click('[data-a="ajouter-note"]');
   ok((await p.textContent('.journal')).includes('Note d\'essai'), 'note ajoutée au journal');
-  await p.click('.panneau [data-p="bilan"]');
+  await p.click('.panneau [data-p="experience"]'); await p.click('.panneau [data-p="bilan"]');
   ok((await p.textContent('pre.md')).includes('## Bilan'), 'bilan en Markdown');
   await p.screenshot({ path: path.join(SORTIE, nom + '-bilan.png') });
   // Recherche

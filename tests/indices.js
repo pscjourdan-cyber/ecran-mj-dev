@@ -83,9 +83,9 @@ async function essai(nom, vue) {
   await p.reload(); await p.click('.reprendre'); await p.waitForSelector('.b-indice');
   ok(await p.$('.b-indice.trouve') !== null, 'toujours trouvé après fermeture');
   await p.screenshot({ path: path.join(SORTIE, nom + '-indices-trouve.png') });
-  await p.click('button.outil[data-p="journal"]'); await p.click('.panneau [data-p="bilan"]');
+  await p.click('button.outil[data-p="journal"]'); await p.click('.panneau [data-p="experience"]'); await p.click('.panneau [data-p="bilan"]');
   ok(/### Indices trouvés\n- .* · Scène 1 · La clé porte/.test(await p.textContent('pre.md')), 'indice dans le bilan');
-  if (await p.$('main.scene.masque')) await p.click('.panneau .retour');
+  if (await p.$('main.scene.masque')) { await p.click('.panneau [data-p="journal"]'); await p.click('.panneau [data-p="scene"]'); };
   await p.click('.b-indice.trouve .rond');
   ok(await p.$('.b-indice.trouve') === null, 'toucher encore annule');
   await p.click('.present >> nth=0');

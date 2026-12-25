@@ -8,9 +8,10 @@
   const B = window.Banques;
   const P = window.Pnj;
   const V = window.Voyage;
+  const X = window.Experience;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.14.0';
+  const VERSION = '1.15.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -30,7 +31,7 @@
   function etatNeuf(ep) {
     return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
       branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
-      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, maj: Date.now() };
+      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, exp: {}, maj: Date.now() };
   }
   function sauver() {
     if (!G.ep || !G.etat) return;
@@ -596,7 +597,7 @@
       }
       case 'ensuite': {
         const suites = (b.suites || []).map((id) => { const s = G.ep.scenes.find((x) => x.id === id); return `<button class="btn" data-a="ensuite" data-id="${esc(id)}">Scène ${s.num} · ${esc(s.titre)}${s.coupable ? ' (à couper)' : ''}</button>`; });
-        if (!suites.length) suites.push(`<button class="btn or" data-a="fin-episode">Fin de l'épisode · bilan</button>`);
+        if (!suites.length) suites.push(`<button class="btn or" data-a="fin-episode">Fin de l'épisode</button>`);
         const phrase = b.texte ? b.texte.replace(/\[\[[^\]]+\]\]\s*$/, '').replace(/[:\s]+$/, '') : '';
         return `<section class="b-ensuite"><span class="pastille" aria-hidden="true">${I.fleche}</span><b class="titre-bord">Ensuite</b>${phrase ? `<p>${inl(phrase)}</p>` : ''}<div class="suites">${suites.join('')}</div></section>`;
       }
@@ -627,8 +628,8 @@
     const p = G.etat.panneau;
     if (p === 'scene' || p === 'precedemment') return '';
     const onglet = (id, lib) => `<button class="btn" data-a="panneau" data-p="${id}" aria-pressed="${p === id}">${lib}</button>`;
-    const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
-    const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), bilan: panneauBilan, verifier: panneauVerifier }[p];
+    const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : p === 'experience' || p === 'bilan' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="journal">‹ Journal</button><h2>Fin de séance</h2>${onglet('experience', 'Expérience')}${onglet('bilan', 'Bilan')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
+    const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), experience: panneauExperience, bilan: panneauBilan, verifier: panneauVerifier }[p];
     if (p === 'voyage') return `<section class="panneau voyage">${ecranVoyage()}</section>`;
     if (p === 'combat' && G.etat.combat) return `<section class="panneau combat">${ecranCombat()}</section>`;
     return `<section class="panneau defile p-${p}" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
@@ -901,10 +902,33 @@
     const et = G.etat;
     return retour + `<p class="petit" style="margin:10px 0 12px">Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts. Ajoute une note quand tu veux.</p>
       ${seancePassee() ? '<button class="btn" style="margin-bottom:12px" data-a="prec-ouvrir">Précédemment : la dernière séance</button>' : ''}
-      <button class="btn or plein" style="margin-bottom:14px" data-a="panneau" data-p="bilan">${I.bilan}<span>Fin de séance · bilan</span></button>
+      <button class="btn or plein" style="margin-bottom:14px" data-a="panneau" data-p="experience">${I.bilan}<span>Fin de séance : expérience et bilan</span></button>
       <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
       <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button><button class="btn" data-a="note-tenir">À tenir</button></div>
       <div class="journal">${et.journal.slice().reverse().map((l) => `<div class="jl ${esc(l.k.split(' ')[0])}"><span class="h">${esc(l.h)}</span><span class="k">${esc(l.k)}</span><span>${inl(l.t)}</span></div>`).join('') || '<p class="petit">Rien pour l\'instant.</p>'}</div>`;
+  }
+
+  // ---------- Expérience : dix questions, un tableau. et.exp garde, par séance, seulement ce que le meneur a touché ----------
+  // La séance racontée est la dernière notée, même quand on remplit le tableau le lendemain.
+  const seanceExp = () => (G.etat.seance ? G.etat.seance.id : 'avant');
+  const estMonstre = (l) => { const f = l.cle && fiche(l.cle.split(':')[1]); return !!f && (/cr[ée]ature|monstre/i.test(f.type || '') || f.combat.d6.some(Boolean)); };
+  const journalExp = (id) => X.selonJournal(G.etat.journal.filter((l) => idSeance(l) === id), estMonstre);
+  // Toucher une case ou ouvrir le bilan met l'expérience de cette séance dans le bilan.
+  function reponsesExp(et) {
+    if (!et.seance && !et.journal.length) { const t = Date.now(); et.seance = { id: t, fin: t }; }
+    const id = seanceExp(); return (et.exp[id] = et.exp[id] || {});
+  }
+  const depenser = () => X.DEPENSER.map(([q, c]) => `<p><b>${q}</b> : ${c}</p>`).join('');
+  function panneauExperience(retour) {
+    const noms = G.etat.pj; const id = seanceExp(); const rep = G.etat.exp[id] || {}; const j = journalExp(id);
+    if (!noms.length) return retour + '<div class="encadre"><p>Le tableau compte les points de chaque PJ : ajoute d\'abord les noms du groupe.</p><button class="btn or" data-a="outil" data-p="persos">Ouvrir Persos</button></div>';
+    return retour + `<div class="xp" style="--n:${noms.length}"><div class="xp-t defile" data-garde="xp"><div class="xp-l tete"><span>Touche la question pour tout le groupe</span>${noms.map((n) => `<div class="xp-n ${X.oui(rep, j, 'present', n) ? '' : 'absent'}"><span>${esc(n)}</span><b>${X.total(rep, j, n)}</b></div>`).join('')}</div>
+      ${X.QUESTIONS.map(([q, t]) => `<div class="xp-l"><button class="xp-q" data-a="xp-tous" data-q="${q}">${t}${j[q] ? `<small>${esc(j[q].indice)}</small>` : ''}</button>${noms.map((n) => { const o = X.oui(rep, j, q, n); return `<button class="xp-c" data-a="xp" data-q="${q}" data-n="${esc(n)}" aria-pressed="${o}" aria-label="${esc(n)} : ${esc(t)}" ${q !== 'present' && !X.oui(rep, j, 'present', n) ? 'disabled' : ''}>${o ? '✓' : ''}</button>`; }).join('')}</div>`).join('')}</div>
+      <div class="xp-d"><button class="btn or" data-a="panneau" data-p="bilan">Voir le bilan ›</button><h3>Dépenser</h3>${depenser()}<p>Un niveau à la fois, pendant un Quart de repos ou de sommeil.</p></div></div>`;
+  }
+  function bilanExp() {
+    const ids = Object.keys(G.etat.exp); const noms = G.etat.pj; if (!noms.length) return [];
+    return ids.map((id) => '### Expérience' + (ids.length > 1 && +id ? ' · ' + new Date(+id).toLocaleDateString('fr-FR') : '') + '\n' + X.markdown(G.etat.exp[id], journalExp(id === 'avant' ? id : +id), noms) + '\n');
   }
 
   function bilanMd() {
@@ -916,10 +940,11 @@
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
     const reste = G.camp.tenir.filter((l) => !l.fait);
     if (reste.length) parties.push('### Reste à tenir\n' + reste.map((l) => '- ' + l.t + (l.o ? ' (' + l.o + ')' : '')).join('\n') + '\n');
-    return '## Bilan · ' + G.ep.titre + ' · ' + d.toLocaleDateString('fr-FR') + '\n\n' + (parties.join('\n') || '*Rien de noté.*\n');
+    return '## Bilan · ' + G.ep.titre + ' · ' + d.toLocaleDateString('fr-FR') + '\n\n' + (bilanExp().concat(parties).join('\n') || '*Rien de noté.*\n');
   }
   function panneauBilan(retour) {
-    return retour + `<h2>Fin de séance</h2><p class="petit" style="margin:0 0 12px">Copie le bilan, puis colle-le dans Obsidian. L'appli n'écrit jamais dans ton coffre.</p>
+    const id = seanceExp(); const rep = G.etat.exp[id]; const j = journalExp(id);
+    return retour + (rep && G.etat.pj.length ? `<div class="xp-tot">${G.etat.pj.map((n) => `<div>${esc(n)}<b>${X.oui(rep, j, 'present', n) ? '+' + X.total(rep, j, n) : 'absent'}</b></div>`).join('')}</div>` : '') + `<p class="petit" style="margin:0 0 12px">Copie le bilan, puis colle-le dans Obsidian. L'appli n'écrit jamais dans ton coffre.</p>
       <button class="btn or plein" style="min-height:72px;font-size:20px" data-a="copier-bilan">${G.ui.copie ? 'Copié ✓ · colle-le dans Obsidian' : 'Copier le bilan (Markdown)'}</button>
       ${G.etat.journal.length ? '<button class="btn plein" style="margin-top:10px" data-a="prec-preparer">Préparer le prochain « Précédemment »</button>' : ''}
       ${G.repetition ? '' : `<button class="btn plein" style="margin-top:10px" data-a="sauvegarder">Tout sauvegarder</button>${G.ui.sauve ? `<div class="message ok" role="status" style="margin-top:10px"><p>${esc(G.ui.sauve)}</p></div>` : ''}`}
@@ -1363,7 +1388,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
     const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
     const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
-    const actId = et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : et.panneau === 'bilan' || et.panneau === 'campagne' ? 'journal' : et.panneau;
+    const actId = et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : ['experience', 'bilan', 'campagne'].includes(et.panneau) ? 'journal' : et.panneau;
     const outil = ([id, lib, cls]) => `<button class="outil ${cls || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : actId === id}">${I[id]}<span>${lib}</span></button>`;
     const amb = AMB5.find(([cle]) => cur && cur.amb === cle);
     const ambiance = `<button class="outil amb" style="--c:${amb ? amb[2] : '#ece4d6'}" data-a="volet" aria-expanded="${G.ui.volet}" aria-label="Ambiances${amb ? ', en cours : ' + amb[1] : ''}">${I[amb ? amb[3] : 'ambiance']}<span>Ambiance</span></button>`;
@@ -1530,7 +1555,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       viser($('main.scene'), k);
     },
     ensuite: (el) => allerScene(el.dataset.id, true),
-    'fin-episode': () => faire((et) => { const sc = scene(); if (!et.jouees.includes(sc.id)) { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } et.panneau = 'bilan'; }),
+    'fin-episode': () => faire((et) => { const sc = scene(); if (!et.jouees.includes(sc.id)) { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } et.panneau = 'experience'; et.fiche = null; et.cote = null; }),
     jouee: () => faire((et) => { const sc = scene(); if (et.jouees.includes(sc.id)) { et.jouees = et.jouees.filter((x) => x !== sc.id); et.journal = et.journal.filter((l) => !(l.k === 'Scène jouée' && l.t.startsWith('Scène ' + sc.num + ' '))); } else { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } }),
     debut: () => { faire((et) => { et.debut = Date.now(); et.debutScene = Date.now(); et.offset = 0; et.jouesAvantDebut = et.jouees.slice(); et.ecranAllume = true; noter('Début', 'Début de séance'); }); M.ecranAllume(true); },
     plus10: () => faire((et) => { et.offset += 10; }),
@@ -1639,7 +1664,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       x.de = G.ep.id; et.improvises.push(x); noterPnj(x);
     }),
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
-    panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
+    panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; if (et.panneau === 'experience') { et.fiche = null; et.cote = null; } if (et.panneau === 'bilan') reponsesExp(et); }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     // Sans section demandée, on retrouve la dernière. Depuis le combat, le même bouton referme.
     regles: (el) => {
@@ -1747,6 +1772,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       ouvrirCombat(et, nouveauCombat(groupes)); noter('Rencontre', t.nom + ' · ' + l.texte);
     }),
     'ajouter-note': () => { const i = $('#note-rapide'); const v = i && i.value.trim(); if (!v) return; faire(() => noter('Note', v)); const j = $('#note-rapide'); if (j) j.focus(); },
+    xp: (el) => faire((et) => { X.basculer(reponsesExp(et), journalExp(seanceExp()), el.dataset.q, el.dataset.n); }),
+    'xp-tous': (el) => faire((et) => { X.tous(reponsesExp(et), journalExp(seanceExp()), el.dataset.q, et.pj); }),
     'copier-bilan': () => { copier(bilanMd()); G.ui.copie = true; rendre(); },
     'prec-ouvrir': () => { G.ui.recit = false; faire((et) => { et.prec = { seance: seancePassee(), retour: 'journal' }; et.panneau = 'precedemment'; }, { hist: false }); },
     'prec-preparer': () => { G.ui.recit = false; G.ui.copieRecit = false; faire((et) => { et.prec = { seance: idSeance(et.journal[et.journal.length - 1]), retour: 'bilan' }; et.panneau = 'precedemment'; }, { hist: false }); },
