@@ -86,7 +86,7 @@ async function essai(nom, vue) {
 
   // Sauvegarde, puis tablette neuve
   await p.click('button.outil[data-p="journal"]'); await p.fill('#note-rapide', 'Avant la panne'); await p.click('[data-a="ajouter-note"]');
-  await p.click('.panneau [data-p="bilan"]');
+  await p.click('.panneau [data-p="experience"]'); await p.click('.panneau [data-p="bilan"]');
   const s = await telecharger(p);
   ok(/^ecran-mj-sauvegarde-\d{4}-\d\d-\d\d-\d\dh\d\d\.json$/.test(s.nom) && /téléchargements/.test(await texte(p, '.panneau .message')), 'depuis la fin de séance : ' + s.nom);
   const n = await ouvrir();
@@ -99,7 +99,7 @@ async function essai(nom, vue) {
   ok(/Avant la panne/.test(await texte(n, '.journal')) && await n.evaluate(() => window.__ecran.etat.scene) === await p.evaluate(() => window.__ecran.etat.scene), 'tablette neuve : même scène, même journal');
 
   // Restaurer par-dessus une séance plus récente
-  await p.click('.panneau .retour'); await p.click('button.outil[data-p="journal"]'); await p.fill('#note-rapide', 'Après la sauvegarde'); await p.click('[data-a="ajouter-note"]');
+  await p.click('.panneau [data-p="journal"]'); await p.click('.panneau [data-p="scene"]'); await p.click('button.outil[data-p="journal"]'); await p.fill('#note-rapide', 'Après la sauvegarde'); await p.click('[data-a="ajouter-note"]');
   await p.goto(URL_APPLI);
   await importer(p, fichier('t.json', Object.assign(paquet('trois'), { episode: 'Trois' })));
   await p.setInputFiles('input[data-a="importer-sauvegarde"]', fichier(s.nom, s.texte)); await messageAvec(p, /Restaurer la sauvegarde/);

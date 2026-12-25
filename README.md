@@ -10,8 +10,9 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/analyse.js` lit les notes Obsidian selon les conventions du MJ (citations = à lire, `[[Nom]] : « … »` = réplique, `### Si : …` = branche, `**MUSIQUE** : …`, `**COMBAT** : n × [[Fiche]]`, `**Ensuite** →`, 🔒, `## MJ seulement`, tables `Attaques (d6)`).
   - `js/musique.js` isole tout ce qui touche à YouTube (lecteur visible 200 × 200, fondus, reprise, boucle, Silence, écran allumé).
   - `js/sons.js` joue les bruits et les ambiances (Web Audio), `js/banques.js` en donne la liste. Fichiers dans `sons/`, sources et licences dans `sons/SOURCES.txt`.
+  - `js/experience.js` : les dix questions d'expérience de fin de séance et ce que le journal en sait, sans affichage.
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
-  - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, bilan, « Précédemment », vérification).
+  - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, expérience, bilan, « Précédemment », vérification).
   - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
 - `outils/publier.mjs` : fabrique la copie stable (`node outils/publier.mjs <dossier>`), à verser dans le dépôt du site stable après accord du MJ.
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
@@ -23,6 +24,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `tests/canal.js` : site stable et site de dev côte à côte, données et copies hors ligne séparées.
 - `tests/voyage.js` : règles du voyage, puis tableau du groupe, jets, incidents, réserves et fin de journée, en quatre tailles d'écran (groupe et tables inventés).
 - `tests/regles.js` : aide-mémoire (contenu, colonne, recherche, bouton du combat), en trois tailles d'écran (épisode inventé).
+- `tests/experience.js` : fin de séance (réponses proposées par le journal, absents, totaux, bilan, reprise), en quatre tailles d'écran (groupe inventé).
 - `tests/combat.js` : cartes, tour en cours, dégâts, attaque, états et bruits du combat, en trois tailles d'écran (épisode inventé).
 - `tests/recits.js` : phrases à raconter en combat (coup, hors combat, attaque), en trois tailles d'écran (épisode inventé).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).

@@ -40,7 +40,7 @@ async function essai(nom, vue) {
   await rouvrir(1);
   ok(!(await voir('.prec')) && await voir('.combattants'), 'une heure plus tard : même séance, le combat est toujours là');
   // Préparation après la séance
-  await p.click('button.outil[data-p="journal"]'); await p.click('.panneau [data-p="bilan"]');
+  await p.click('button.outil[data-p="journal"]'); await p.click('.panneau [data-p="experience"]'); await p.click('.panneau [data-p="bilan"]');
   await p.click('[data-a="prec-preparer"]');
   await p.click('.pt:has-text("SECRET") .verrou');
   ok(await voir('.pt.prive:has-text("SECRET")'), 'le cadenas range la ligne dans « Pour toi seul »');

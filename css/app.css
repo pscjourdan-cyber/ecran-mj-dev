@@ -525,3 +525,23 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
 @media (max-width: 999px) { .cbt-dit { display: block; } }
 .rc-puces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; }
 .rc-puces button { min-height: 46px; min-width: 0; padding: 0 2px; border-radius: 10px; border: 1px solid #4a3f33; background: var(--bouton); color: var(--texte); font-size: 16px; font-weight: 700; } .rc-puces.armes { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .rc-puces.armes button { font-size: 15px; } .rc-puces button[aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond2); color: var(--or-clair); }
+
+/* ---------- Fin de séance : dix questions en lignes, les PJ en colonnes, « Dépenser » au-dessus du lecteur YouTube ---------- */
+.camp-tete h2, .panneau .camp-tete h2 { flex: 1; min-width: 0; margin: 0 0 0 8px; font-size: 21px; }
+.panneau.p-experience { padding: 8px 12px 0; display: flex; flex-direction: column; overflow: hidden; }
+.xp { flex: 1; min-height: 0; margin-top: 6px; display: grid; grid-template-columns: minmax(0, 1fr) 200px; column-gap: 14px; }
+.xp-t { min-height: 0; display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.xp-l { flex: 1 0 auto; min-height: 46px; display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--n), min(96px, calc(60% / var(--n)))); gap: 6px; }
+.xp-l.tete { flex: none; min-height: 52px; align-items: center; position: sticky; top: 0; z-index: 1; background: var(--fond); } .xp-l.tete > span { font-size: 16px; color: var(--doux); }
+.xp-n { min-width: 0; text-align: center; line-height: 1.1; font-weight: 700; } .xp-n span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; } .xp-n b { display: block; font-size: 25px; color: var(--or-clair); } .xp-n.absent { opacity: .5; }
+.xp-q { min-width: 0; padding: 2px 4px; border: 0; background: none; text-align: left; font-size: 18px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; } .xp-q small { display: block; font-size: 15px; font-weight: 400; color: #a9d6a0; }
+.xp-c { min-width: 0; min-height: 46px; padding: 0; border-radius: 10px; border: 1px solid #6a5a48; background: var(--carte); color: var(--or-clair); font-size: 23px; font-weight: 700; } .xp-c[aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); } .xp-c:disabled { opacity: .25; }
+.xp-d { margin-bottom: 220px; min-height: 0; overflow-y: auto; } .xp-d .btn { width: 100%; min-height: 60px; font-weight: 700; } .xp-d h3 { margin: 12px 0 6px; } .xp-d p { margin: 0 0 7px; font-size: 16px; line-height: 1.3; } .xp-d b { color: var(--or-clair); }
+.xp-tot { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 12px 0; } .xp-tot div { min-width: 0; padding: 8px 4px; text-align: center; border-radius: 12px; border: 1px solid var(--trait); background: var(--carte); font-size: 17px; overflow-wrap: anywhere; } .xp-tot b { display: block; font-size: 25px; line-height: 1.15; color: var(--or-clair); }
+.avec-fiche .xp { grid-template-columns: minmax(0, 1fr); } .avec-fiche .xp-d { display: none; }
+/* Téléphone : la question au-dessus de ses cases ; tout défile, les noms et les totaux restent en haut. */
+@media (max-width: 999px) {
+  .panneau.p-experience { display: block; overflow-y: auto; padding: 0 12px 230px; } .p-experience .camp-tete { padding: 8px 0; flex-wrap: wrap; } .p-experience .camp-tete h2, .p-bilan .camp-tete h2 { display: none; }
+  .xp { display: block; margin: 0; } .xp-t { overflow: visible; } .xp-l, .xp-l.tete { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } .xp-l.tete > span { display: none; } .xp-q { grid-column: 1 / -1; min-height: 44px; padding: 8px 0 0; } .xp-n span { font-size: 15px; }
+  .xp-d { margin: 14px 0 0; overflow: visible; }
+}
