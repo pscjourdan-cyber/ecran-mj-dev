@@ -1,10 +1,12 @@
-// Essai de l'import d'un épisode avec ses fiches (dossier entier, fichiers, fiches manquantes), avec un coffre inventé.
+// Essai de l'import d'un épisode avec ses fiches (dossier entier, zip, fichiers, fiches manquantes), avec un coffre inventé.
 // Usage : SORTIE=/dossier/captures [PAQUET=/chemin/vers/paquet.json] node tests/import.js [url]
 // Avec PAQUET (privé, jamais dans le dépôt), le même essai est refait sur un épisode réel, remis en dossiers.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
+const { execFileSync } = require('child_process');
 const A = require('../js/analyse.js');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/';
 const SORTIE = process.env.SORTIE || '/tmp/captures';
@@ -37,6 +39,31 @@ const AUTRE = {
 function coffreReel(p) {
   const f = {}; p.notes.forEach((n) => { f[n.chemin] = n.texte; });
   return { ep: Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith('Général/'))), fiches: Object.fromEntries(Object.entries(f).filter(([k]) => k.startsWith('Général/'))) };
+}
+// Petit fabricant de zip pour les cas particuliers. o : cp850 (vieux Windows), stocke (sans compression), code (mot de passe)
+const CP = { É: 0x90, é: 0x82, ê: 0x88, à: 0x85 };
+function zip(contenu, o = {}) {
+  const locaux = []; const table = []; let place = 0;
+  for (const [nom, texte] of Object.entries(contenu)) {
+    const n = o.cp850 ? Buffer.from([...nom].map((c) => CP[c] || c.charCodeAt(0))) : Buffer.from(nom);
+    const brut = Buffer.from(texte); const d = o.stocke ? brut : zlib.deflateRawSync(brut);
+    const h = Buffer.alloc(26); h.writeUInt16LE(20, 0); h.writeUInt16LE((o.cp850 ? 0 : 0x800) | (o.code ? 1 : 0), 2); h.writeUInt16LE(o.stocke ? 0 : 8, 4);
+    h.writeUInt32LE(zlib.crc32 ? zlib.crc32(brut) : 0, 10); h.writeUInt32LE(d.length, 14); h.writeUInt32LE(brut.length, 18); h.writeUInt16LE(n.length, 22);
+    const fin = Buffer.alloc(14); fin.writeUInt32LE(place, 10);
+    locaux.push(Buffer.from('PK\x03\x04'), h, n, d); table.push(Buffer.from('PK\x01\x02\x14\x00'), h, fin, n);
+    place += 30 + n.length + d.length;
+  }
+  const t = Buffer.concat(table); const e = Buffer.alloc(22); const nb = Object.keys(contenu).length;
+  e.write('PK\x05\x06', 'latin1'); e.writeUInt16LE(nb, 8); e.writeUInt16LE(nb, 10); e.writeUInt32LE(t.length, 12); e.writeUInt32LE(place, 16);
+  return Buffer.concat([...locaux, t, e]);
+}
+const fichierZip = (nom, buffer) => ({ name: nom, mimeType: 'application/zip', buffer });
+// Un vrai zip, fait par la commande du système
+function vraiZip(contenu) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'zip-'));
+  Object.entries(contenu).forEach(([k, t]) => { const f = path.join(d, 'c', k); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); });
+  execFileSync('zip', ['-qr', '../c.zip', '.'], { cwd: path.join(d, 'c') });
+  return fs.readFileSync(path.join(d, 'c.zip'));
 }
 const plats = (o) => Object.entries(o).map(([k, t]) => ({ name: k.split('/').pop(), mimeType: 'text/markdown', buffer: Buffer.from(t) }));
 
@@ -133,6 +160,38 @@ async function essai(nom, vue) {
   await p.click('[data-a="dossier"]');
   ok(/Choisir des fichiers/.test(await message(p)), 'dossier refusé : l\'appli propose les fichiers');
 
+  // Zips
+  const IMPORT = 'input[data-a="importer-zip"]';
+  p = await page(b, vue);
+  await p.setInputFiles(IMPORT, fichierZip('Coffre.zip', vraiZip(Object.assign({ '.obsidian/x.md': 'non', '__MACOSX/._1. Le Pont.md': 'non', 'image.png': 'non' }, EPISODE, FICHES, AUTRE))));
+  await p.waitForSelector('[data-a="choisir-episode"]');
+  ok(/Ce zip en contient 2/.test(await message(p)), 'zip du coffre entier : l\'appli demande quel épisode');
+  await p.click('text="Épisode 1"'); await p.waitForSelector('.message.ok');
+  const gz = await gardees(p);
+  ok(['Odile', 'Berthe', 'Loups gris', 'Le moulin', 'La cour', 'Rencontres forêt'].every((x) => gz.includes(x)) && !['Inconnu', 'Gaspard', '1. La Crypte', 'x'].some((x) => gz.includes(x)), 'zip du coffre : mêmes notes gardées qu\'avec le dossier : ' + await message(p));
+  ok(!p.erreurs.length, 'aucune erreur JavaScript ' + p.erreurs.join(' / '));
+
+  p = await page(b, vue);
+  const nu = Object.fromEntries(Object.entries(EPISODE).map(([k, t]) => [k.replace('Épisode 1/', ''), t]));
+  await p.setInputFiles(IMPORT, fichierZip('Archive (1).zip', zip(nu, { stocke: true })));
+  ok(/Il manque 3 fiches/.test(await message(p)), 'notes zippées sans dossier : épisode importé, 3 fiches manquantes');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('ecran-mj/paquets'))[0].id) === 'episode-1', 'son nom vient de la fiche de route, pas de « Archive (1) »');
+  await p.screenshot({ path: path.join(SORTIE, nom + '-zip-manque.png') });
+  await p.setInputFiles('input[data-a="importer-fiches"]', { name: 'document', mimeType: 'application/octet-stream', buffer: zip(FICHES, { cp850: true }) });
+  await p.waitForSelector('.message.ok');
+  ok((await gardees(p)).includes('Rencontres forêt'), 'zip de fiches sans extension, vieux Windows, accents compris : ' + await message(p));
+  await p.setInputFiles(IMPORT, fichierZip('Épisode 1.zip', zip(EPISODE)));
+  await p.waitForFunction(() => /est importé/.test(document.querySelector('.message').textContent));
+  ok((await gardees(p)).includes('Odile') && await p.evaluate(() => JSON.parse(localStorage.getItem('ecran-mj/paquets')).length) === 1, 'réimporter le zip de l\'épisode garde les fiches déjà là, sans doublon');
+
+  const refus = async (quoi, buffer, re) => { p = await page(b, vue); await p.setInputFiles(IMPORT, fichierZip('x.zip', buffer)); const t = await message(p); ok(re.test(t) && !p.erreurs.length, quoi + ' : ' + t); };
+  await refus('zip coupé', zip(EPISODE).subarray(0, 900), /incomplet ou abîmé/);
+  await refus('faux zip', Buffer.from('Rar! ceci n\'est pas un zip, malgré son nom'), /incomplet ou abîmé/);
+  await refus('zip avec mot de passe', zip(EPISODE, { code: true }), /mot de passe/);
+  await refus('zip sans note', zip({ 'image.png': 'non' }), /ni note .md ni paquet/);
+  const petit = { format: 'ecran-mj/paquet-1', id: 'episode-1', episode: 'Épisode 1', pj: [], notes: Object.entries(EPISODE).map(([chemin, texte]) => ({ chemin, texte })) };
+  await refus('paquet .json zippé', zip({ 'episode-1.json': JSON.stringify(petit) }), /est importé : 2 scènes/);
+
   if (process.env.PAQUET) {
     const reel = JSON.parse(fs.readFileSync(process.env.PAQUET, 'utf8')); const c = coffreReel(reel);
     p = await page(b, vue);
@@ -144,9 +203,13 @@ async function essai(nom, vue) {
     ok(true, 'réel, fiches ajoutées : ' + await message(p));
     p = await page(b, vue);
     await poser(p, 'C', Object.assign({}, c.ep, c.fiches)); await p.click('[data-a="dossier"]'); await p.waitForSelector('.message.ok');
-    const n = await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('ecran-mj/paquets'))[0]; return [l.id, l.scenes, l.fiches]; });
+    const mesure = () => p.evaluate(() => { const l = JSON.parse(localStorage.getItem('ecran-mj/paquets'))[0]; return [l.id, l.scenes, l.fiches]; });
+    const n = await mesure();
     const att = A.episode(reel);
     ok(n[0] === reel.id && n[1] === att.scenes.length && n[2] === Object.keys(att.fiches).length, 'réel, en une fois : même épisode que le paquet (' + n.join(', ') + ')');
+    p = await page(b, vue);
+    await p.setInputFiles(IMPORT, fichierZip('Coffre.zip', vraiZip(Object.assign({}, c.ep, c.fiches)))); await p.waitForSelector('.message.ok');
+    ok((await mesure()).join() === n.join(), 'réel, en zip : même résultat qu\'avec le dossier');
   }
   await b.close();
 }

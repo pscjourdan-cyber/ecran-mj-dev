@@ -10,11 +10,12 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/analyse.js` lit les notes Obsidian selon les conventions du MJ (citations = à lire, `[[Nom]] : « … »` = réplique, `### Si : …` = branche, `**MUSIQUE** : …`, `**COMBAT** : n × [[Fiche]]`, `**Ensuite** →`, 🔒, `## MJ seulement`, tables `Attaques (d6)`).
   - `js/musique.js` isole tout ce qui touche à YouTube (lecteur visible 200 × 200, fondus, reprise, boucle, Silence, écran allumé).
   - `js/sons.js` joue les bruits et les ambiances (Web Audio), `js/banques.js` en donne la liste. Fichiers dans `sons/`, sources et licences dans `sons/SOURCES.txt`.
+  - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, bilan, « Précédemment », vérification).
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.
-- `tests/import.js` : import d'un dossier ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
+- `tests/import.js` : import d'un dossier, d'un zip ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
 - `test/` : la page de test v0 (musique et dossier).
@@ -25,7 +26,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/Épisode N" \
   --fiches "<coffre>/Général" --boite "<coffre>/…/00.À compléter - Écran du MJ.md" --pj "Nom1,Nom2" --sortie episode-n.json
 ```
-L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre) ou des fichiers choisis. Elle garde l'épisode et les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil), et propose d'ajouter celles qui manquent.
+L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode et les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil), et propose d'ajouter celles qui manquent.
 
 ## Règles
 - L'appli n'écrit jamais dans le coffre. Le bilan se copie en Markdown.
