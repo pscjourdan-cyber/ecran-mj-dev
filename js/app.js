@@ -7,8 +7,9 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
+  const V = window.Voyage;
   const Canal = window.Canal;
-  const VERSION = '1.10.0';
+  const VERSION = '1.11.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -21,7 +22,7 @@
   // ---------- État global ----------
   const G = {
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false }, voy: { qui: null, reserves: false, ouvert: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -256,8 +257,8 @@
     const ep = (n) => routes.some((r) => dansDossier(n, dossierDe(r)));
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
-  // Toujours utiles, même sans être citées : les tables de rencontres et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => /rencontre|boite aux lettres/.test(A.typeNote(n)) || /^rencontres?\b|table de rencontres/i.test(A.base(n.chemin));
+  // Toujours utiles, même sans être citées : les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
+  const sansCitation = (n) => A.estIncidents(n.chemin, A.typeNote(n)) || /rencontre|boite aux lettres/.test(A.typeNote(n)) || /^rencontres?\b|table de rencontres/i.test(A.base(n.chemin));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = A.norm(nom).replace(/\W+/g, '-');
@@ -391,6 +392,7 @@
     pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     combat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/></svg>',
+    voyage: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>',
     rencontre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
     musiques: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
     journal: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>',
@@ -623,8 +625,9 @@
     const p = G.etat.panneau;
     if (p === 'scene' || p === 'precedemment') return '';
     const onglet = (id, lib) => `<button class="btn" data-a="panneau" data-p="${id}" aria-pressed="${p === id}">${lib}</button>`;
-    const retour = p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
+    const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
     const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), bilan: panneauBilan, verifier: panneauVerifier }[p];
+    if (p === 'voyage') return `<section class="panneau voyage">${ecranVoyage()}</section>`;
     if (p === 'combat' && G.etat.combat) return `<section class="panneau combat">${ecranCombat()}</section>`;
     return `<section class="panneau defile p-${p}" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
   }
@@ -733,11 +736,14 @@
       <button class="btn or" data-a="${action}">${action === 'combat-creer' ? 'Ouvrir le combat' : 'Ajouter'}</button></div>`;
   }
 
-  function panneauRencontre(retour) {
-    const et = G.etat;
+  function tablesRencontre() {
     const tables = G.ep.tables;
     const ep = tables.filter((t) => t.episode && A.norm(t.episode).includes(A.norm(G.ep.episode).replace(/^episode\s*/, '')));
-    const terrain = tables.filter((t) => !ep.includes(t));
+    return { ep, terrain: tables.filter((t) => !ep.includes(t)) };
+  }
+  function panneauRencontre(retour) {
+    const et = G.etat;
+    const { ep, terrain } = tablesRencontre();
     const dispo = ep.concat(terrain);
     if (!dispo.length) return retour + `<h2>Rencontre aléatoire</h2><p>Cet épisode n'a pas de table de rencontres, ni de table de terrain dans le paquet.</p><p class="petit">Pour en avoir une : une note avec un tableau d6 (colonne 1 = le dé) et, pour un combat, « 2 × [[Fiche]] » dans la ligne.</p><div class="encadre">${choixAdversaires('combat-creer')}</div>`;
     const tid = et.rencontre.table && dispo.some((t) => t.id === et.rencontre.table) ? et.rencontre.table : dispo[0].id;
@@ -748,6 +754,84 @@
       <div class="petit" style="margin-bottom:8px">Lance le dé, puis touche le résultat.</div>
       <div style="display:flex;flex-direction:column;gap:8px">${t.lignes.map((l, i) => `<button class="ligne-choix" data-a="r-choix" data-i="${i}" aria-pressed="${et.rencontre.choix === i}"><span class="n">${esc(l.de)}</span><span>${inl(l.texte)}</span></button>`).join('')}</div>
       ${sel && sel.groupes.length ? `<button class="b-combat" style="width:100%;margin-top:14px" data-a="r-combat">${I.epee}<span>Ouvrir le combat<span>${esc(sel.groupes.map((g) => g.nombre + ' × ' + g.fiche).join(', '))}</span></span></button>` : ''}`;
+  }
+
+  // ---------- Voyage : à gauche le groupe et « Quart suivant », à droite le PJ choisi, au-dessus du lecteur YouTube ----------
+  // L'état vit dans la campagne : le jour, le Quart et les réserves passent d'un épisode à l'autre.
+  function faireVoyage(fn) { faire((et) => { const v = G.camp.voyage; V.completer(v, et.pj); fn(v, et.pj); }); }
+  const cleIncident = (v, n) => 'voyage:' + v.jour + ':' + v.q + ':' + n;
+  function oublierIncident(v, n) { G.etat.journal = G.etat.journal.filter((l) => l.cle !== cleIncident(v, n)); }
+  const deTexte = (d) => (d == null ? '?' : d ? 'd' + d : 'vide');
+  const ASTRE = [
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-label="obscurité"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="lumière"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.700 17.3 5 19"/></svg>',
+  ];
+  function ecranVoyage() {
+    const v = V.completer(G.camp.voyage, G.etat.pj); const noms = G.etat.pj;
+    if (v.fin) return finDeJournee(v, noms);
+    const liste = (a, l, cur, nom) => `<select class="champ" data-a="${a}" aria-label="${nom}">${l.map(([k, t]) => `<option value="${k}" ${String(k) === String(cur) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    const tete = `<div class="vo-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>
+      <label class="vo-jour">Jour <input class="champ" type="number" inputmode="numeric" min="1" value="${v.jour}" data-a="vo-jour" aria-label="Jour de voyage"></label>
+      ${liste('vo-saison', V.SAISONS.map((s, i) => [i, s[0]]), v.saison, 'Saison')}${liste('vo-terrain', Object.keys(V.TERRAINS).map((k) => [k, V.TERRAINS[k][0]]), v.terrain, 'Terrain')}
+      <button class="btn" data-a="vo-cheval" aria-pressed="${v.cheval}">${v.cheval ? 'À cheval' : 'À pied'}</button></div>
+      <div class="vo-quarts" role="group" aria-label="Quart de jour">${V.QUARTS.map((q, i) => `<button data-a="vo-quart" data-v="${i}" class="${i < v.q ? 'passe' : ''}" aria-pressed="${i === v.q}">${ASTRE[V.SAISONS[v.saison][1][i]]}<span>${q}</span></button>`).join('')}</div>`;
+    if (!noms.length) return tete + `<div class="encadre"><p>Le tableau suit chaque PJ : ajoute d'abord les noms du groupe.</p><button class="btn or" data-a="outil" data-p="persos">Ouvrir Persos</button></div>`;
+    if (!noms.includes(G.ui.voy.qui)) G.ui.voy.qui = noms[0];
+    const b = V.bilan(v, noms);
+    const ligne = (n) => {
+      const p = v.pj[n]; const j = V.jet(v, noms, n);
+      return `<button class="vo-pj" data-a="vo-pj" data-n="${esc(n)}" aria-pressed="${n === G.ui.voy.qui}"><span class="vo-qui"><b>${esc(n)}</b><small>Nourriture ${deTexte(p.no)} · Eau ${deTexte(p.ea)}${p.e.length ? ` <i>${p.e.join(', ')}</i>` : ''}</small></span>
+        <span class="vo-act">${V.nomActivite(v, p.a)}<small class="${p.r || ''}">${p.r === 'ok' ? 'réussi' : p.r === 'non' ? 'raté' : j ? j.c + ' ' + V.signe(j.total) : p.a === 'camp' ? 'aide' : 'pas de jet'}</small></span></button>`;
+    };
+    const tire = v.tirages.includes(v.q) || (!b.avance && v.tirages.length);
+    return tete + `<div class="vo-corps">
+      <div class="vo-groupe defile" data-garde="vo-groupe">${noms.map(ligne).join('')}<div class="vo-info ${b.alerte ? 'alerte' : ''}">${b.lignes.map((l) => `<p>${esc(l)}</p>`).join('')}</div></div>
+      <div class="vo-bas"><button class="btn" data-a="vo-rencontre"><span>Rencontre<small>${tire ? 'déjà tirée ✓' : b.avance ? '1 tirage ce Quart' : '1 tirage par jour'}</small></span></button><button class="btn or" data-a="vo-suivant"><span>${v.q < 3 ? 'Quart suivant : ' + V.QUARTS[v.q + 1] : 'Finir la journée'}&nbsp;›</span></button></div>
+      <div class="vo-cote defile ${G.ui.voy.ouvert ? 'ouvert' : ''}" data-garde="vo-cote">${G.ui.voy.reserves ? reservesVoyage(v, G.ui.voy.qui) : quartVoyage(v, noms, G.ui.voy.qui)}</div></div>`;
+  }
+  const ongletsVoyage = (n) => `<div class="vo-nom"><h3>${esc(n)}</h3>${[['0', 'Ce Quart'], ['1', 'Réserves et états']].map(([k, t]) => `<button class="btn" data-a="vo-page" data-v="${k}" aria-pressed="${G.ui.voy.reserves === (k === '1')}">${t}</button>`).join('')}<button class="btn tel" data-a="vo-fermer" aria-label="Fermer">✕</button></div>`;
+  function quartVoyage(v, noms, n) {
+    const p = v.pj[n]; const j = V.jet(v, noms, n); const tous = V.TOUS[p.a] && noms.length > 1 && noms.some((x) => v.pj[x].a !== p.a && !(p.a === 'marcher' && V.enMarche(v, v.pj[x].a)) && !(['camp', 'reposer', 'dormir'].includes(p.a) && v.pj[x].a === 'garder'));
+    const grille = p.r === 'non' && j && j.table ? '' : `<div class="vo-grille">${Object.keys(V.ACTIVITES).map((a) => `<button class="btn" data-a="vo-activite" data-n="${esc(n)}" data-v="${a}" aria-pressed="${p.a === a}">${V.nomActivite(v, a)}</button>`).join('')}</div>`;
+    const pourTous = tous ? `<button class="btn plein" data-a="vo-tous" data-v="${p.a}">${V.TOUS[p.a]}</button>` : '';
+    if (!j) return ongletsVoyage(n) + `<p class="vo-note">${esc(V.pourquoiPasDeJet(v, noms, n))}</p>` + (p.a === 'camp' ? `<button class="btn plein" data-a="vo-lance" data-n="${esc(n)}">C'est ${esc(n)} qui lance</button>` : '') + pourTous + grille;
+    const b = (a, val, cls, t) => `<button class="btn ${cls}" data-a="${a}" data-n="${esc(n)}" data-v="${val}">${t}</button>`;
+    const changer = b('vo-jet', '', '', 'Changer');
+    let suite;
+    if (!p.r) suite = `<div class="duo">${b('vo-jet', 'ok', 'vert', 'Réussi')}${b('vo-jet', 'non', 'rouge', 'Raté')}</div>`;
+    else if (p.r === 'ok') suite = `<p><b class="ok">Réussi.</b> ${esc(V.REUSSI[p.a])}</p><div class="duo">${p.a === 'provisions' ? '<button class="btn vert" data-a="vo-eau">Eau : tout le monde à d12</button>' : ''}${changer}</div>`;
+    else if (!j.table) suite = `<p><b class="non">Raté.</b> ${esc(V.RATE[p.a])}</p>${changer}`;
+    else suite = incidentVoyage(j, p, b, changer);
+    return ongletsVoyage(n) + `<div class="vo-jet"><div class="q">${esc(n)} : ${j.c} ${V.signe(j.total)}</div><div class="m">${esc(j.mods.map(([l, m]) => l + ' ' + V.signe(m)).concat(j.note).join(' · '))}</div>${suite}</div>${pourTous}${grille}`;
+  }
+  // Raté : l'incident se lit dans les notes du meneur. Sans table, l'appli dit où la trouver.
+  function incidentVoyage(j, p, b, changer) {
+    const [nom, page] = V.TABLES[j.table]; const t = G.ep.incidents[j.table]; const secret = j.table === 'camp' ? ' Lance en secret, tu le déclenches quand tu veux.' : '';
+    if (!t) return `<p><b class="non">Raté : un incident arrive.</b>${secret} La table « ${nom} » n'est pas dans tes notes. Elle est dans le Manuel du joueur, ${page}.</p>${changer}`;
+    const fini = p.inc && (j.de !== 66 || p.inc > 10);
+    if (!fini) return `<p><b class="non">Raté : un incident arrive.</b>${secret} ${j.de === 66 ? (p.inc ? `Dizaine : ${p.inc}. Touche le dé des unités.` : 'Lance un D66, touche le dé des dizaines.') : 'Lance un D6, touche le résultat.'}</p><div class="vo-d6">${[1, 2, 3, 4, 5, 6].map((d) => b('vo-de', d, '', d)).join('')}</div>${changer}`;
+    const l = V.ligne(t, p.inc);
+    return `<p class="vo-incident"><b class="non">${p.inc}${l ? ' · ' + inl(l.nom) : ''}</b> ${l ? inl(l.texte) : 'Ta table n\'a pas de ligne pour ce résultat.'}</p><div class="duo">${b('vo-de', 0, '', 'Autre résultat')}${changer}</div>`;
+  }
+  function reservesVoyage(v, n) {
+    const p = v.pj[n];
+    const des = (k, t) => `<div class="vo-res"><span>${t}</span>${V.DES.map((d) => `<button class="btn" data-a="vo-reserve" data-n="${esc(n)}" data-k="${k}" data-v="${d}" aria-pressed="${p[k] === d}">${d ? 'd' + d : 'Vide'}</button>`).join('')}</div>`;
+    return ongletsVoyage(n) + des('no', 'Nourriture') + des('ea', 'Eau') + `<div class="vo-etats">${Object.keys(V.ETATS).map((e) => `<button class="btn" data-a="vo-etat" data-n="${esc(n)}" data-v="${e}" aria-pressed="${p.e.includes(e)}">${e}</button>`).join('')}</div>${p.e.map((e) => `<p class="vo-note"><b class="non">${e}.</b> ${esc(V.ETATS[e])}</p>`).join('') || '<p class="vo-note">Un lot de plus fait monter le dé d\'un cran, jusqu\'à d12.</p>'}`;
+  }
+  function finDeJournee(v, noms) {
+    const cel = (n, k, e) => {
+      const p = v.pj[n]; const avant = v.fin[n + '|' + k]; const b = (cls, t) => `<button class="btn ${cls}" data-a="vo-baisse" data-n="${esc(n)}" data-k="${k}">${t}</button>`;
+      if (p[k] == null) return `<div class="c"><b>?</b><button class="btn" data-a="vo-regler" data-n="${esc(n)}">Régler</button></div>`;
+      if (avant === 'mange') return `<div class="c fait"><b>${k === 'no' ? 'A mangé' : 'A bu'}</b>${b('', 'Annuler')}</div>`;
+      if (avant != null) return `<div class="c fait"><b>${p[k] ? 'd' + p[k] : 'Vide'}</b>${b('', 'Annuler')}</div>`;
+      return p[k] ? `<div class="c"><b>d${p[k]}</b>${b('rouge', 'Baisse')}</div>` : `<div class="c vide"><b>${e}</b>${b('', k === 'no' ? 'A mangé' : 'A bu')}</div>`;
+    };
+    const chaque = noms.map((n) => { const l = v.pj[n].e.filter((e) => V.PAR_JOUR[e]).map((e) => V.PAR_JOUR[e] + ' (' + e + ')'); return l.length ? n + ' : ' + l.join(', ') : ''; }).filter(Boolean);
+    return `<div class="vo-tete"><button class="btn" data-a="vo-retour">‹ Voyage</button><h2>Fin du jour ${v.jour}</h2></div>
+      <div class="vo-fin"><div class="defile" data-garde="vo-fin"><p>Chacun lance son dé de nourriture et son dé d'eau. Sur 1 ou 2, touche « Baisse ».</p>
+      <div class="vo-table"><span></span><span>Nourriture</span><span>Eau</span><span>Sommeil</span>${noms.map((n) => `<b class="n">${esc(n)}</b>${cel(n, 'no', 'Affamé')}${cel(n, 'ea', 'Assoiffé')}<div class="c ${v.dormi[n] ? '' : 'vide'}"><b>${v.dormi[n] ? 'A dormi' : 'Épuisé'}</b><button class="btn" data-a="vo-dormi" data-n="${esc(n)}">${v.dormi[n] ? 'Annuler' : 'A dormi'}</button></div>`).join('')}</div>
+      ${chaque.length ? `<div class="vo-info alerte"><p><b>À appliquer aujourd'hui</b></p>${chaque.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div>
+      <div class="vo-bas"><button class="btn or" data-a="vo-jour-suivant"><span>Jour ${v.jour + 1} ›</span></button></div></div>`;
   }
 
   const AMB5 = [['calme', 'Calme', '#8fc0e0', 'calme'], ['tension', 'Tension', '#e8b84a', 'tension'], ['combat', 'Combat', '#ee7b6c', 'combatamb'], ['mystere', 'Mystère', '#b9a0ec', 'mystere'], ['taverne', 'Taverne', '#e0a066', 'taverne']];
@@ -778,7 +862,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -797,7 +881,7 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [] }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf() }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1211,7 +1295,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       <div class="outils" role="group" aria-label="Outils">${outil(['route', 'Route', 'tel'])}${ambiance}${outil(['musiques', 'Musiques'])}${FAMILLES.map((l) => '<div class="vsep"></div>' + l.map(outil).join('')).join('')}</div>`;
   }
   // Après le son, les outils rangés par famille : personnages, action, suivi.
-  const FAMILLES = [[['persos', 'Persos'], ['chercher', 'Chercher'], ['pnj', 'PNJ']], [['combat', 'Combat'], ['rencontre', 'Rencontre']], [['journal', 'Journal']]];
+  const FAMILLES = [[['persos', 'Persos'], ['chercher', 'Chercher'], ['pnj', 'PNJ']], [['combat', 'Combat'], ['rencontre', 'Rencontre'], ['voyage', 'Voyage']], [['journal', 'Journal']]];
   // Le volet des ambiances s'ouvre au-dessus du bandeau, sans jamais recouvrir le lecteur YouTube.
   function rendreVolet() {
     if (!G.ui.volet) return '';
@@ -1454,7 +1538,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
         if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) { et.combat = nouveauCombat(b.groupes, b.consignes); donnerCartes(et); } }
         et.panneau = et.panneau === p || (p === 'journal' && et.panneau === 'campagne') ? 'scene' : p;
-        if (et.panneau === 'combat') { et.fiche = null; et.cote = null; }
+        if (p === 'rencontre') et.rencontre.voyage = false;
+        if (et.panneau === 'combat' || et.panneau === 'voyage') { et.fiche = null; et.cote = null; }
+        if (et.panneau === 'voyage') G.ui.voy.ouvert = false;
         if (window.innerWidth < 1000) { et.fiche = null; et.cote = null; }
       }, { hist: false });
       G.ui.copie = false; G.ui.copieVerif = false;
@@ -1516,7 +1602,40 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       cb.lignes = cb.lignes.filter((x) => x.id !== id);
     }); },
     d6: (el) => { faire((et) => { const n = +el.dataset.n; et.combat.sel = el.dataset.id; et.combat.d6 = et.combat.d6 === n ? null : n; }, { hist: false }); const x = $('.cb-fiche .attaque'); if (x) x.scrollIntoView({ block: 'nearest' }); },
-    'r-table': (el) => faire((et) => { et.rencontre = { table: el.dataset.id, choix: null }; }, { hist: false }),
+    // ----- Voyage -----
+    'vo-pj': (el) => { G.ui.voy.qui = el.dataset.n; G.ui.voy.ouvert = true; if (G.etat.fiche || G.etat.cote) faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }); else rendre(); },
+    'vo-fermer': () => { G.ui.voy.ouvert = false; rendre(); },
+    'vo-page': (el) => { G.ui.voy.reserves = el.dataset.v === '1'; if (el.dataset.n) { G.ui.voy.qui = el.dataset.n; G.ui.voy.ouvert = true; } rendre(); },
+    'vo-activite': (el) => { faireVoyage((v, noms) => { V.choisir(v, noms, el.dataset.n, el.dataset.v); }); const c = $('.vo-cote'); if (c) c.scrollTop = 0; },
+    'vo-tous': (el) => faireVoyage((v, noms) => { V.tous(v, noms, el.dataset.v); }),
+    'vo-lance': (el) => faireVoyage((v, noms) => { const x = v.pj[V.campeur(v, noms)]; x.r = null; x.inc = null; v.campeur = el.dataset.n; }),
+    'vo-jet': (el) => faireVoyage((v) => { const n = el.dataset.n; v.pj[n].r = el.dataset.v || null; v.pj[n].inc = null; oublierIncident(v, n); }),
+    'vo-de': (el) => faireVoyage((v, noms) => {
+      const n = el.dataset.n; const p = v.pj[n]; const j = V.jet(v, noms, n); const d = +el.dataset.v;
+      p.inc = d ? (j.de === 66 && !(p.inc && p.inc < 10) ? d : j.de === 66 ? p.inc * 10 + d : d) : null;
+      oublierIncident(v, n);
+      if (p.inc && (j.de !== 66 || p.inc > 10)) { const l = V.ligne(G.ep.incidents[j.table], p.inc); noter('Incident', n + ' (' + V.TABLES[j.table][0].toLowerCase() + ', ' + p.inc + ')' + (l ? ' : ' + sansMarques(l.nom) : ''), cleIncident(v, n)); }
+    }),
+    'vo-cheval': () => faireVoyage((v) => { v.cheval = !v.cheval; }),
+    'vo-quart': (el) => faireVoyage((v) => { v.q = +el.dataset.v; }),
+    'vo-reserve': (el) => faireVoyage((v) => { V.regler(v.pj[el.dataset.n], el.dataset.k, +el.dataset.v); }),
+    'vo-etat': (el) => faireVoyage((v) => { const p = v.pj[el.dataset.n]; V.etat(p, el.dataset.v, !p.e.includes(el.dataset.v)); }),
+    'vo-eau': () => faireVoyage((v, noms) => { noms.forEach((n) => V.regler(v.pj[n], 'ea', 12)); }),
+    'vo-suivant': () => { faireVoyage((v, noms) => { noter('Voyage', V.suivant(v, noms)); }); G.ui.voy.ouvert = false; G.ui.voy.reserves = false; rendre(); },
+    'vo-baisse': (el) => faireVoyage((v) => {
+      const { n, k } = el.dataset; const p = v.pj[n]; const c = n + '|' + k; const avant = v.fin[c];
+      if (avant != null) { if (avant !== 'mange') p[k] = avant; delete v.fin[c]; } else if (p[k]) { v.fin[c] = p[k]; p[k] = V.baisse(p[k]); } else v.fin[c] = 'mange';
+    }),
+    'vo-dormi': (el) => faireVoyage((v) => { v.dormi[el.dataset.n] = !v.dormi[el.dataset.n]; }),
+    'vo-regler': (el) => { G.ui.voy.qui = el.dataset.n; G.ui.voy.reserves = true; G.ui.voy.ouvert = true; faireVoyage((v) => { v.fin = null; }); },
+    'vo-retour': () => faireVoyage((v) => { v.fin = null; }),
+    'vo-jour-suivant': () => faireVoyage((v, noms) => { V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); }),
+    'vo-rencontre': () => faire((et) => {
+      const v = G.camp.voyage; if (!v.tirages.includes(v.q)) v.tirages.push(v.q);
+      const { ep, terrain } = tablesRencontre(); const t = !ep.length && terrain.find((x) => A.norm(x.terrain || x.nom).includes(A.norm(V.TERRAINS[v.terrain][0])));
+      et.panneau = 'rencontre'; et.rencontre = { table: t ? t.id : et.rencontre.table, choix: null, voyage: true };
+    }),
+    'r-table': (el) => faire((et) => { et.rencontre = { table: el.dataset.id, choix: null, voyage: et.rencontre.voyage }; }, { hist: false }),
     'r-choix': (el) => faire((et) => { et.rencontre.choix = +el.dataset.i; }, { hist: false }),
     'r-combat': () => faire((et) => {
       const tables = G.ep.tables; const t = tables.find((x) => x.id === et.rencontre.table) || tables[0]; const l = t.lignes[et.rencontre.choix];
@@ -1573,6 +1692,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const el = ev.target;
     if (!el.dataset) return;
     if (/^importer/.test(el.dataset.a || '') && el.files && el.files.length) { importer(el.files, el.dataset.cible); el.value = ''; }
+    if (el.dataset.a === 'vo-saison') faireVoyage((v) => { v.saison = +el.value; });
+    if (el.dataset.a === 'vo-terrain') faireVoyage((v) => { v.terrain = el.value; });
+    if (el.dataset.a === 'vo-jour') faireVoyage((v) => { v.jour = Math.max(1, Math.min(9999, parseInt(el.value, 10) || v.jour)); });
     if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); }, { hist: false });
     if (el.dataset.a === 'pnj-qui') { const x = G.etat.improvises.find((y) => y.id === G.etat.pnj.carte.id); if (x) { x.qui = el.value.trim(); noterPnj(x); sauver(); } }
     if (el.dataset.a === 'joueur') { G.etat.joueurs[el.dataset.n] = el.value; sauver(); }
