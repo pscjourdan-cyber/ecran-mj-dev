@@ -16,4 +16,7 @@ function changer(f, avant, apres) {
 }
 changer('js/canal.js', 'const stable = false;', 'const stable = true;');
 changer('manifest.webmanifest', ' (dev)"', '"');
+changer('manifest.webmanifest', 'Écran MJ dev', 'Écran MJ');
+// L'icône du site de dev porte la marque DEV ; le stable prend celle sans marque.
+for (const f of ['index.html', 'manifest.webmanifest', 'sw.js']) { const p = path.join(sortie, f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replaceAll('icone-dev', 'icone')); }
 console.log('Copie stable prête : ' + sortie + ' (version ' + /VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(sortie, 'js/app.js'), 'utf8'))[1] + ')');

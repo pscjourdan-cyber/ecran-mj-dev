@@ -27,6 +27,10 @@ const paquet = (id) => ({ format: 'ecran-mj/paquet-1', id, episode: id, pj: ['Al
   ok(!/tests|outils|README/.test(fichiers), 'la copie stable ne contient que l\'appli : ' + fichiers);
   ok(!/\(dev\)/.test(fs.readFileSync(path.join(dossier, 'stable/manifest.webmanifest'), 'utf8')), 'son nom n\'a pas la marque « dev »');
 
+  for (const [site, marque] of [['dev', true], ['stable', false]]) {
+    const lu = (f) => fs.readFileSync(path.join(dossier, site, f), 'utf8'); const ic = ['index.html', 'manifest.webmanifest', 'sw.js'].flatMap((f) => lu(f).match(/icone[\w-]*\.(?:png|svg)/g) || []);
+    ok(ic.length >= 5 && ic.every((f) => fs.existsSync(path.join(dossier, site, f)) && f.startsWith('icone-dev') === marque), site + ' : ses icônes existent, ' + (marque ? 'avec' : 'sans') + ' la marque DEV');
+  }
   const dev = await ouvrir('dev'); ok(/site de dev/.test(await dev.textContent('.sous')), 'le site de dev se reconnaît'); await importer(dev, 'essai');
   await dev.click('.reprendre'); await dev.click('.outil[data-p="journal"]'); await dev.fill('#note-rapide', 'Une note'); await dev.click('[data-a="note-tenir"]');
   const st = await ouvrir('stable'); ok(!/dev/.test(await st.textContent('.sous')) && !(await st.$('.reprendre[data-id]')), 'le site stable ne montre pas les épisodes de dev');
