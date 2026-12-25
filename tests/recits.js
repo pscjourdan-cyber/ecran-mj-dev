@@ -77,7 +77,13 @@ async function essai(nom, vue) {
   dire((await morts())[0] === 'Hors combat=Vieille louve, renonce (round 1)', '« Renonce » : le journal ne dit plus mort');
   await fermer();
   // Par le « − » de la liste : la fiche de celui qui tombe s'ouvre
-  for (let i = 0; i < 4; i++) await p.click('.cbt:has(.qui b:text-is("Brigand 2")) .moins');
+  const moins = '.cbt:has(.qui b:text-is("Brigand 2")) .moins';
+  const sous = () => p.evaluate(() => { const c = document.querySelector('.combattants').getBoundingClientRect(); const x = [...document.querySelectorAll('.cbt-dit .rc-dit')].find((e) => e.offsetParent); if (!x) return ''; const q = x.getBoundingClientRect(); return q.top >= c.top - 1 && q.bottom <= c.bottom + 1 ? x.textContent : 'cachée'; });
+  await p.click(moins);
+  if (large) dire(/Brigand 2/.test(await p.textContent('.cb-nom')) && !!(await p.$('.recit')) && !(await sous()), '« − » de la liste : la phrase est à droite');
+  else dire((await sous()).length > 20, '« − » de la liste : la phrase se lit sous la ligne, sans rien ouvrir');
+  for (let i = 0; i < 3; i++) await p.click(moins);
+  if (!large) { dire((await sous()).length > 20 && /Hors combat/.test(await p.textContent('.cbt-dit')), 'tombé par la liste : la phrase « hors combat » est sous la ligne'); await photo('liste'); }
   if (!large) await choisir('Brigand 2');
   dire(/Brigand 2/.test(await p.textContent('.cb-nom')) && !!(await p.$('.recit.fin')), 'tombé par la liste : sa phrase est là');
   await p.click('.cb-stats [data-d="-1"]');
@@ -86,6 +92,17 @@ async function essai(nom, vue) {
   // Un adversaire sans table d'attaques a aussi ses phrases
   await choisir('Brigand 1'); await p.click('[data-a="issue"][data-v="touche"]');
   dire((await dit('.cb-fiche >')).length > 20, 'sans table d6 : la phrase d\'attaque marche');
+  if (!large) {
+    await fermer(); await p.evaluate(() => { const c = window.__ecran.etat.combat; const l = c.lignes.find((x) => x.nom === 'Brigand 1'); c.tour = l.id; });
+    await choisir('Brigand 1'); await fermer();
+    await p.click('.cbt-dit [data-a="issue"][data-v="pare"]');
+    dire((await sous()).length > 20, 'à son tour : l\'attaque se raconte depuis la liste'); await photo('tour');
+  }
+  // Un combat commencé avant ces phrases : l'adversaire déjà tombé en reçoit une ; seul debout, « Suivant » annonce le round
+  await fermer();
+  await p.evaluate(() => { const c = window.__ecran.etat.combat; c.lignes = c.lignes.filter((x) => /Brigand [12]/.test(x.nom)); c.lignes[1].force = 0; c.lignes[1].recit = null; c.tour = c.sel = c.lignes[0].id; });
+  await choisir('Brigand 2'); dire(!!(await p.$('.recit.fin')), 'déjà tombé avant : une phrase quand même');
+  dire(/^Round 2/.test(await p.textContent('.suivant')), 'seul debout : le bouton annonce « Round 2 »');
   await p.reload(); await p.click('.reprendre');
   dire(await p.evaluate(() => !!window.__ecran.etat.combat.lignes.find((l) => l.recit)), 'la phrase survit à un rechargement');
   dire(!erreurs.length, 'aucune erreur ' + erreurs.join(' | '));

@@ -10,7 +10,7 @@
   const V = window.Voyage;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.13.0';
+  const VERSION = '1.13.1';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -685,7 +685,7 @@
       const fin = l.force === 0 ? 'meurt' : null;
       l.recit = { fin, grave: d >= 3 || l.force <= l.max / 3, arme: et.combat.arme || 'lame' };
       raconter(l);
-      if (fin && et.combat.sel !== l.id) { et.combat.sel = l.id; et.combat.d6 = et.combat.issue = null; if (G.ui.combat && !G.ui.combat.carte) G.ui.combat = null; }
+      if (et.combat.sel !== l.id) { et.combat.sel = l.id; et.combat.d6 = et.combat.issue = null; if (G.ui.combat && !G.ui.combat.carte) G.ui.combat = null; }
     }
   }
   // La phrase proposée après un coup, ou quand l'adversaire tombe. Elle est gardée avec lui : « Annuler » la retire aussi.
@@ -695,6 +695,19 @@
     const s = Rc.sorte([l.nom, f && f.nom, f && f.type].concat(f ? f.combat.d6.map((x) => x.nom) : []).join(' '));
     r.t = r.fin ? Rc.horsCombat(s, r.arme, r.fin, recents()) : Rc.coup(s, r.arme, r.grave, recents());
   }
+  // Un adversaire tombé sans phrase (combat ouvert avant la v1.13, par exemple) en reçoit une.
+  function direTombe(et, l) { if (l.pj || !l.max || l.force > 0 || l.recit) return; l.recit = { fin: 'meurt', grave: true, arme: et.combat.arme || 'lame' }; raconter(l); }
+  // Quand la colonne de droite n'est pas là (téléphone, ou fiche ouverte), la phrase se lit sous la ligne de l'adversaire.
+  function sousLigne(l, cb, sel) {
+    if (l.pj) return '';
+    const f = l.fiche && fiche(l.fiche); let h = '';
+    if (l === sel && l.recit) h += `<div class="lbl">${l.recit.fin ? 'Hors combat, à raconter' : 'Le coup, à raconter'}</div>${phrase('recit-autre', l.id, l.recit.t)}<button class="btn plein" data-a="choisir" data-id="${esc(l.id)}">${l.recit.fin ? 'Meurt, inconscient, renonce, arme' : 'Changer l\'arme'} ›</button>`;
+    if (l.id === cb.tour && debout(l)) h += f && f.combat.d6.length
+      ? `<button class="btn plein" data-a="choisir" data-id="${esc(l.id)}">Son attaque au D6 ›</button>`
+      : `<div class="lbl">Son attaque : ce qui arrive</div>${puces('issue', Object.entries(Rc.ISSUES), l === sel && cb.issue ? cb.issue.k : null, l.id)}${l === sel && cb.issue ? phrase('issue-autre', l.id, cb.issue.t) : ''}`;
+    return h ? `<div class="cbt-dit">${h}</div>` : '';
+  }
+  const voirDit = () => { const x = $('.combattants .rc-dit'); if (x && x.offsetParent) x.parentElement.scrollIntoView({ block: 'nearest' }); };
   const estPeur = (att) => !!att && /\b(peur|terreur|effroi)\b/.test(A.norm(att.nom + ' ' + att.effet));
   const attaqueLue = (cb) => { const l = ligneCombat(cb.sel || cb.tour); const f = l && l.fiche && fiche(l.fiche); return f && cb.d6 ? f.combat.d6.find((x) => x.n === cb.d6) : null; };
   const puces = (a, choix, actif, id, cls) => `<div class="rc-puces ${cls || ''}">${choix.map(([k, nom]) => `<button data-a="${a}" data-id="${esc(id)}" data-v="${k}" aria-pressed="${k === actif}">${nom}</button>`).join('')}</div>`;
@@ -705,20 +718,21 @@
     const cb = G.etat.combat; const ui = G.ui.combat || {};
     const tri = enOrdre(cb); const carteDe = ui.carte && ligneCombat(ui.carte);
     const sel = ligneCombat(cb.sel) || ligneCombat(cb.tour) || tri[0]; const s = suivant(cb);
+    if (sel) direTombe(G.etat, sel);
     const lignes = tri.map((l) => {
       const joue = l.id === cb.tour && !carteDe;
       return `<div class="cbt ${l.pj ? 'pj' : ''} ${debout(l) ? '' : 'mort'} ${joue || l === carteDe ? 'tour' : ''} ${l === sel && !carteDe && !ui.ajout ? 'choisi' : ''}">
         <button class="carte-i" data-a="carte-voir" data-id="${esc(l.id)}" aria-label="Carte d'initiative de ${esc(l.nom)}">${l.carte === '' ? '–' : l.carte}</button>
         <button class="qui" data-a="choisir" data-id="${esc(l.id)}" ${joue ? 'aria-current="true"' : ''}><b>${esc(l.nom)}</b>${joue ? '<i class="joue">joue</i>' : ''}${l.marques.length ? `<span>${l.marques.map(esc).join(' · ')}</span>` : ''}</button>
         ${l.pj ? '' : `<div class="force"><b>${l.force} / ${l.max}</b><button class="moins" data-a="force" data-id="${esc(l.id)}" data-d="1" aria-label="Retirer 1 Force à ${esc(l.nom)}">−</button></div>`}
-      </div>`;
+      </div>${carteDe || ui.ajout ? '' : sousLigne(l, cb, sel)}`;
     }).join('');
     const c = cb.consignes;
     return `<div class="cb-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button><h2><span class="mot">Combat · </span>Round ${cb.round}</h2><button class="btn" data-a="regles" data-v="combat" aria-label="Règles de combat" aria-pressed="${G.etat.cote === 'regles' && !G.etat.fiche}">${I.regles}<span class="mot"> Règles</span></button><button class="btn" data-a="ajout-voir" aria-label="Ajouter un adversaire" aria-pressed="${!!ui.ajout}">+<span class="mot"> Adversaire</span></button><button class="btn rouge" data-a="combat-fin">Terminer</button></div>
       ${c ? `<div class="cb-but">${[['but', 'But'], ['fin', 'Fin'], ['decor', 'Décor']].filter(([k]) => c[k]).map(([k, lib]) => `<div><b>${lib}</b> · ${inl(c[k])}</div>`).join('')}</div>` : ''}
       <div class="cb-corps">
         <div class="combattants defile" data-garde="combattants">${lignes}</div>
-        <div class="cb-bar">${G.ui.bruits ? `<div class="coups" role="group" aria-label="Bruits de combat">${B.combat.map(boutonSon).join('')}</div>` : ''}<button class="btn or suivant" data-a="suivant" ${s ? '' : 'disabled'}><span>${cb.tour ? 'Suivant' : 'Commencer'}${s ? ' : ' + esc(s.l.nom) : ''} ›</span></button><button class="btn" data-a="bruits" aria-expanded="${G.ui.bruits}">Bruits ${G.ui.bruits ? '▾' : '▴'}</button></div>
+        <div class="cb-bar">${G.ui.bruits ? `<div class="coups" role="group" aria-label="Bruits de combat">${B.combat.map(boutonSon).join('')}</div>` : ''}<button class="btn or suivant" data-a="suivant" ${s ? '' : 'disabled'}><span>${s && s.l.id === cb.tour ? 'Round ' + (cb.round + 1) : (cb.tour ? 'Suivant' : 'Commencer') + (s ? ' : ' + esc(s.l.nom) : '')} ›</span></button><button class="btn" data-a="bruits" aria-expanded="${G.ui.bruits}">Bruits ${G.ui.bruits ? '▾' : '▴'}</button></div>
         <div class="cb-cote ${G.ui.combat ? 'ouvert' : ''}"><div class="cb-fiche defile" data-garde="cb:${esc(carteDe ? 'carte' : ui.ajout ? 'ajout' : sel ? sel.id : '')}">${carteDe ? grilleCartes(carteDe) : ui.ajout ? `<div class="cb-nom"><h3>Ajouter</h3><button class="btn" data-a="cb-fermer">Fermer</button></div>${choixAdversaires('combat-ajouter')}` : sel ? ficheCombat(sel, cb) : ''}</div>
           ${carteDe || ui.ajout || !sel ? '' : `<div class="marques defile" data-garde="cbm:${esc(sel.id)}">${marquesDe(sel)}</div>`}</div>
       </div>`;
@@ -1650,7 +1664,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       G.ui.combat = null; G.ui.marqueLibre = null; faire((et) => avancer(et.combat));
       const l = $('.cbt.tour'); if (l) l.scrollIntoView({ block: 'nearest' });
     },
-    choisir: (el) => { G.ui.combat = { fiche: true }; G.ui.marqueLibre = null; faire((et) => { if (et.combat.sel !== el.dataset.id) et.combat.d6 = et.combat.issue = null; et.combat.sel = el.dataset.id; et.fiche = null; et.cote = null; }, { hist: false }); },
+    choisir: (el) => { G.ui.combat = { fiche: true }; G.ui.marqueLibre = null; faire((et) => { if (et.combat.sel !== el.dataset.id) et.combat.d6 = et.combat.issue = null; et.combat.sel = el.dataset.id; direTombe(et, ligneCombat(el.dataset.id)); et.fiche = null; et.cote = null; }, { hist: false }); },
     'carte-voir': (el) => { G.ui.combat = { carte: el.dataset.id }; montrerCote(); },
     'carte-groupe': () => { G.ui.combat.groupe = !G.ui.combat.groupe; rendre(); },
     carte: (el) => faire((et) => {
@@ -1660,7 +1674,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       l.carte = n;
       if (n === '') G.ui.combat = null; else donnerCartes(et);
     }),
-    force: (el) => faire((et) => { const l = ligneCombat(el.dataset.id); if (l) blesser(et, l, +el.dataset.d); }),
+    force: (el) => { faire((et) => { const l = ligneCombat(el.dataset.id); if (!l) return; if (l.force === 0 && +el.dataset.d > 0) { et.combat.sel = l.id; direTombe(et, l); } else blesser(et, l, +el.dataset.d); }); voirDit(); },
     'recit-autre': (el) => faire(() => { const l = ligneCombat(el.dataset.id); if (l && l.recit) raconter(l); }, { hist: false }),
     'recit-arme': (el) => faire((et) => { const l = ligneCombat(el.dataset.id); if (!l || !l.recit) return; et.combat.arme = l.recit.arme = el.dataset.v; raconter(l); }, { hist: false }),
     // Un adversaire inconscient ou en fuite n'est pas compté parmi les morts dans le journal.
@@ -1670,7 +1684,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const j = et.journal.find((x) => x.cle === 'mort:' + l.id);
       if (j) { j.k = l.recit.fin === 'meurt' ? 'Mort' : 'Hors combat'; j.t = l.nom + ({ inconscient: ', inconscient', renonce: ', renonce' }[l.recit.fin] || '') + ' ' + /\(round \d+\)$/.exec(j.t)[0]; }
     }, { hist: false }),
-    issue: (el) => { faire((et) => { const cb = et.combat; cb.sel = el.dataset.id; cb.issue = { k: el.dataset.v, t: Rc.attaque(el.dataset.v, estPeur(attaqueLue(cb)), recents()) }; }, { hist: false }); const x = $('.cb-fiche > .rc-dit'); if (x) x.scrollIntoView({ block: 'nearest' }); },
+    issue: (el) => { faire((et) => { const cb = et.combat; cb.sel = el.dataset.id; cb.issue = { k: el.dataset.v, t: Rc.attaque(el.dataset.v, estPeur(attaqueLue(cb)), recents()) }; }, { hist: false }); const x = $('.cb-fiche > .rc-dit'); if (x) x.scrollIntoView({ block: 'nearest' }); voirDit(); },
     'issue-autre': () => faire((et) => { const cb = et.combat; if (cb.issue) cb.issue.t = Rc.attaque(cb.issue.k, estPeur(attaqueLue(cb)), recents()); }, { hist: false }),
     usure: (el) => faire(() => { const l = ligneCombat(el.dataset.id); if (l) l.prot = Math.max(0, l.prot - 1); }),
     marque: (el) => faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); const m = el.dataset.m; l.marques = l.marques.includes(m) ? l.marques.filter((x) => x !== m) : l.marques.concat(m); }),
