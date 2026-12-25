@@ -275,13 +275,14 @@ footer.bandeau { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: c
 .morceau-en-cours b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .morceau-en-cours span { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vsep { width: 1px; height: 56px; background: var(--or-fond); flex: none; }
-.outils, .ambiances { display: flex; gap: 6px; flex: none; }
-.ambiances { flex: 1; min-width: 0; }
+.outils { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 .outil { width: 60px; height: 64px; flex: none; border-radius: 12px; border: 1px solid var(--trait); background: #1b1713; color: var(--texte); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; font-size: 12px; font-weight: 700; }
 .outil[aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
-.amb { height: 64px; flex: 1; min-width: 0; border-radius: 12px; border: 1px solid var(--trait); background: #1b1713; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; font-size: 12px; font-weight: 700; color: var(--c); }
-.amb[aria-pressed="true"] { border: 2px solid var(--c); background: #2a2218; box-shadow: inset 0 0 0 1px var(--c); }
-.amb:disabled { opacity: .35; }
+.outil.amb { color: var(--c); } .outil.amb[aria-expanded="true"] { border: 2px solid var(--c); background: #2a2218; }
+.volet { position: absolute; left: 12px; bottom: calc(var(--bandeau) + 12px); z-index: 40; display: flex; gap: 8px; padding: 12px; border-radius: 16px; border: 2px solid #6a5a48; background: #1d1712; box-shadow: 0 8px 30px #000; }
+.volet button { width: 112px; height: 92px; border-radius: 12px; border: 1px solid var(--trait); background: #1b1713; color: var(--c); font-size: 18px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0; }
+.volet button[aria-pressed="true"] { border: 2px solid var(--c); background: #2a2218; } .volet button:disabled { opacity: .35; }
+.volet svg { width: 30px; height: 30px; }
 
 /* ---------- Lecteur YouTube : toujours visible, jamais recouvert ---------- */
 #lecteur { position: fixed; right: 12px; bottom: calc(var(--bandeau) + 12px); width: 200px; height: 200px; z-index: 50; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid var(--trait); box-shadow: 0 6px 20px rgba(0,0,0,.7); }
@@ -308,13 +309,22 @@ footer.bandeau { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: c
   .bandeau .vsep { display: none; }
   .outils { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
   .outils::-webkit-scrollbar { display: none; }
-  .ambiances { display: none; }
+  .outil { font-size: 13px; width: 64px; }
+  .volet { right: 12px; bottom: calc(var(--bandeau) + 224px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .volet button { width: auto; }
   .outil.tel { display: flex; }
   .panneau { padding: 14px 14px 240px; }
   .jl { grid-template-columns: 50px minmax(0, 1fr); } .jl .k { grid-column: 2; }
 }
-@media (min-width: 1000px) { .outil.tel { display: none; } }
-@media (max-width: 1100px) and (min-width: 1000px) { :root { --route: 240px; --fiche: 340px; } .morceau-en-cours { width: 130px; } .outil { width: 54px; } }
+/* Tablette : boutons larges, légendes lisibles à bout de bras ; le titre du morceau prend la place qui reste. */
+@media (min-width: 1000px) {
+  .outil.tel { display: none; }
+  .bandeau .outil, .bandeau .silence { height: 72px; font-size: 16px; gap: 3px; }
+  .bandeau .lecture, .bandeau .silence, .bandeau .b-sons { width: 72px; height: 72px; }
+  .outils .outil { flex: 0 1 88px; width: 88px; min-width: 76px; }
+  .morceau-en-cours, .son-en-cours ~ .morceau-en-cours { flex: 1 1 100px; width: auto; }
+  .morceau-en-cours b { font-size: 17px; } .morceau-en-cours span { font-size: 15px; }
+}
+@media (max-width: 1100px) and (min-width: 1000px) { :root { --route: 240px; --fiche: 340px; } .bandeau .outil, .bandeau .silence { font-size: 14px; } .bandeau .lecture, .bandeau .silence, .bandeau .b-sons { width: 62px; } .bandeau .lecture { height: 62px; } .outils { flex: 0 0 auto; } .outils .outil { flex: 0 0 64px; width: 64px; min-width: 0; } .morceau-en-cours, .son-en-cours ~ .morceau-en-cours { flex: 1 1 0; min-width: 0; } }
 /* Le lecteur (200 × 200, en bas à droite) recouvre le bas des colonnes : on leur laisse de la marge pour tout faire remonter au-dessus. */
 /* La colonne de droite s'arrête au-dessus du lecteur ; à sa gauche, toujours au même endroit, le bouton Fermer. */
 .fiche-pied { flex: none; height: 224px; padding: 12px 224px 12px 12px; border-top: 1px solid var(--trait2); display: flex; }
