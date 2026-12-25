@@ -7,7 +7,7 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -19,7 +19,7 @@
   // ---------- État global ----------
   const G = {
     ecran: 'accueil', ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -617,17 +617,22 @@
     if (p === 'scene' || p === 'precedemment') return '';
     const retour = `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
     const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, bilan: panneauBilan, verifier: panneauVerifier }[p];
+    if (p === 'combat' && G.etat.combat) return `<section class="panneau combat">${ecranCombat()}</section>`;
     return `<section class="panneau defile" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
   }
 
-  function nouveauCombat(groupes) {
-    const et = G.etat;
-    const lignes = et.pj.map((n) => ({ id: 'pj:' + n, nom: n, pj: true, carte: '', marques: [] }));
-    let d6 = null;
+  function nouveauCombat(groupes, consignes) {
+    const lignes = G.etat.pj.map((n) => ({ id: 'pj:' + n, nom: n, pj: true, carte: '', marques: [] }));
     groupes.forEach((g) => ajouterAdversaires(lignes, g.fiche, g.nombre, g.type));
-    groupes.forEach((g) => { const f = fiche(g.fiche); if (!d6 && f && f.combat.d6.length) d6 = f.id; });
-    return { round: 1, lignes, d6Fiche: d6, d6: null, ouvert: Date.now() };
+    return { round: 1, lignes, tour: null, sel: null, d6: null, consignes: consignes || null, ouvert: Date.now() };
   }
+  // Un combat neuf s'ouvre sur la distribution des cartes, sans fiche par-dessus.
+  function ouvrirCombat(et, combat) {
+    if (combat) { et.combat = combat; donnerCartes(et); }
+    et.panneau = 'combat'; et.fiche = null; et.cote = null;
+  }
+  // G.ui.combat : ce que montre la colonne de droite. null = le combattant choisi ; sinon { carte: id }, { ajout: true }, ou { fiche: true } (téléphone).
+  function donnerCartes(et) { const l = et.combat.lignes.find((x) => x.carte === ''); G.ui.combat = l ? { carte: l.id } : null; }
   function ajouterAdversaires(lignes, ficheId, nombre, typeNom) {
     const f = fiche(ficheId);
     if (!f) return;
@@ -641,40 +646,74 @@
     }
   }
   const MARQUES = ['à terre', 'agrippé', 'brisé', 'saigne', 'en feu', 'empoisonné'];
-  function panneauCombat(retour) {
-    const et = G.etat; const cb = et.combat;
-    if (!cb) return retour + `<h2>Combat</h2><p>Aucun combat ouvert.</p>${choixAdversaires('combat-creer')}`;
-    const tri = cb.lignes.slice().sort((a, b) => (a.carte === '' ? 99 : +a.carte) - (b.carte === '' ? 99 : +b.carte));
-    const cartes = ['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  function panneauCombat(retour) { return retour + `<h2>Combat</h2><p>Aucun combat ouvert.</p>${choixAdversaires('combat-creer')}`; }
+  const enOrdre = (cb) => cb.lignes.slice().sort((a, b) => (a.carte === '' ? 99 : +a.carte) - (b.carte === '' ? 99 : +b.carte));
+  const debout = (l) => l.pj || l.force > 0;
+  const ligneCombat = (id) => G.etat.combat.lignes.find((l) => l.id === id);
+  // Qui joue après : les adversaires tombés sont passés ; revenir en haut de la liste change de round.
+  function suivant(cb) {
+    const t = enOrdre(cb); const i = t.findIndex((l) => l.id === cb.tour);
+    for (let k = 1; k <= t.length; k++) { const l = t[(i + k) % t.length]; if (debout(l)) return { l, tourne: i >= 0 && i + k >= t.length }; }
+    return null;
+  }
+  function avancer(cb) {
+    const s = suivant(cb); if (!s) return;
+    if (s.tourne) cb.round++;
+    cb.tour = cb.sel = s.l.id; cb.d6 = null;
+  }
+  function blesser(et, l, d) {
+    const avant = l.force;
+    l.force = Math.max(0, Math.min(l.max, l.force - d));
+    if (avant > 0 && l.force === 0) noter('Mort', l.nom + ' (round ' + et.combat.round + ')', 'mort:' + l.id);
+    if (avant === 0 && l.force > 0) et.journal = et.journal.filter((j) => j.cle !== 'mort:' + l.id);
+  }
+  function ecranCombat() {
+    const cb = G.etat.combat; const ui = G.ui.combat || {};
+    const tri = enOrdre(cb); const carteDe = ui.carte && ligneCombat(ui.carte);
+    const sel = ligneCombat(cb.sel) || ligneCombat(cb.tour) || tri[0]; const s = suivant(cb);
     const lignes = tri.map((l) => {
-      const mort = !l.pj && l.force <= 0;
-      const marquesTous = MARQUES.concat(l.marques.filter((m) => !MARQUES.includes(m)));
-      return `<div class="cbt ${l.pj ? 'pj' : ''} ${mort ? 'mort' : ''}">
-        <select data-a="carte" data-id="${esc(l.id)}" aria-label="Carte d'initiative de ${esc(l.nom)}">${cartes.map((c) => `<option value="${c}" ${String(l.carte) === String(c) ? 'selected' : ''}>${c === '' ? '–' : c}</option>`).join('')}</select>
-        <div class="qui"><b>${esc(l.nom)}</b><span>${l.pj ? 'Personnage joueur' : mort ? 'Brisé' : (l.prot != null ? 'protection ' + l.prot + (l.naturelle ? ', naturelle' : '') : 'Force ' + l.max)}${l.marques.length ? ' · <span style="color:#ffd9ad">' + l.marques.map(esc).join(' · ') + '</span>' : ''}</span></div>
-        ${l.pj ? '' : `<div class="force"><button class="moins" data-a="force" data-id="${esc(l.id)}" data-d="-1" aria-label="Retirer 1 Force à ${esc(l.nom)}">−</button><b>${l.force} / ${l.max}</b><button class="plus" data-a="force" data-id="${esc(l.id)}" data-d="1" aria-label="Rendre 1 Force à ${esc(l.nom)}">+</button></div>`}
-        <button class="marque" data-a="marques-voir" data-id="${esc(l.id)}" aria-expanded="${G.ui.marquesDe === l.id}" aria-label="Marqueurs de ${esc(l.nom)}" style="min-width:52px;min-height:52px">${l.pj ? 'marqueurs ' : ''}▾</button>
-        ${G.ui.marquesDe === l.id ? `<div class="marques">${marquesTous.map((m) => `<button class="marque" data-a="marque" data-id="${esc(l.id)}" data-m="${esc(m)}" aria-pressed="${l.marques.includes(m)}">${esc(m)}</button>`).join('')}
-          ${G.ui.marqueLibre === l.id ? `<input class="champ" style="width:180px;min-height:40px" data-a="marque-libre" data-id="${esc(l.id)}" placeholder="ex. loup" aria-label="Marqueur libre"><button class="marque" data-a="marque-ok" data-id="${esc(l.id)}">OK</button>` : `<button class="marque" data-a="marque-ouvrir" data-id="${esc(l.id)}">＋ autre</button>`}
-          ${l.pj ? '' : `<button class="marque" data-a="retirer" data-id="${esc(l.id)}">retirer du combat</button>`}</div>` : ''}
+      const joue = l.id === cb.tour && !carteDe;
+      return `<div class="cbt ${l.pj ? 'pj' : ''} ${debout(l) ? '' : 'mort'} ${joue || l === carteDe ? 'tour' : ''} ${l === sel && !carteDe && !ui.ajout ? 'choisi' : ''}">
+        <button class="carte-i" data-a="carte-voir" data-id="${esc(l.id)}" aria-label="Carte d'initiative de ${esc(l.nom)}">${l.carte === '' ? '–' : l.carte}</button>
+        <button class="qui" data-a="choisir" data-id="${esc(l.id)}" ${joue ? 'aria-current="true"' : ''}><b>${esc(l.nom)}</b>${joue ? '<i class="joue">joue</i>' : ''}${l.marques.length ? `<span>${l.marques.map(esc).join(' · ')}</span>` : ''}</button>
+        ${l.pj ? '' : `<div class="force"><b>${l.force} / ${l.max}</b><button class="moins" data-a="force" data-id="${esc(l.id)}" data-d="1" aria-label="Retirer 1 Force à ${esc(l.nom)}">−</button></div>`}
       </div>`;
     }).join('');
-    const avecD6 = Array.from(new Set(cb.lignes.filter((l) => l.fiche && fiche(l.fiche) && fiche(l.fiche).combat.d6.length).map((l) => l.fiche)));
-    const fd = cb.d6Fiche && fiche(cb.d6Fiche);
-    const att = fd && cb.d6 ? fd.combat.d6.find((x) => x.n === cb.d6) : null;
-    return retour + `<div class="tete-panneau"><h2 style="margin:0">Combat</h2><button class="btn rouge" style="min-height:48px;font-size:15px" data-a="combat-fin">Terminer</button><span class="esp"></span>
-        <div class="rounds"><button class="carre" data-a="round" data-d="-1" aria-label="Round précédent">−</button><span class="r">Round ${cb.round}</span><button class="carre or" data-a="round" data-d="1" aria-label="Round suivant">+</button></div></div>
-      <div class="combat-grille"><div>
-      <div class="lbl" style="margin:16px 0 6px">Initiative · choisis le numéro de chaque carte, l'appli trie</div>
-      <div class="combattants">${lignes}</div></div><div class="combat-cote">
-      ${avecD6.length ? `<div class="encadre"><div style="font-size:18px;font-weight:700;color:#efe3c8">Attaque du monstre</div>
-        ${avecD6.length > 1 ? `<div class="onglets">${avecD6.map((id) => `<button data-a="d6-fiche" data-id="${esc(id)}" aria-pressed="${cb.d6Fiche === id}">${esc(fiche(id).nom)}</button>`).join('')}</div>` : `<div class="petit">${esc(fd ? fd.nom : '')}</div>`}
-        <div class="petit" style="margin-top:4px">Lance un D6, puis touche le résultat.</div>
-        <div class="d6">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-a="d6" data-n="${n}" aria-pressed="${cb.d6 === n}">${n}</button>`).join('')}</div>
-        ${att ? `<div class="attaque"><b>${inl(att.nom)}</b><div class="eff">${inl(att.effet)}</div>${att.narration ? `<div class="nar">${inl(att.narration)}</div>` : ''}</div>` : ''}
-      </div>` : ''}
-      <div class="encadre"><div style="font-size:17px;font-weight:700;margin-bottom:8px">Ajouter des adversaires</div>${choixAdversaires('combat-ajouter')}</div>
-</div></div>`;
+    const c = cb.consignes;
+    return `<div class="cb-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button><h2><span class="mot">Combat · </span>Round ${cb.round}</h2><button class="btn" data-a="ajout-voir" aria-label="Ajouter un adversaire" aria-pressed="${!!ui.ajout}">+<span class="mot"> Adversaire</span></button><button class="btn rouge" data-a="combat-fin">Terminer</button></div>
+      ${c ? `<div class="cb-but">${[['but', 'But'], ['fin', 'Fin'], ['decor', 'Décor']].filter(([k]) => c[k]).map(([k, lib]) => `<div><b>${lib}</b> · ${inl(c[k])}</div>`).join('')}</div>` : ''}
+      <div class="cb-corps">
+        <div class="combattants defile" data-garde="combattants">${lignes}</div>
+        <div class="cb-bar">${G.ui.bruits ? `<div class="coups" role="group" aria-label="Bruits de combat">${B.combat.map(boutonSon).join('')}</div>` : ''}<button class="btn or suivant" data-a="suivant" ${s ? '' : 'disabled'}><span>${cb.tour ? 'Suivant' : 'Commencer'}${s ? ' : ' + esc(s.l.nom) : ''} ›</span></button><button class="btn" data-a="bruits" aria-expanded="${G.ui.bruits}">Bruits ${G.ui.bruits ? '▾' : '▴'}</button></div>
+        <div class="cb-cote ${G.ui.combat ? 'ouvert' : ''}"><div class="cb-fiche defile" data-garde="cb:${esc(carteDe ? 'carte' : ui.ajout ? 'ajout' : sel ? sel.id : '')}">${carteDe ? grilleCartes(carteDe) : ui.ajout ? `<div class="cb-nom"><h3>Ajouter</h3><button class="btn" data-a="cb-fermer">Fermer</button></div>${choixAdversaires('combat-ajouter')}` : sel ? ficheCombat(sel, cb) : ''}</div>
+          ${carteDe || ui.ajout || !sel ? '' : `<div class="marques defile" data-garde="cbm:${esc(sel.id)}">${marquesDe(sel)}</div>`}</div>
+      </div>`;
+  }
+  function marquesDe(l) {
+    const toutes = MARQUES.concat(l.marques.filter((m) => !MARQUES.includes(m)));
+    return toutes.map((m) => `<button class="marque" data-a="marque" data-id="${esc(l.id)}" data-m="${esc(m)}" aria-pressed="${l.marques.includes(m)}">${esc(m)}</button>`).join('') +
+      (G.ui.marqueLibre === l.id ? `<input class="champ" data-a="marque-libre" data-id="${esc(l.id)}" placeholder="ex. loup" aria-label="Marqueur libre"><button class="marque" data-a="marque-ok" data-id="${esc(l.id)}">OK</button>` : `<button class="marque" data-a="marque-ouvrir" data-id="${esc(l.id)}">autre…</button>`) +
+      (l.pj ? '' : `<button class="marque" data-a="retirer" data-id="${esc(l.id)}" aria-label="Retirer ${esc(l.nom)} du combat">retirer</button>`);
+  }
+  // Une carte déjà donnée reste possible : à plus de dix combattants, il faut en partager.
+  function grilleCartes(l) {
+    const cb = G.etat.combat; const prises = cb.lignes.filter((x) => x !== l && x.carte !== '').map((x) => +x.carte);
+    const groupe = l.pj ? [] : cb.lignes.filter((x) => x.base === l.base && x.carte === '');
+    return `<div class="cb-nom"><h3>Carte : ${esc(l.nom)}</h3><button class="btn" data-a="cb-fermer">Plus tard</button></div>
+      <div class="cartes">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button data-a="carte" data-n="${n}" class="${prises.includes(n) ? 'prise' : ''}" aria-pressed="${+l.carte === n}" ${prises.includes(n) ? `aria-label="${n}, déjà donnée"` : ''}>${n}</button>`).join('')}</div>
+      ${groupe.length > 1 ? `<button class="btn plein" data-a="carte-groupe" aria-pressed="${!!G.ui.combat.groupe}">Une seule carte pour les ${groupe.length} « ${esc(l.base)} »</button>` : ''}
+      ${l.carte !== '' ? '<button class="btn plein" data-a="carte" data-n="">Reprendre sa carte</button>' : ''}`;
+  }
+  function ficheCombat(l, cb) {
+    const six = (a, cls) => `<div class="${cls}">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-a="${a}" data-id="${esc(l.id)}" data-n="${n}" data-d="${n}" ${a === 'd6' ? `aria-pressed="${cb.d6 === n}"` : `aria-label="${n} dégâts"`}>${n}</button>`).join('')}</div>`;
+    const f = l.fiche && fiche(l.fiche); const att = f && cb.d6 ? f.combat.d6.find((x) => x.n === cb.d6) : null;
+    const fermer = '<button class="btn tel" data-a="cb-fermer">Fermer</button>';
+    if (l.pj) return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${fermer}</div><p>${G.etat.joueurs[l.nom] ? esc(G.etat.joueurs[l.nom]) + '. ' : ''}Ses blessures sont sur la feuille du joueur ; ici, seulement ses états.</p>`;
+    return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${f ? `<button class="btn" data-a="fiche" data-id="${esc(f.id)}">Sa fiche</button>` : ''}${fermer}</div>
+      <div class="cb-stats"><span>Force <b>${l.force} / ${l.max}</b></span><button class="btn" data-a="force" data-id="${esc(l.id)}" data-d="-1" aria-label="Rendre 1 Force à ${esc(l.nom)}">+1</button>${l.prot != null ? `<span class="prot">Protection <b>${l.prot}</b>${l.naturelle ? '<small> ne s\'use pas</small>' : ''}</span>${l.naturelle || !l.prot ? '' : `<button class="btn" data-a="usure" data-id="${esc(l.id)}" aria-label="User la protection de 1">S'use</button>`}` : ''}</div>
+      <div class="lbl">Dégâts reçus, en une fois</div>${six('force', 'd6 degats')}
+      ${f && f.combat.d6.length ? `<div class="lbl">Attaque : lance un D6, touche le résultat</div>${six('d6', 'd6 jet')}
+        ${att ? `<div class="attaque"><b>${inl(att.nom)}</b><div class="eff">${inl(att.effet)}</div>${att.narration ? `<div class="nar">${inl(att.narration)}</div>` : ''}</div>` : ''}` : ''}`;
   }
   function choixAdversaires(action) {
     const options = Object.values(G.ep.fiches).filter((f) => f.combat.force != null || f.combat.d6.length).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -1070,12 +1109,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     lect.style.bottom = '';
     const et = G.etat;
     const aside = !!(et.fiche || et.cote);
-    const coups = et.panneau === 'combat' && et.combat;
     app.className = et.nuit ? 'nuit' : '';
     app.innerHTML = `<div class="seance ${aside ? 'avec-fiche' : ''} ${G.ui.voirRoute ? 'voir-route' : ''}">
       <nav class="route" aria-label="Route de l'épisode">${rendreRoute()}</nav>
       ${G.ui.tiroir ? `<aside class="tiroir" aria-label="Sons">${rendreTiroir()}</aside>` : ''}
-      <div class="centre ${coups ? 'avec-coups' : ''}">${rendreScene()}${rendrePanneau()}${coups ? `<div class="coups" role="group" aria-label="Bruits de combat">${B.combat.map(boutonSon).join('')}</div>` : ''}</div>
+      <div class="centre">${rendreScene()}${rendrePanneau()}</div>
       ${et.panneau === 'precedemment' && et.prec ? rendrePrecedemment() : ''}
       ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
       <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
@@ -1253,8 +1291,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
           return;
         }
         if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
-        if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) et.combat = nouveauCombat(b.groupes); }
+        if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) { et.combat = nouveauCombat(b.groupes, b.consignes); donnerCartes(et); } }
         et.panneau = et.panneau === p ? 'scene' : p;
+        if (et.panneau === 'combat') { et.fiche = null; et.cote = null; }
         if (window.innerWidth < 1000) { et.fiche = null; et.cote = null; }
       }, { hist: false });
       G.ui.copie = false; G.ui.copieVerif = false;
@@ -1274,31 +1313,54 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
-    'combat-bloc': (el) => faire((et) => { const b = trouverBloc(el.dataset.k); if (!et.combat) et.combat = nouveauCombat(b.groupes); else b.groupes.forEach((g) => { if (!et.combat.lignes.some((l) => l.fiche === g.fiche)) ajouterAdversaires(et.combat.lignes, g.fiche, g.nombre); }); et.panneau = 'combat'; noter('Combat', 'Scène ' + scene().num + ' · ' + b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ')); }),
-    'combat-creer': () => { const v = lireAjout(); if (!v) return; faire((et) => { et.combat = nouveauCombat([v]); et.panneau = 'combat'; noter('Combat', v.nombre + ' × ' + fiche(v.fiche).nom); }); },
-    'combat-ajouter': () => { const v = lireAjout(); if (!v) return; faire((et) => { ajouterAdversaires(et.combat.lignes, v.fiche, v.nombre, v.type); if (!et.combat.d6Fiche && fiche(v.fiche).combat.d6.length) et.combat.d6Fiche = v.fiche; }); },
-    'combat-fin': () => faire((et) => { noter('Combat', 'Combat terminé, round ' + et.combat.round); et.combat = null; et.panneau = 'scene'; }),
-    round: (el) => faire((et) => { et.combat.round = Math.max(1, et.combat.round + +el.dataset.d); et.combat.d6 = null; }),
-    force: (el) => faire((et) => {
-      const l = et.combat.lignes.find((x) => x.id === el.dataset.id); if (!l) return;
-      const avant = l.force;
-      l.force = Math.max(0, Math.min(l.max, l.force + +el.dataset.d));
-      if (avant > 0 && l.force === 0) noter('Mort', l.nom + ' (round ' + et.combat.round + ')', 'mort:' + l.id);
-      if (avant === 0 && l.force > 0) et.journal = et.journal.filter((j) => j.cle !== 'mort:' + l.id);
+    'combat-bloc': (el) => faire((et) => {
+      const b = trouverBloc(el.dataset.k);
+      if (!et.combat) ouvrirCombat(et, nouveauCombat(b.groupes, b.consignes));
+      else {
+        b.groupes.forEach((g) => { if (!et.combat.lignes.some((l) => l.fiche === g.fiche)) ajouterAdversaires(et.combat.lignes, g.fiche, g.nombre); });
+        if (b.consignes) et.combat.consignes = b.consignes;
+        ouvrirCombat(et);
+      }
+      noter('Combat', 'Scène ' + scene().num + ' · ' + b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', '));
     }),
+    'combat-creer': () => { const v = lireAjout(); if (!v) return; faire((et) => { ouvrirCombat(et, nouveauCombat([v])); noter('Combat', v.nombre + ' × ' + fiche(v.fiche).nom); }); },
+    'combat-ajouter': () => { const v = lireAjout(); if (!v) return; faire((et) => { ajouterAdversaires(et.combat.lignes, v.fiche, v.nombre, v.type); donnerCartes(et); }); },
+    'combat-fin': () => { G.ui.bruits = false; G.ui.combat = null; faire((et) => { noter('Combat', 'Combat terminé, round ' + et.combat.round); et.combat = null; et.panneau = 'scene'; }); },
+    'ajout-voir': () => { G.ui.combat = G.ui.combat && G.ui.combat.ajout ? null : { ajout: true }; montrerCote(); },
+    'cb-fermer': () => { G.ui.combat = null; rendre(); },
+    bruits: () => { G.ui.bruits = !G.ui.bruits; rendre(); },
+    suivant: () => {
+      G.ui.combat = null; G.ui.marqueLibre = null; faire((et) => avancer(et.combat));
+      const l = $('.cbt.tour'); if (l) l.scrollIntoView({ block: 'nearest' });
+    },
+    choisir: (el) => { G.ui.combat = { fiche: true }; G.ui.marqueLibre = null; faire((et) => { if (et.combat.sel !== el.dataset.id) et.combat.d6 = null; et.combat.sel = el.dataset.id; et.fiche = null; et.cote = null; }, { hist: false }); },
+    'carte-voir': (el) => { G.ui.combat = { carte: el.dataset.id }; montrerCote(); },
+    'carte-groupe': () => { G.ui.combat.groupe = !G.ui.combat.groupe; rendre(); },
+    carte: (el) => faire((et) => {
+      const l = ligneCombat(G.ui.combat.carte); if (!l) return;
+      const n = el.dataset.n === '' ? '' : +el.dataset.n;
+      if (G.ui.combat.groupe) et.combat.lignes.forEach((x) => { if (x.base === l.base && x.carte === '') x.carte = n; });
+      l.carte = n;
+      if (n === '') G.ui.combat = null; else donnerCartes(et);
+    }),
+    force: (el) => faire((et) => { const l = ligneCombat(el.dataset.id); if (l) blesser(et, l, +el.dataset.d); }),
+    usure: (el) => faire(() => { const l = ligneCombat(el.dataset.id); if (l) l.prot = Math.max(0, l.prot - 1); }),
     marque: (el) => faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); const m = el.dataset.m; l.marques = l.marques.includes(m) ? l.marques.filter((x) => x !== m) : l.marques.concat(m); }),
-    'marques-voir': (el) => { G.ui.marquesDe = G.ui.marquesDe === el.dataset.id ? null : el.dataset.id; G.ui.marqueLibre = null; rendre(); },
     'marque-ouvrir': (el) => { G.ui.marqueLibre = el.dataset.id; rendre(); const i = $('[data-a="marque-libre"]'); if (i) i.focus(); },
     'marque-ok': (el) => { const i = $('[data-a="marque-libre"]'); const v = i && i.value.trim(); G.ui.marqueLibre = null; if (!v) { rendre(); return; } faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); if (!l.marques.includes(v)) l.marques.push(v); }); },
-    retirer: (el) => faire((et) => { et.combat.lignes = et.combat.lignes.filter((x) => x.id !== el.dataset.id); }),
-    'd6-fiche': (el) => faire((et) => { et.combat.d6Fiche = el.dataset.id; et.combat.d6 = null; }, { hist: false }),
-    d6: (el) => faire((et) => { const n = +el.dataset.n; et.combat.d6 = et.combat.d6 === n ? null : n; }, { hist: false }),
+    retirer: (el) => { G.ui.combat = null; faire((et) => {
+      const cb = et.combat; const id = el.dataset.id;
+      if (cb.tour === id) { avancer(cb); if (cb.tour === id) cb.tour = null; }
+      if (cb.sel === id) cb.sel = null;
+      cb.lignes = cb.lignes.filter((x) => x.id !== id);
+    }); },
+    d6: (el) => { faire((et) => { const n = +el.dataset.n; et.combat.sel = el.dataset.id; et.combat.d6 = et.combat.d6 === n ? null : n; }, { hist: false }); const x = $('.cb-fiche .attaque'); if (x) x.scrollIntoView({ block: 'nearest' }); },
     'r-table': (el) => faire((et) => { et.rencontre = { table: el.dataset.id, choix: null }; }, { hist: false }),
     'r-choix': (el) => faire((et) => { et.rencontre.choix = +el.dataset.i; }, { hist: false }),
     'r-combat': () => faire((et) => {
       const tables = G.ep.tables; const t = tables.find((x) => x.id === et.rencontre.table) || tables[0]; const l = t.lignes[et.rencontre.choix];
       const groupes = l.groupes.map((g) => ({ fiche: G.ep.index[A.norm(g.fiche)], nombre: g.nombre })).filter((g) => g.fiche);
-      et.combat = nouveauCombat(groupes); et.panneau = 'combat'; noter('Rencontre', t.nom + ' · ' + l.texte);
+      ouvrirCombat(et, nouveauCombat(groupes)); noter('Rencontre', t.nom + ' · ' + l.texte);
     }),
     'ajouter-note': () => { const i = $('#note-rapide'); const v = i && i.value.trim(); if (!v) return; faire(() => noter('Note', v)); const j = $('#note-rapide'); if (j) j.focus(); },
     'copier-bilan': () => { copier(bilanMd()); G.ui.copie = true; rendre(); },
@@ -1319,6 +1381,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (l) l.t = t; else noter('PNJ', t, 'pnj:' + x.id);
   }
   function premierCombat(blocs) { for (const b of blocs) { if (b.t === 'combat') return b; if (b.blocs) { const r = premierCombat(b.blocs); if (r) return r; } } return null; }
+  // Cartes et ajout prennent la place de la fiche ouverte à droite.
+  function montrerCote() { faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }); }
   function lireAjout() {
     const s = $('[data-a="ajout-fiche"]'); const n = $('[data-a="ajout-n"]');
     if (!s) return null;
@@ -1348,7 +1412,6 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const el = ev.target;
     if (!el.dataset) return;
     if (/^importer/.test(el.dataset.a || '') && el.files && el.files.length) { importer(el.files, el.dataset.cible); el.value = ''; }
-    if (el.dataset.a === 'carte') faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); l.carte = el.value === '' ? '' : +el.value; });
     if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); }, { hist: false });
     if (el.dataset.a === 'pnj-qui') { const x = G.etat.improvises.find((y) => y.id === G.etat.pnj.carte.id); if (x) { x.qui = el.value.trim(); noterPnj(x); sauver(); } }
     if (el.dataset.a === 'joueur') { G.etat.joueurs[el.dataset.n] = el.value; sauver(); }
