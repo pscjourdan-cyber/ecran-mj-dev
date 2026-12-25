@@ -7,7 +7,7 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -125,15 +125,34 @@
       await importerNotes(await lireFichiers(fichiers), { dossier: true, cible });
     });
   }
+  // Un zip se lit comme un dossier du même nom, d'où viendraient ses notes.
+  async function lireZip(f) {
+    attente('Ouverture du zip « ' + f.name + ' »…');
+    const dedans = await Zip.ouvrir(f);
+    const entrees = (l) => l.map((x) => ({ chemin: x.chemin, ouvrir: () => ({ text: x.texte }) }));
+    const md = dedans.filter((x) => utile(x.chemin));
+    if (!md.length) return lireFichiers(entrees(dedans.filter((x) => /\.json$/i.test(x.chemin) && !/(^|\/)\./.test(x.chemin)))); // un paquet d'épisode zippé
+    const notes = await lireFichiers(entrees(md));
+    // Notes zippées sans leur dossier : le titre de la fiche de route donne l'épisode, plus sûr que « Archive (1).zip »
+    const route = notes.find((n) => !n.chemin.includes('/') && A.estRoute(n));
+    const titre = route ? A.route(route.texte).titre.split('—')[0].replace(/\//g, '-').trim() : '';
+    const nom = titre || f.name.replace(/\.zip$/i, '') || 'zip';
+    return notes.map((n) => ({ chemin: nom + '/' + n.chemin, texte: n.texte }));
+  }
   async function tenter(fn) {
     try { await fn(); } catch (e) { G.message = { type: 'alerte', texte: 'Import impossible : ' + e.message }; }
     rendre();
   }
   function importer(liste, cible) {
     const fichiers = Array.from(liste).map((f) => ({ chemin: f.webkitRelativePath || f.name, ouvrir: () => f }));
-    const dossier = fichiers.some((f) => f.chemin.includes('/'));
+    const parDossier = fichiers.some((f) => f.chemin.includes('/'));
     return tenter(async () => {
-      const lus = await lireFichiers(dossier ? fichiers.filter((f) => utile(f.chemin)) : fichiers);
+      const simples = []; const zips = [];
+      if (parDossier) simples.push(...fichiers.filter((f) => utile(f.chemin)));
+      else for (const f of fichiers) (!/\.(md|json)$/i.test(f.chemin) && (/\.zip$/i.test(f.chemin) || await Zip.est(f.ouvrir())) ? zips : simples).push(f);
+      const lus = await lireFichiers(simples);
+      for (const z of zips) lus.push(...await lireZip(z.ouvrir()));
+      const dossier = parDossier || zips.length > 0;
       const json = lus.filter((f) => !/\.md$/i.test(f.chemin) && (/\.json$/i.test(f.chemin) || /^\s*\{/.test(f.texte)));
       const paquets = json.map((f) => {
         const p = JSON.parse(f.texte);
@@ -142,13 +161,13 @@
       });
       paquets.forEach((p) => annoncer(p, enregistrerPaquet(p)));
       const md = lus.filter((f) => /\.md$/i.test(f.chemin));
-      if (md.length || !json.length) await importerNotes(md, { dossier, cible });
+      if (md.length || !json.length) await importerNotes(md, { dossier, cible, zip: zips.length > 0 });
     });
   }
 
   // cible : l'épisode à compléter. Sans cible, la fiche de route trouvée dit quel épisode importer.
   function importerNotes(notes, o) {
-    if (!notes.length) throw new Error(o.dossier ? 'ce dossier ne contient aucune note .md.' : 'aucune note .md ni paquet .json dans ce choix.');
+    if (!notes.length) throw new Error(o.zip ? 'ce zip ne contient ni note .md ni paquet .json.' : o.dossier ? 'ce dossier ne contient aucune note .md.' : 'aucune note .md ni paquet .json dans ce choix.');
     const routes = notes.filter(A.estRoute);
     if (o.cible || !routes.length) return completer(notes, routes, o);
     if (routes.length === 1) return importerEpisode(notes, routes, routes[0], o);
@@ -217,17 +236,17 @@
     if (d.laissees) texte += d.laissees > 1 ? ` ${d.laissees} autres notes laissées de côté : l'épisode ne les cite pas.` : ' Une autre note laissée de côté : l\'épisode ne la cite pas.';
     G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null };
   }
-  const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept=".json,.md,application/json,text/markdown,text/plain" multiple>`;
+  const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept="${/zip$/.test(a) ? '' : '.json,.md,application/json,text/markdown,text/plain,'}.zip,application/zip,application/x-zip-compressed" multiple>`;
   // Le même encadré après un import et dans « Vérifier l'épisode »
   function blocManquantes(id, l) {
     return `<p><b>${l.length > 1 ? 'Il manque ' + l.length + ' fiches citées' : 'Il manque une fiche citée'} par l'épisode.</b> Choisis le dossier où elles sont rangées, ou tout ton coffre : l'appli ne prend que celles-là.</p>
-      <div class="duo"><button class="btn or" data-a="dossier" data-cible="${esc(id)}">Ajouter les fiches depuis un dossier</button><label class="btn">Choisir des fichiers${inputFichiers('importer-fiches', id)}</label></div>
+      <div class="duo"><button class="btn or" data-a="dossier" data-cible="${esc(id)}">Ajouter les fiches depuis un dossier</button><label class="btn">Choisir un zip ou des fichiers${inputFichiers('importer-fiches', id)}</label></div>
       <details><summary>Voir ${l.length > 1 ? 'les ' + l.length + ' noms' : 'le nom'}</summary><ul>${l.map((m) => `<li><b>${esc(m.nom)}</b> · ${esc(m.ou)}</li>`).join('')}</ul></details>`;
   }
   function rendreMessage() {
     const m = G.message;
     if (!m) return '';
-    if (m.type === 'choix') return `<div class="message" role="status"><p><b>${esc(m.texte)}</b> Ce dossier en contient ${m.routes.length}.</p><div class="duo">${m.routes.map((r, i) => `<button class="btn or" data-a="choisir-episode" data-i="${i}">${esc(nomEpisode(r))}</button>`).join('')}</div></div>`;
+    if (m.type === 'choix') return `<div class="message" role="status"><p><b>${esc(m.texte)}</b> Ce ${m.o.zip ? 'zip' : 'dossier'} en contient ${m.routes.length}.</p><div class="duo">${m.routes.map((r, i) => `<button class="btn or" data-a="choisir-episode" data-i="${i}">${esc(nomEpisode(r))}</button>`).join('')}</div></div>`;
     return `<div class="message ${m.type}" role="status"><p>${esc(m.texte)}</p>${m.manquantes && m.manquantes.length ? blocManquantes(m.id, m.manquantes) : ''}${m.aGarder ? `<button class="btn" data-a="garder-laissees">${m.aGarder.length > 1 ? 'Garder aussi ces ' + m.aGarder.length + ' notes' : 'Garder aussi cette note'}</button>` : ''}</div>`;
   }
 
@@ -332,7 +351,7 @@
       <div><h1>L'Écran du MJ</h1><div class="sous">Nom provisoire · version ${VERSION} (dev)</div></div>
       <div data-message>${rendreMessage()}</div>
       <div class="cols">
-        ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le dossier de ton épisode, ou tout ton coffre : l'appli prend les scènes et les fiches qu'elles citent. Tout reste sur cet appareil.</span><span></span></div>`}
+        ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le dossier de ton épisode, ou tout ton coffre, tel quel ou en zip : l'appli prend les scènes et les fiches qu'elles citent. Tout reste sur cet appareil.</span><span></span></div>`}
         <div class="liste">
           ${dernier ? `<div class="duo">
             <button class="grand-choix violet" data-a="repeter" data-id="${esc(dernier.id)}"><b>Répéter l'épisode</b><span>La veille : tout se parcourt, rien ne compte comme joué.</span></button>
@@ -341,7 +360,7 @@
           <div class="lbl">${l.length ? 'Ou choisir un épisode' : 'Épisodes'}</div>
           ${eps || '<div class="petit">Aucun épisode sur cet appareil.</div>'}
           <div class="lbl">Importer un épisode</div>
-          <div class="duo"><button class="btn or" data-a="dossier">Depuis un dossier du coffre</button><label class="btn">Choisir des fichiers (.json, .md)${inputFichiers('importer')}</label></div>
+          <div class="duo"><button class="btn or" data-a="dossier">Depuis un dossier du coffre</button><label class="btn or">Depuis un zip${inputFichiers('importer-zip')}</label><label class="btn">Choisir des fichiers (.json, .md)${inputFichiers('importer')}</label></div>
           <div class="petit">${navigator.onLine === false ? 'Hors ligne : tout marche sauf la musique.' : 'En ligne.'} Les notes ne quittent jamais cet appareil.</div>
         </div>
       </div>
@@ -746,7 +765,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       ${G.ep.ajustements.length ? `<ul class="b-puces">${G.ep.ajustements.map((l) => `<li>${inl(l)}</li>`).join('')}</ul>` : '<p class="petit">Aucun dans ce paquet.</p>'}
       <h3>Contenu du paquet</h3><p class="petit">${G.ep.scenes.length} scènes, ${Object.keys(G.ep.fiches).length} fiches, ${G.ep.reserve.length} ambiances en réserve. Importé ${depuis((listePaquets().find((p) => p.id === G.ep.id) || {}).importe)}.</p>
       <div class="lbl" style="margin-bottom:8px">Ajouter ou mettre à jour des notes</div>
-      <div class="duo"><button class="btn" data-a="dossier" data-cible="${esc(G.ep.id)}">Depuis un dossier</button><label class="btn">Choisir des fichiers${inputFichiers('importer', G.ep.id)}</label></div>`;
+      <div class="duo"><button class="btn" data-a="dossier" data-cible="${esc(G.ep.id)}">Depuis un dossier</button><label class="btn">Choisir un zip ou des fichiers${inputFichiers('importer', G.ep.id)}</label></div>`;
   }
 
   // ---------- Colonne de droite : fiche, personnages, recherche ----------
