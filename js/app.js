@@ -8,8 +8,9 @@
   const B = window.Banques;
   const P = window.Pnj;
   const V = window.Voyage;
+  const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.11.0';
+  const VERSION = '1.12.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -22,7 +23,7 @@
   // ---------- État global ----------
   const G = {
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false }, voy: { qui: null, reserves: false, ouvert: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -393,6 +394,7 @@
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     combat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/></svg>',
     voyage: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>',
+    regles: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.5V18.5C7 18.5 10 19 12 20.5 14 19 17 18.5 20.5 18.5V4.5C17 4.5 14 5 12 6.5zM12 6.5V20.5"/></svg>',
     rencontre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
     musiques: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
     journal: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>',
@@ -691,7 +693,7 @@
       </div>`;
     }).join('');
     const c = cb.consignes;
-    return `<div class="cb-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button><h2><span class="mot">Combat · </span>Round ${cb.round}</h2><button class="btn" data-a="ajout-voir" aria-label="Ajouter un adversaire" aria-pressed="${!!ui.ajout}">+<span class="mot"> Adversaire</span></button><button class="btn rouge" data-a="combat-fin">Terminer</button></div>
+    return `<div class="cb-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button><h2><span class="mot">Combat · </span>Round ${cb.round}</h2><button class="btn" data-a="regles" data-v="combat" aria-label="Règles de combat" aria-pressed="${G.etat.cote === 'regles' && !G.etat.fiche}">${I.regles}<span class="mot"> Règles</span></button><button class="btn" data-a="ajout-voir" aria-label="Ajouter un adversaire" aria-pressed="${!!ui.ajout}">+<span class="mot"> Adversaire</span></button><button class="btn rouge" data-a="combat-fin">Terminer</button></div>
       ${c ? `<div class="cb-but">${[['but', 'But'], ['fin', 'Fin'], ['decor', 'Décor']].filter(([k]) => c[k]).map(([k, lib]) => `<div><b>${lib}</b> · ${inl(c[k])}</div>`).join('')}</div>` : ''}
       <div class="cb-corps">
         <div class="combattants defile" data-garde="combattants">${lignes}</div>
@@ -724,7 +726,8 @@
       <div class="cb-stats"><span>Force <b>${l.force} / ${l.max}</b></span><button class="btn" data-a="force" data-id="${esc(l.id)}" data-d="-1" aria-label="Rendre 1 Force à ${esc(l.nom)}">+1</button>${l.prot != null ? `<span class="prot">Protection <b>${l.prot}</b>${l.naturelle ? '<small> ne s\'use pas</small>' : ''}</span>${l.naturelle || !l.prot ? '' : `<button class="btn" data-a="usure" data-id="${esc(l.id)}" aria-label="User la protection de 1">S'use</button>`}` : ''}</div>
       <div class="lbl">Dégâts reçus, en une fois</div>${six('force', 'd6 degats')}
       ${f && f.combat.d6.length ? `<div class="lbl">Attaque : lance un D6, touche le résultat</div>${six('d6', 'd6 jet')}
-        ${att ? `<div class="attaque"><b>${inl(att.nom)}</b><div class="eff">${inl(att.effet)}</div>${att.narration ? `<div class="nar">${inl(att.narration)}</div>` : ''}</div>` : ''}` : ''}`;
+        ${att ? `<div class="attaque"><b>${inl(att.nom)}</b><div class="eff">${inl(att.effet)}</div>${att.narration ? `<div class="nar">${inl(att.narration)}</div>` : ''}</div>` : ''}` : ''}
+      ${f && /monstre|creature/.test(A.norm(f.type || '')) ? '<button class="btn plein" data-a="regles" data-v="monstres">Règles des monstres</button>' : ''}`;
   }
   function choixAdversaires(action) {
     const options = Object.values(G.ep.fiches).filter((f) => f.combat.force != null || f.combat.d6.length).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -1112,6 +1115,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const et = G.etat;
     const tabs = et.recents.filter((id) => fiche(id)).map((id) => `<button role="tab" data-a="fiche" data-id="${esc(id)}" aria-selected="${et.fiche === id}">${esc(fiche(id).nom)}</button>`).join('');
     let corps = '';
+    if (!et.fiche && et.cote === 'regles') return colonneRegles();
     if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
     else if (et.fiche && fiche(et.fiche)) {
       const f = fiche(et.fiche);
@@ -1127,13 +1131,42 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     } else {
       const mode = et.cote;
       const titre = mode === 'persos' ? 'Fiches de la scène' : 'Dans cette scène';
-      corps = `${mode === 'chercher' ? `<label for="cherche" class="lbl" style="display:block;margin-bottom:6px">Chercher un nom ou un mot</label><input id="cherche" class="champ" data-a="requete" value="${esc(et.requete || '')}" placeholder="3 lettres suffisent" autocomplete="off">` : ''}
+      corps = `${mode === 'chercher' ? ongletsChercher(false) + `<label for="cherche" class="lbl" style="display:block;margin-bottom:6px">Chercher un nom ou un mot</label><input id="cherche" class="champ" data-a="requete" value="${esc(et.requete || '')}" placeholder="3 lettres suffisent" autocomplete="off">` : ''}
         ${mode === 'persos' ? tablePj() : ''}
         ${mode === 'chercher' ? '' : titreListe(titre)}
         <div data-resultats>${mode === 'chercher' ? chercher(et.requete) : resultats(scene().fiches)}</div>
         ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
     return `${tabs ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}</div>` : ''}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>
+      <div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
+  }
+  // ---------- Aide-mémoire : les règles, dans la colonne de « Chercher », pour garder la scène ou le combat sous les yeux ----------
+  const ongletsChercher = (regles) => `<div class="ru-onglets" role="group" aria-label="Où chercher"><button data-a="chercher-episode" aria-pressed="${!regles}">Épisode</button><button data-a="regles" aria-pressed="${regles}">Règles</button></div>`;
+  // En début de mot ; les règles dont le titre répond passent devant.
+  function reglesTrouvees(q) {
+    const mots = plat(q).split(/[^a-z0-9]+/).filter(Boolean); if (!mots.length || q.trim().length < 2) return [];
+    const a = (t) => { const x = ' ' + plat(t).split(/[^a-z0-9]+/).join(' '); return mots.every((m) => x.includes(' ' + m)); };
+    const toutes = [].concat(...R.SECTIONS.map((s) => s.regles));
+    const titres = toutes.filter((r) => a(r.t + ' ' + (r.m || '')));
+    return titres.concat(toutes.filter((r) => !titres.includes(r) && a([r.t, r.m || ''].concat(r.l || [], ...(r.tab || [])).join(' '))));
+  }
+  function regle(r) {
+    const ouv = G.ui.regles.ouv === r.t; const sec = R.SECTIONS.find((s) => s.regles.includes(r));
+    const mot = (l) => esc(l).replace(/^([^:.]{2,34}) :/, '<b>$1</b> :');
+    return `<div class="ru ${ouv ? 'ouv' : ''}"><button data-a="regle" data-t="${esc(r.t)}" aria-expanded="${ouv}">${esc(r.t)}</button>${ouv ? `<div class="ru-d">
+      ${r.tab ? `<table><thead><tr>${r.tab[0].map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.tab.slice(1).map((l) => `<tr>${l.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}
+      ${(r.l || []).map((l) => `<p>${mot(l)}</p>`).join('')}<small>${sec.livre ? 'Livre du meneur' : 'Manuel du joueur'}, p. ${esc(r.p)}</small></div>` : ''}</div>`;
+  }
+  function listeRegles() {
+    const u = G.ui.regles;
+    const l = u.q.trim().length > 1 ? reglesTrouvees(u.q) : R.SECTIONS.find((s) => s.id === u.sec).regles;
+    return l.map(regle).join('') || '<p class="petit">Aucune règle trouvée. Essaie un autre mot.</p>';
+  }
+  function colonneRegles() {
+    const u = G.ui.regles;
+    return `<div class="ru-tete">${ongletsChercher(true)}<input id="cherche-regle" class="champ" data-a="requete-regle" value="${esc(u.q)}" placeholder="Chercher une règle" aria-label="Chercher une règle" autocomplete="off">
+      <div class="ru-sections" role="group" aria-label="Sections">${R.SECTIONS.map((s) => `<button class="btn" data-a="regles" data-v="${s.id}" aria-pressed="${!u.q && u.sec === s.id}">${s.nom}</button>`).join('')}</div></div>
+      <div class="fiche-corps defile" data-garde="regles:${u.sec}" data-regles>${listeRegles()}</div>
       <div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
   }
   function resultats(liste, scenesTrouvees, improvises) {
@@ -1150,10 +1183,12 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const scenes = G.ep.scenes.filter((s) => A.norm(s.titre).includes(q));
     const passages = q.length >= 3 ? passagesTrouves(q) : [];
     const noms = fiches.length || scenes.length || improvisesTrouves(q).length;
-    if (!passages.length) return titreListe('Résultats') + resultats(fiches, scenes, improvisesTrouves(q));
+    const regles = q.length >= 3 ? reglesTrouvees(requete).slice(0, 3) : [];
+    const aideMemoire = regles.length ? titreListe('Dans les règles') + regles.map((r) => `<button class="ru-lien" data-a="regle-voir" data-t="${esc(r.t)}">${esc(r.t)}</button>`).join('') : '';
+    if (!passages.length) return (noms || !regles.length ? titreListe('Résultats') + resultats(fiches, scenes, improvisesTrouves(q)) : '') + aideMemoire;
     return (noms ? titreListe('Noms') + resultats(fiches, scenes, improvisesTrouves(q)) : '') + titreListe('Dans le texte') +
       passages.slice(0, MAX_PASSAGES).map((p) => `<button class="perso" data-a="passage" data-id="${esc(p.id)}" data-k="${esc(p.cle || '')}" data-f="${p.fiche ? 1 : ''}"><span>${esc(p.ou)}</span>${p.secret ? `<b class="extrait">${I.cadenas} Passage secret</b>` : `<b class="extrait">${extrait(p.texte, p.pos, p.mot)}</b>`}</button>`).join('') +
-      (passages.length > MAX_PASSAGES ? `<p class="petit">${passages.length - MAX_PASSAGES} autres passages : précise ta recherche.</p>` : '');
+      (passages.length > MAX_PASSAGES ? `<p class="petit">${passages.length - MAX_PASSAGES} autres passages : précise ta recherche.</p>` : '') + aideMemoire;
   }
   // Sans accents ni majuscules, lettre pour lettre : les positions restent celles du texte affiché.
   const plat = (t) => Array.from(t, (c) => (c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() + c).slice(0, c.length)).join('').replace(/’/g, '\'');
@@ -1283,7 +1318,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
     const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
     const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
-    const actId = et.fiche ? '' : et.cote ? et.cote : et.panneau === 'bilan' || et.panneau === 'campagne' ? 'journal' : et.panneau;
+    const actId = et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : et.panneau === 'bilan' || et.panneau === 'campagne' ? 'journal' : et.panneau;
     const outil = ([id, lib, cls]) => `<button class="outil ${cls || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : actId === id}">${I[id]}<span>${lib}</span></button>`;
     const amb = AMB5.find(([cle]) => cur && cur.amb === cle);
     const ambiance = `<button class="outil amb" style="--c:${amb ? amb[2] : '#ece4d6'}" data-a="volet" aria-expanded="${G.ui.volet}" aria-label="Ambiances${amb ? ', en cours : ' + amb[1] : ''}">${I[amb ? amb[3] : 'ambiance']}<span>Ambiance</span></button>`;
@@ -1414,6 +1449,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   function ouvrirFiche(id) {
     faire((et) => { et.recents = et.recents.filter((x) => x !== id).concat(id).slice(-3); et.fiche = id; }, { hist: false });
   }
+  // La règle ouverte remonte en haut de la colonne, pour se lire d'un coup.
+  function montrerRegle() { const o = $('.ru.ouv'); const c = $('[data-regles]'); if (o && c) c.scrollTop += o.getBoundingClientRect().top - c.getBoundingClientRect().top - 4; }
   const ACT = {
     ouvrir: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); },
     repeter: (el) => { G.message = null; ouvrirEpisode(el.dataset.id, true); },
@@ -1535,7 +1572,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
           if (!ouvert) { et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; tirerPnj(et.pnj); }
           return;
         }
-        if (p === 'persos' || p === 'chercher') { et.fiche = null; et.cote = et.cote === p ? null : p; return; }
+        if (p === 'persos' || p === 'chercher') { const ouvert = !et.fiche && (et.cote === p || (p === 'chercher' && et.cote === 'regles')); et.fiche = null; et.cote = ouvert ? null : p; return; }
         if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) { et.combat = nouveauCombat(b.groupes, b.consignes); donnerCartes(et); } }
         et.panneau = et.panneau === p || (p === 'journal' && et.panneau === 'campagne') ? 'scene' : p;
         if (p === 'rencontre') et.rencontre.voyage = false;
@@ -1559,6 +1596,16 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
     panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
+    // Sans section demandée, on retrouve la dernière. Depuis le combat, le même bouton referme.
+    regles: (el) => {
+      const u = G.ui.regles; const sec = el.dataset.v; const ouvert = G.etat.cote === 'regles' && !G.etat.fiche;
+      if (ouvert && el.closest('.cb-tete')) { ACT['fermer-fiche'](); return; }
+      if (sec) { if (sec !== u.sec || u.q) u.ouv = null; u.sec = sec; u.q = ''; }
+      faire((et) => { et.fiche = null; et.cote = 'regles'; }, { hist: false });
+    },
+    'chercher-episode': () => faire((et) => { et.cote = 'chercher'; }, { hist: false }),
+    regle: (el) => { const u = G.ui.regles; u.ouv = u.ouv === el.dataset.t ? null : el.dataset.t; rendre(); montrerRegle(); },
+    'regle-voir': (el) => { const t = el.dataset.t; Object.assign(G.ui.regles, { sec: R.SECTIONS.find((s) => s.regles.some((r) => r.t === t)).id, ouv: t, q: '' }); faire((et) => { et.fiche = null; et.cote = 'regles'; }, { hist: false }); montrerRegle(); },
     'fermer-fiche': () => faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }),
     'combat-bloc': (el) => faire((et) => {
       const b = trouverBloc(el.dataset.k);
@@ -1708,6 +1755,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       ecrireJ(K.volumes, { bruit: S.volume('bruit'), ambiance: S.volume('ambiance') });
     }
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
+    if (el.dataset && el.dataset.a === 'requete-regle') { G.ui.regles.q = el.value; $('[data-regles]').innerHTML = listeRegles(); document.querySelectorAll('.ru-sections .btn').forEach((b) => b.setAttribute('aria-pressed', !el.value && b.dataset.v === G.ui.regles.sec)); }
     if (el.dataset && el.dataset.a === 'requete') {
       G.etat.requete = el.value; sauver();
       const box = $('[data-resultats]');
