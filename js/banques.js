@@ -4,7 +4,7 @@
   'use strict';
   const COMBAT = [['epee', 'Coup d\'épée', 10], ['rate', 'Coup raté', 10], ['parade', 'Parade', 10], ['bouclier', 'Bouclier', 10], ['marteau', 'Marteau', 10], ['fleche', 'Flèche', 10], ['cri', 'Cri', 10], ['monstre', 'Monstre', 10]];
   racine.Banques = {
-    cache: 'ecran-mj-sons-1', // à renommer (-2, -3…) quand un fichier de son change
+    cache: racine.Canal.caches + 'sons-1', // à renommer (-2, -3…) quand un fichier de son change
     combat: COMBAT,
     ambiance: [
       ['Temps', [['pluie', 'Pluie', 1], ['vent', 'Vent', 1], ['orage', 'Orage', 1], ['neige', 'Tempête de neige', 1]]],

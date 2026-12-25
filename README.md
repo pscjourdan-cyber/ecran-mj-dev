@@ -12,12 +12,15 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/sons.js` joue les bruits et les ambiances (Web Audio), `js/banques.js` en donne la liste. Fichiers dans `sons/`, sources et licences dans `sons/SOURCES.txt`.
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, bilan, « Précédemment », vérification).
+  - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
+- `outils/publier.mjs` : fabrique la copie stable (`node outils/publier.mjs <dossier>`), à verser dans le dépôt du site stable après accord du MJ.
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.
 - `tests/import.js` : import d'un dossier, d'un zip ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
 - `tests/confort.js` : sauvegarde et restauration, recherche dans le texte, colonne de droite dégagée du lecteur, changements à la réimportation (épisode inventé, et réel si `PAQUET=…`).
 - `tests/campagne.js` : promesses, indices reportés, horloges, états et rappel dans la scène, sur deux épisodes inventés.
+- `tests/canal.js` : site stable et site de dev côte à côte, données et copies hors ligne séparées.
 - `tests/combat.js` : cartes, tour en cours, dégâts, attaque, états et bruits du combat, en trois tailles d'écran (épisode inventé).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.

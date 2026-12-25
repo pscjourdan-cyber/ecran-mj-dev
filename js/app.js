@@ -7,11 +7,13 @@
   const S = window.Sons;
   const B = window.Banques;
   const P = window.Pnj;
-  const VERSION = '1.9.0';
+  const Canal = window.Canal;
+  const VERSION = '1.10.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const K = { liste: 'ecran-mj/paquets', paquet: (id) => 'ecran-mj/paquet/' + id, etat: (id, rep) => 'ecran-mj/etat/' + id + (rep ? '#repetition' : ''), dernier: 'ecran-mj/dernier', campagne: 'ecran-mj/campagne', volumes: 'ecran-mj/volumes-sons', sauvegarde: 'ecran-mj/derniere-sauvegarde' };
+  const MEM = Canal.memoire;
+  const K = { liste: MEM + 'paquets', paquet: (id) => MEM + 'paquet/' + id, etat: (id, rep) => MEM + 'etat/' + id + (rep ? '#repetition' : ''), dernier: MEM + 'dernier', campagne: MEM + 'campagne', volumes: MEM + 'volumes-sons', sauvegarde: MEM + 'derniere-sauvegarde' };
   const lireJ = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const ecrireJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
   function alerteStockage() { G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine : la dernière action n\'a pas pu être gardée.' }; }
@@ -104,12 +106,12 @@
 
   // ---------- Sauvegarde ----------
   // Un seul fichier avec tout ce que l'appli garde sur l'appareil : épisodes, séances, journal, volumes, positions des morceaux.
-  const PREFIXE = 'ecran-mj/'; const FORMAT_SAUV = 'ecran-mj/sauvegarde-1';
-  const aSauver = (k) => k.startsWith(PREFIXE) && k !== K.sauvegarde && !k.endsWith('#repetition');
+  const FORMAT_SAUV = 'ecran-mj/sauvegarde-1';
+  const aSauver = (k) => k.startsWith(MEM) && k !== K.sauvegarde && !k.endsWith('#repetition');
   function sauvegarder() {
     if (G.ecran === 'seance') sauver();
     const donnees = {};
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (aSauver(k)) donnees[k] = localStorage.getItem(k); }
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (aSauver(k)) donnees[Canal.neutre + k.slice(MEM.length)] = localStorage.getItem(k); }
     const d = new Date(); const deux = (n) => String(n).padStart(2, '0');
     const nom = `ecran-mj-sauvegarde-${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}-${deux(d.getHours())}h${deux(d.getMinutes())}.json`;
     const url = URL.createObjectURL(new Blob([JSON.stringify({ format: FORMAT_SAUV, version: VERSION, date: d.getTime(), donnees })], { type: 'application/json' }));
@@ -124,7 +126,7 @@
     if (s.format !== FORMAT_SAUV) throw new Error('cette sauvegarde vient d\'une version plus récente de l\'appli.');
     const donnees = {}; let episodes;
     try {
-      Object.entries(s.donnees).forEach(([k, v]) => { if (!aSauver(k)) return; if (k !== K.dernier) JSON.parse(v); donnees[k] = String(v); });
+      Object.entries(s.donnees).forEach(([neutre, v]) => { if (!neutre.startsWith(Canal.neutre)) return; const k = MEM + neutre.slice(Canal.neutre.length); if (!aSauver(k)) return; if (k !== K.dernier) JSON.parse(v); donnees[k] = String(v); });
       episodes = JSON.parse(donnees[K.liste] || '[]');
       episodes.forEach((e) => A.episode(JSON.parse(donnees[K.paquet(e.id)])));
     } catch (e) { throw abimee(); }
@@ -146,7 +148,7 @@
       avant.forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); });
       throw new Error('mémoire de l\'appareil pleine. Rien n\'a été changé.');
     }
-    try { sessionStorage.setItem('ecran-mj/message', 'Sauvegarde du ' + dateHeure(m.date) + ' restaurée : ' + pl(ids.length, 'épisode') + '.'); } catch (e) {}
+    try { sessionStorage.setItem(MEM + 'message', 'Sauvegarde du ' + dateHeure(m.date) + ' restaurée : ' + pl(ids.length, 'épisode') + '.'); } catch (e) {}
     G.ep = null; // rien de l'ancienne séance ne doit être réécrit en quittant la page
     location.replace(location.pathname);
   }
@@ -428,7 +430,7 @@
         ${G.suppr === p.id ? `<button class="btn rouge" data-a="supprimer" data-id="${esc(p.id)}">Toucher encore pour supprimer</button><button class="btn" data-a="annuler-suppr">Garder</button>` : `<button class="btn" data-a="supprimer" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.titre)}">${I.croix}</button>`}
       </div>`).join('');
     return `<div class="accueil">
-      <div><h1>L'Écran du MJ</h1><div class="sous">Nom provisoire · version ${VERSION} (dev)</div></div>
+      <div><h1>${Canal.nom}</h1><div class="sous">Version ${VERSION}${Canal.stable ? '' : ' · site de dev'}</div></div>
       <div data-message>${rendreMessage()}</div>
       <div class="cols">
         ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le dossier de ton épisode, ou tout ton coffre, tel quel ou en zip : l'appli prend les scènes et les fiches qu'elles citent. Tout reste sur cet appareil.</span><span></span></div>`}
@@ -442,6 +444,7 @@
           ${eps || '<div class="petit">Aucun épisode sur cet appareil.</div>'}
           <div class="lbl">Importer un épisode</div>
           <div class="duo"><button class="btn or" data-a="dossier">Depuis un dossier du coffre</button><label class="btn or">Depuis un zip${inputFichiers('importer-zip')}</label><label class="btn">Choisir des fichiers (.json, .md)${inputFichiers('importer')}</label></div>
+          ${!l.length && Canal.stable && lireJ(Canal.neutre + 'paquets', []).length ? '<button class="grand-choix or" data-a="reprendre-dev"><b>Reprendre mes données du site de dev</b><span>Épisodes, journal et campagne sont copiés ici. Le site de dev garde les siens.</span></button>' : ''}
           <div class="lbl">Sauvegarde</div>
           <div class="duo">${l.length ? `<button class="btn or" data-a="sauvegarder">Tout sauvegarder</button>` : ''}<label class="btn">Restaurer une sauvegarde${inputFichiers('importer-sauvegarde')}</label></div>
           ${l.length ? `<div class="petit">${lireJ(K.sauvegarde, 0) ? 'Dernière sauvegarde : ' + depuis(lireJ(K.sauvegarde, 0)) + '.' : 'Jamais sauvegardé. Si la tablette tombe en panne, épisodes et journal sont perdus.'}</div>` : ''}
@@ -1383,6 +1386,15 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       else { et.branches[k] = hhmm(Date.now()); garderConsequences(k); noter('Choix', 'Scène ' + scene().num + ' · ' + el.dataset.l, k); }
     }),
     indice: (el) => faire((et) => basculerIndice(et, el.dataset.k)),
+    'reprendre-dev': () => {
+      const cles = Object.keys(localStorage).filter((k) => k.startsWith(Canal.neutre) && !k.endsWith('#repetition'));
+      try { cles.forEach((k) => localStorage.setItem(MEM + k.slice(Canal.neutre.length), localStorage.getItem(k))); } catch (e) {
+        cles.forEach((k) => localStorage.removeItem(MEM + k.slice(Canal.neutre.length)));
+        G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine. Rien n\'a été copié.' }; rendre(); return;
+      }
+      try { sessionStorage.setItem(MEM + 'message', 'Données du site de dev copiées ici.'); } catch (e) {}
+      location.replace(location.pathname);
+    },
     campagne: () => { G.ecran = 'campagne'; G.message = null; G.suppr = null; rendre(); },
     'camp-indice': (el) => faire((et) => { basculerIndice(et, el.dataset.k); basculerRegle(el.dataset.k); }),
     'camp-regler': (el) => faireCampagne(() => {
@@ -1613,7 +1625,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   S.surChangement(majSons);
   garderSons();
   G.musique = M.etat();
-  try { const t = sessionStorage.getItem('ecran-mj/message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem('ecran-mj/message'); } } catch (e) {}
+  try { const t = sessionStorage.getItem(MEM + 'message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem(MEM + 'message'); } } catch (e) {}
   G.camp = lireCampagne();
   const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);
