@@ -8,9 +8,9 @@
   const B = window.Banques;
   const P = window.Pnj;
   const V = window.Voyage;
-  const R = window.Regles;
+  const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.12.0';
+  const VERSION = '1.13.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -672,14 +672,35 @@
   function avancer(cb) {
     const s = suivant(cb); if (!s) return;
     if (s.tourne) cb.round++;
-    cb.tour = cb.sel = s.l.id; cb.d6 = null;
+    cb.tour = cb.sel = s.l.id; cb.d6 = cb.issue = null;
+    cb.lignes.forEach((l) => { if (l.recit && !l.recit.fin) l.recit = null; });
   }
   function blesser(et, l, d) {
     const avant = l.force;
     l.force = Math.max(0, Math.min(l.max, l.force - d));
     if (avant > 0 && l.force === 0) noter('Mort', l.nom + ' (round ' + et.combat.round + ')', 'mort:' + l.id);
     if (avant === 0 && l.force > 0) et.journal = et.journal.filter((j) => j.cle !== 'mort:' + l.id);
+    if (d < 0) l.recit = null;
+    else if (avant > 0) {
+      const fin = l.force === 0 ? 'meurt' : null;
+      l.recit = { fin, grave: d >= 3 || l.force <= l.max / 3, arme: et.combat.arme || 'lame' };
+      raconter(l);
+      if (fin && et.combat.sel !== l.id) { et.combat.sel = l.id; et.combat.d6 = et.combat.issue = null; if (G.ui.combat && !G.ui.combat.carte) G.ui.combat = null; }
+    }
   }
+  // La phrase proposée après un coup, ou quand l'adversaire tombe. Elle est gardée avec lui : « Annuler » la retire aussi.
+  const recents = () => (G.ui.recits = G.ui.recits || []);
+  function raconter(l) {
+    const f = l.fiche && fiche(l.fiche); const r = l.recit;
+    const s = Rc.sorte([l.nom, f && f.nom, f && f.type].concat(f ? f.combat.d6.map((x) => x.nom) : []).join(' '));
+    r.t = r.fin ? Rc.horsCombat(s, r.arme, r.fin, recents()) : Rc.coup(s, r.arme, r.grave, recents());
+  }
+  const estPeur = (att) => !!att && /\b(peur|terreur|effroi)\b/.test(A.norm(att.nom + ' ' + att.effet));
+  const attaqueLue = (cb) => { const l = ligneCombat(cb.sel || cb.tour); const f = l && l.fiche && fiche(l.fiche); return f && cb.d6 ? f.combat.d6.find((x) => x.n === cb.d6) : null; };
+  const puces = (a, choix, actif, id, cls) => `<div class="rc-puces ${cls || ''}">${choix.map(([k, nom]) => `<button data-a="${a}" data-id="${esc(id)}" data-v="${k}" aria-pressed="${k === actif}">${nom}</button>`).join('')}</div>`;
+  const phrase = (a, id, t) => `<div class="rc-dit"><p>${esc(t)}</p><button class="btn" data-a="${a}" data-id="${esc(id)}" aria-label="Une autre phrase">↻</button></div>`;
+  const blocRecit = (l) => (l.recit ? `<div class="recit ${l.recit.fin ? 'fin' : ''}"><div class="lbl">${l.recit.fin ? 'Hors combat, à raconter' : 'Le coup, à raconter'}</div>${phrase('recit-autre', l.id, l.recit.t)}
+    ${l.recit.fin ? puces('recit-fin', Object.entries(Rc.FINS), l.recit.fin, l.id) : ''}${puces('recit-arme', Object.entries(Rc.ARMES), l.recit.arme, l.id, 'cinq')}</div>` : '');
   function ecranCombat() {
     const cb = G.etat.combat; const ui = G.ui.combat || {};
     const tri = enOrdre(cb); const carteDe = ui.carte && ligneCombat(ui.carte);
@@ -724,9 +745,11 @@
     if (l.pj) return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${fermer}</div><p>${G.etat.joueurs[l.nom] ? esc(G.etat.joueurs[l.nom]) + '. ' : ''}Ses blessures sont sur la feuille du joueur ; ici, seulement ses états.</p>`;
     return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${f ? `<button class="btn" data-a="fiche" data-id="${esc(f.id)}">Sa fiche</button>` : ''}${fermer}</div>
       <div class="cb-stats"><span>Force <b>${l.force} / ${l.max}</b></span><button class="btn" data-a="force" data-id="${esc(l.id)}" data-d="-1" aria-label="Rendre 1 Force à ${esc(l.nom)}">+1</button>${l.prot != null ? `<span class="prot">Protection <b>${l.prot}</b>${l.naturelle ? '<small> ne s\'use pas</small>' : ''}</span>${l.naturelle || !l.prot ? '' : `<button class="btn" data-a="usure" data-id="${esc(l.id)}" aria-label="User la protection de 1">S'use</button>`}` : ''}</div>
-      <div class="lbl">Dégâts reçus, en une fois</div>${six('force', 'd6 degats')}
-      ${f && f.combat.d6.length ? `<div class="lbl">Attaque : lance un D6, touche le résultat</div>${six('d6', 'd6 jet')}
+      ${debout(l) ? `<div class="lbl">Dégâts reçus, en une fois</div>${six('force', 'd6 degats')}` : ''}
+      ${blocRecit(l)}
+      ${debout(l) && f && f.combat.d6.length ? `<div class="lbl">Attaque : lance un D6, touche le résultat</div>${six('d6', 'd6 jet')}
         ${att ? `<div class="attaque"><b>${inl(att.nom)}</b><div class="eff">${inl(att.effet)}</div>${att.narration ? `<div class="nar">${inl(att.narration)}</div>` : ''}</div>` : ''}` : ''}
+      ${debout(l) ? `<div class="lbl">Son attaque : ce qui arrive</div>${puces('issue', estPeur(att) ? [['touche', 'Pris de peur'], ['esquive', 'Tient bon']] : Object.entries(Rc.ISSUES), cb.issue && cb.issue.k, l.id)}${cb.issue ? phrase('issue-autre', l.id, cb.issue.t) : ''}` : ''}
       ${f && /monstre|creature/.test(A.norm(f.type || '')) ? '<button class="btn plein" data-a="regles" data-v="monstres">Règles des monstres</button>' : ''}`;
   }
   function choixAdversaires(action) {
@@ -865,7 +888,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -1020,7 +1043,7 @@
     et.panneau = 'precedemment';
     G.ui.recit = false;
   }
-  const RACONTES = ['Choix', 'Indice', 'Mort', 'Note', 'Rencontre'];
+  const RACONTES = ['Choix', 'Indice', 'Mort', 'Hors combat', 'Note', 'Rencontre'];
   function pointsDe(id) {
     const points = [];
     G.etat.journal.forEach((l, i) => {
@@ -1028,10 +1051,10 @@
       const m = /^Scène (\S+) · (.*)$/.exec(l.k === 'Choix' || l.k === 'Indice' ? l.t : '');
       const num = m ? m[1] : l.sc;
       let texte = m ? m[2] : l.t;
-      if (l.k === 'Mort') {
+      if (l.k === 'Mort' || l.k === 'Hors combat') {
         // « Loup 1 », « Loup 2 »… tombés dans la même scène ne font qu'une ligne
-        const nom = texte.replace(/ \(round \d+\)$/, ''); const base = nom.replace(/ \d+$/, '');
-        const deja = points.find((p) => p.k === 'Mort' && p.base === base && p.num === num && p.prive === !!l.prive);
+        const nom = texte.replace(/ \(round \d+\)$/, ''); const base = nom.replace(/ \d+(?=,|$)/, '');
+        const deja = points.find((p) => p.k === l.k && p.base === base && p.num === num && p.prive === !!l.prive);
         if (deja) { deja.lignes.push(i); deja.texte = base + ' × ' + deja.lignes.length; return; }
         points.push({ k: l.k, num, base, texte: nom, lignes: [i], prive: !!l.prive });
         return;
@@ -1627,7 +1650,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       G.ui.combat = null; G.ui.marqueLibre = null; faire((et) => avancer(et.combat));
       const l = $('.cbt.tour'); if (l) l.scrollIntoView({ block: 'nearest' });
     },
-    choisir: (el) => { G.ui.combat = { fiche: true }; G.ui.marqueLibre = null; faire((et) => { if (et.combat.sel !== el.dataset.id) et.combat.d6 = null; et.combat.sel = el.dataset.id; et.fiche = null; et.cote = null; }, { hist: false }); },
+    choisir: (el) => { G.ui.combat = { fiche: true }; G.ui.marqueLibre = null; faire((et) => { if (et.combat.sel !== el.dataset.id) et.combat.d6 = et.combat.issue = null; et.combat.sel = el.dataset.id; et.fiche = null; et.cote = null; }, { hist: false }); },
     'carte-voir': (el) => { G.ui.combat = { carte: el.dataset.id }; montrerCote(); },
     'carte-groupe': () => { G.ui.combat.groupe = !G.ui.combat.groupe; rendre(); },
     carte: (el) => faire((et) => {
@@ -1638,6 +1661,17 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (n === '') G.ui.combat = null; else donnerCartes(et);
     }),
     force: (el) => faire((et) => { const l = ligneCombat(el.dataset.id); if (l) blesser(et, l, +el.dataset.d); }),
+    'recit-autre': (el) => faire(() => { const l = ligneCombat(el.dataset.id); if (l && l.recit) raconter(l); }, { hist: false }),
+    'recit-arme': (el) => faire((et) => { const l = ligneCombat(el.dataset.id); if (!l || !l.recit) return; et.combat.arme = l.recit.arme = el.dataset.v; raconter(l); }, { hist: false }),
+    // Un adversaire inconscient ou en fuite n'est pas compté parmi les morts dans le journal.
+    'recit-fin': (el) => faire((et) => {
+      const l = ligneCombat(el.dataset.id); if (!l || !l.recit) return;
+      l.recit.fin = el.dataset.v; raconter(l);
+      const j = et.journal.find((x) => x.cle === 'mort:' + l.id);
+      if (j) { j.k = l.recit.fin === 'meurt' ? 'Mort' : 'Hors combat'; j.t = l.nom + ({ inconscient: ', inconscient', renonce: ', renonce' }[l.recit.fin] || '') + ' ' + /\(round \d+\)$/.exec(j.t)[0]; }
+    }, { hist: false }),
+    issue: (el) => { faire((et) => { const cb = et.combat; cb.sel = el.dataset.id; cb.issue = { k: el.dataset.v, t: Rc.attaque(el.dataset.v, estPeur(attaqueLue(cb)), recents()) }; }, { hist: false }); const x = $('.cb-fiche > .rc-dit'); if (x) x.scrollIntoView({ block: 'nearest' }); },
+    'issue-autre': () => faire((et) => { const cb = et.combat; if (cb.issue) cb.issue.t = Rc.attaque(cb.issue.k, estPeur(attaqueLue(cb)), recents()); }, { hist: false }),
     usure: (el) => faire(() => { const l = ligneCombat(el.dataset.id); if (l) l.prot = Math.max(0, l.prot - 1); }),
     marque: (el) => faire((et) => { const l = et.combat.lignes.find((x) => x.id === el.dataset.id); const m = el.dataset.m; l.marques = l.marques.includes(m) ? l.marques.filter((x) => x !== m) : l.marques.concat(m); }),
     'marque-ouvrir': (el) => { G.ui.marqueLibre = el.dataset.id; rendre(); const i = $('[data-a="marque-libre"]'); if (i) i.focus(); },
@@ -1648,7 +1682,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (cb.sel === id) cb.sel = null;
       cb.lignes = cb.lignes.filter((x) => x.id !== id);
     }); },
-    d6: (el) => { faire((et) => { const n = +el.dataset.n; et.combat.sel = el.dataset.id; et.combat.d6 = et.combat.d6 === n ? null : n; }, { hist: false }); const x = $('.cb-fiche .attaque'); if (x) x.scrollIntoView({ block: 'nearest' }); },
+    d6: (el) => { faire((et) => { const n = +el.dataset.n; et.combat.sel = el.dataset.id; et.combat.d6 = et.combat.d6 === n ? null : n; et.combat.issue = null; }, { hist: false }); const x = $('.cb-fiche .attaque'); if (x) x.scrollIntoView({ block: 'nearest' }); },
     // ----- Voyage -----
     'vo-pj': (el) => { G.ui.voy.qui = el.dataset.n; G.ui.voy.ouvert = true; if (G.etat.fiche || G.etat.cote) faire((et) => { et.fiche = null; et.cote = null; }, { hist: false }); else rendre(); },
     'vo-fermer': () => { G.ui.voy.ouvert = false; rendre(); },

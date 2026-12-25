@@ -24,6 +24,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `tests/voyage.js` : règles du voyage, puis tableau du groupe, jets, incidents, réserves et fin de journée, en quatre tailles d'écran (groupe et tables inventés).
 - `tests/regles.js` : aide-mémoire (contenu, colonne, recherche, bouton du combat), en trois tailles d'écran (épisode inventé).
 - `tests/combat.js` : cartes, tour en cours, dégâts, attaque, états et bruits du combat, en trois tailles d'écran (épisode inventé).
+- `tests/recits.js` : phrases à raconter en combat (coup, hors combat, attaque), en trois tailles d'écran (épisode inventé).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
