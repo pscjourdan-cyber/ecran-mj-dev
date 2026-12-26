@@ -1,10 +1,10 @@
 // Garde l'appli sur l'appareil pour qu'elle s'ouvre hors ligne. La musique (YouTube) passe toujours par le réseau.
 // Les paquets d'épisode ne passent jamais par ici : ils sont importés et gardés dans la mémoire du navigateur.
-importScripts('js/canal.js?v=1.18.2');
-const CACHE = self.Canal.caches + '1.18.2';
-importScripts('js/banques.js?v=1.18.2');
+importScripts('js/canal.js?v=1.18.3');
+const CACHE = self.Canal.caches + '1.18.3';
+importScripts('js/banques.js?v=1.18.3');
 const CACHE_SONS = self.Banques.cache; // rempli par l'appli, un son après l'autre (garderSons)
-const FICHIERS = ['./', 'index.html', 'css/app.css?v=1.18.2', 'css/polices.css?v=1.18.2', 'js/canal.js?v=1.18.2', 'js/analyse.js?v=1.18.2', 'js/musique.js?v=1.18.2', 'js/sons.js?v=1.18.2', 'js/banques.js?v=1.18.2', 'js/pnj.js?v=1.18.2', 'js/voyage.js?v=1.18.2', 'js/experience.js?v=1.18.2', 'js/regles.js?v=1.18.2', 'js/recits.js?v=1.18.2', 'js/fil.js?v=1.18.2', 'js/zip.js?v=1.18.2', 'js/app.js?v=1.18.2', 'manifest.webmanifest', 'icone-dev.svg', 'icone-dev-192.png', 'icone-dev-512.png',
+const FICHIERS = ['./', 'index.html', 'css/app.css?v=1.18.3', 'css/polices.css?v=1.18.3', 'js/canal.js?v=1.18.3', 'js/analyse.js?v=1.18.3', 'js/musique.js?v=1.18.3', 'js/sons.js?v=1.18.3', 'js/banques.js?v=1.18.3', 'js/pnj.js?v=1.18.3', 'js/voyage.js?v=1.18.3', 'js/experience.js?v=1.18.3', 'js/regles.js?v=1.18.3', 'js/recits.js?v=1.18.3', 'js/fil.js?v=1.18.3', 'js/zip.js?v=1.18.3', 'js/app.js?v=1.18.3', 'manifest.webmanifest', 'icone-dev.svg', 'icone-dev-192.png', 'icone-dev-512.png',
   'polices/Alegreya-400-latin.woff2', 'polices/Alegreya-400-latin-ext.woff2', 'polices/Alegreya-400i-latin.woff2', 'polices/Alegreya-400i-latin-ext.woff2', 'polices/Alegreya-500i-latin.woff2', 'polices/Alegreya-500i-latin-ext.woff2',
   'polices/AlegreyaSans-400-latin.woff2', 'polices/AlegreyaSans-400-latin-ext.woff2', 'polices/AlegreyaSans-500-latin.woff2', 'polices/AlegreyaSans-500-latin-ext.woff2', 'polices/AlegreyaSans-700-latin.woff2', 'polices/AlegreyaSans-700-latin-ext.woff2',
   'polices/Cinzel-600-latin.woff2', 'polices/Cinzel-600-latin-ext.woff2', 'polices/Cinzel-700-latin.woff2', 'polices/Cinzel-700-latin-ext.woff2'];

@@ -12,7 +12,7 @@
   const F = window.Fil;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.18.2';
+  const VERSION = '1.18.3';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -841,7 +841,7 @@
     return tete + `<div class="vo-corps">
       <div class="vo-groupe defile" data-garde="vo-groupe">${noms.map(ligne).join('')}<div class="vo-info ${b.alerte ? 'alerte' : ''}">${b.lignes.map((l) => `<p>${esc(l)}</p>`).join('')}</div></div>
       <div class="vo-bas"><button class="btn" data-a="vo-rencontre"><span>Rencontre<small>${tire ? 'déjà tirée ✓' : b.avance ? '1 tirage ce Quart' : '1 tirage par jour'}</small></span></button><button class="btn or" data-a="vo-suivant"><span>${v.q < 3 ? 'Quart suivant : ' + V.QUARTS[v.q + 1] : 'Finir la journée'}&nbsp;›</span></button></div>
-      <div class="vo-cote defile ${G.ui.voy.ouvert ? 'ouvert' : ''}" data-garde="vo-cote">${G.ui.voy.reserves ? reservesVoyage(v, G.ui.voy.qui) : quartVoyage(v, noms, G.ui.voy.qui)}</div></div>`;
+      <div class="vo-cote defile ${G.ui.voy.reserves ? 'reserves' : ''} ${G.ui.voy.ouvert ? 'ouvert' : ''}" data-garde="vo-cote">${G.ui.voy.reserves ? reservesVoyage(v, G.ui.voy.qui) : quartVoyage(v, noms, G.ui.voy.qui)}</div></div>`;
   }
   const ongletsVoyage = (n) => `<div class="vo-nom"><h3>${esc(n)}</h3>${[['0', 'Ce Quart'], ['1', 'Réserves et états']].map(([k, t]) => `<button class="btn" data-a="vo-page" data-v="${k}" aria-pressed="${G.ui.voy.reserves === (k === '1')}">${t}</button>`).join('')}<button class="btn tel" data-a="vo-fermer" aria-label="Fermer">✕</button></div>`;
   function quartVoyage(v, noms, n) {
@@ -870,7 +870,7 @@
   function reservesVoyage(v, n) {
     const p = v.pj[n];
     const des = (k, t) => `<div class="vo-res"><span>${t}</span>${V.DES.map((d) => `<button class="btn" data-a="vo-reserve" data-n="${esc(n)}" data-k="${k}" data-v="${d}" aria-pressed="${p[k] === d}">${d ? 'd' + d : 'Vide'}</button>`).join('')}</div>`;
-    return ongletsVoyage(n) + des('no', 'Nourriture') + des('ea', 'Eau') + `<div class="vo-etats">${Object.keys(V.ETATS).map((e) => `<button class="btn" data-a="vo-etat" data-n="${esc(n)}" data-v="${e}" aria-pressed="${p.e.includes(e)}">${e}</button>`).join('')}</div>${p.e.map((e) => `<p class="vo-note"><b class="non">${e}.</b> ${esc(V.ETATS[e])}</p>`).join('') || '<p class="vo-note">Un lot de plus fait monter le dé d\'un cran, jusqu\'à d12.</p>'}`;
+    return ongletsVoyage(n) + `<div class="vo-suivi"><div class="vo-lots">${des('no', 'Nourriture')}${des('ea', 'Eau')}</div><div class="vo-etats">${Object.keys(V.ETATS).map((e) => `<button class="btn" data-a="vo-etat" data-n="${esc(n)}" data-v="${e}" aria-pressed="${p.e.includes(e)}">${e}</button>`).join('')}</div><div class="vo-effets">${p.e.map((e) => `<p class="vo-note"><b class="non">${e}.</b> ${esc(V.ETATS[e])}</p>`).join('') || '<p class="vo-note">Un lot de plus fait monter le dé d\'un cran, jusqu\'à d12.</p>'}</div></div>`;
   }
   function finDeJournee(v, noms) {
     const cel = (n, k, e) => {
