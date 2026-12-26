@@ -20,7 +20,7 @@ const paquet = (id) => ({ format: 'ecran-mj/paquet-1', id, episode: id, pj: ['Al
   await new Promise((f) => serveur.listen(0, '127.0.0.1', f));
   const base = 'http://127.0.0.1:' + serveur.address().port;
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
-  const ouvrir = async (site) => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => ok(false, site + ' : ' + e.message)); await p.goto(base + '/' + site + '/'); return p; };
+  const ouvrir = async (site) => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => ok(false, site + ' : ' + e.message)); await p.goto(base + '/' + site + '/?local'); return p; };
   const importer = async (p, id) => { await p.setInputFiles('input[data-a="importer"]', { name: 'e.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(paquet(id))) }); await p.waitForSelector(`[data-a="ouvrir"][data-id="${id}"]`); };
   const cles = (p, pre) => p.evaluate((x) => Object.entries(localStorage).filter(([k]) => k.startsWith(x)).sort().join('\n'), pre);
   const fichiers = fs.readdirSync(path.join(dossier, 'stable')).sort().join(' ');

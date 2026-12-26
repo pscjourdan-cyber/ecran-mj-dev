@@ -20,8 +20,9 @@
   let derniereSauvegarde = 0;
   const CLE = racine.Canal.memoire + 'musique';
 
-  try { const s = JSON.parse(localStorage.getItem(CLE) || '{}'); positions = s.positions || {}; courant = s.courant || null; } catch (e) {}
-  function memoriser() { try { localStorage.setItem(CLE, JSON.stringify({ positions, courant })); } catch (e) {} }
+  function relire() { try { const s = JSON.parse(racine.Coffre.getItem(CLE) || '{}'); positions = s.positions || {}; courant = s.courant || null; } catch (e) {} }
+  relire();
+  function memoriser() { try { racine.Coffre.setItem(CLE, JSON.stringify({ positions, courant })); } catch (e) {} }
 
   function signaler(s, d) {
     statut = s; detail = d || '';
@@ -160,6 +161,7 @@
     },
     basculer() { if (statut === 'lecture' || statut === 'chargement') M.pause(); else if (courant) M.reprendre(); },
     courant: () => courant,
+    relire() { if (statut === 'arret') relire(); }, // le coffre vient de s'ouvrir
     oublierPositions() { positions = {}; memoriser(); },
   };
 

@@ -3,7 +3,7 @@
 Application de séance pour MJ (PWA installable, pensée pour une tablette Android en paysage).
 
 **Ce dépôt contient uniquement du code.** Aucune fiche de campagne, aucun texte, nom ou lien de musique tiré des notes du MJ, aucun texte ni image des livres.
-Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé sur l'appareil. Il reste dans la mémoire du navigateur et ne doit jamais être versé ici (voir `.gitignore`).
+Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode** `.json`). Elles sont gardées dans un dépôt GitHub **privé** du MJ, ou dans la mémoire du navigateur s'il n'en a pas, et ne doivent jamais être versées ici (voir `.gitignore`).
 
 ## Ce qu'il y a
 - `index.html`, `css/`, `js/`, `sw.js`, `manifest.webmanifest` : l'appli (version 1).
@@ -18,12 +18,14 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
   - `js/images.js` garde les images citées par l'épisode (`![[plan.png|Titre 🔒]]`) dans la base du navigateur (IndexedDB), allégées, avec une vignette.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, expérience, bilan, « Précédemment », vérification).
+  - `js/coffre.js` : le coffre en ligne (voir plus bas). Il a la même interface que `localStorage`, que l'appli n'appelle plus directement pour les données.
   - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
 - `outils/publier.mjs` : fabrique la copie stable (`node outils/publier.mjs <dossier>`), à verser dans le dépôt du site stable après accord du MJ.
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.
 - `tests/liens.js` : un lien `[[Nom]]` dans chaque sorte de bloc ne casse pas son cadre, en deux tailles d'écran (épisode inventé, et réel si `PAQUET=…`).
+- `tests/coffre.js` : coffre en ligne avec un faux GitHub en mémoire (branchement, deux appareils, coupure, copie de secours, images, clé refusée), épisodes inventés.
 - `tests/import.js` : import d'un dossier, d'un zip ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
 - `tests/images.js` : images et plans (import, vignettes, vue en grand, plan à côté du texte, portrait, manques, sauvegarde, hors ligne), en trois tailles d'écran (épisode et images inventés).
 - `tests/confort.js` : sauvegarde et restauration, recherche dans le texte, colonne de droite dégagée du lecteur, changements à la réimportation (épisode inventé, et réel si `PAQUET=…`).
@@ -52,7 +54,15 @@ node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/
 ```
 L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode, les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil) et le fil de la campagne (`Fil.concerne`), et propose d'ajouter celles qui manquent. Sans fiche de route, elle reconnaît les scènes (`Analyse.estScene`) et en fait une provisoire, gardée dans l'appli seulement.
 
-## Sauvegarde
+## Coffre en ligne
+Dépôt privé `ecran-mj-donnees` du compte du MJ, ouvert par une clé limitée à ce dépôt (droit « Contents » en écriture), une par appareil. Le site de dev écrit dans `dev/`, le stable dans `stable/`.
+- Un fichier par donnée (`paquets`, `paquet/<id>`, `etat/<id>`, `campagne`, `dernier`, `musique`, `verrou`), les images dans `images/<id>/`, et dans `a-part/` ce qui n'a pas pu être fusionné.
+- Chaque envoi est un seul commit, refusé si le coffre a changé entre-temps : l'appli relit, puis recommence.
+- `verrou` dit quel appareil joue. S'il change de main, l'autre passe en lecture seule.
+- Pendant une séance, l'épisode ouvert est copié sous `…/secours/` et ses images dans IndexedDB ; tout est effacé une fois la séance rangée. La clé et le volume des sons restent sur l'appareil.
+- `?local` ouvre l'appli sans coffre (utilisé par les essais).
+
+## Sauvegarde (sans coffre)
 « Tout sauvegarder » (accueil et fin de séance) télécharge un seul fichier `.json` : tout ce que l'appli garde sous `ecran-mj/` dans la mémoire du navigateur, sauf les répétitions, et les images des épisodes. « Restaurer une sauvegarde » le relit, le vérifie, demande confirmation, puis remet ses épisodes comme ils étaient. Ce fichier contient les notes du MJ : il ne doit jamais être versé ici.
 
 ## Règles

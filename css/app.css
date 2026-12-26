@@ -693,3 +693,18 @@ small.mj, .im small.mj { display: flex; align-items: center; gap: 6px; font-size
   .gd .visu { order: 2; } .gd-cm { order: 3; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; padding: 12px 224px 12px 12px; border-top: 1px solid var(--trait2); }
   .gd-cm .btn { min-height: 0; max-height: none; font-size: 14px; }
 }
+
+/* ---------- Le coffre en ligne ---------- */
+.accueil .intro { font-size: 20px; line-height: 1.45; max-width: 760px; }
+.etapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.etape { border: 1px solid var(--trait); border-radius: 16px; background: var(--carte); padding: 20px; display: flex; flex-direction: column; gap: 12px; font-size: 18px; line-height: 1.4; }
+.etape p { margin: 0; } .etape small { color: var(--doux); font-size: 16px; }
+.etape h2 { margin: 0; font: 700 21px/1.2 var(--titre); color: #f3e6c6; display: flex; gap: 12px; align-items: center; }
+.etape h2 i { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--or); color: var(--or); font-style: normal; display: grid; place-items: center; font-size: 18px; }
+.etape .btn { margin-top: auto; text-decoration: none; } .etape input + .btn { margin-top: 0; }
+.etape input { width: 100%; box-sizing: border-box; min-height: 56px; border-radius: 12px; border: 1px solid #6a5a48; background: var(--fond); color: var(--texte); font-size: 18px; padding: 0 14px; margin-top: auto; }
+.ligne-coffre { display: flex; align-items: center; gap: 10px; font-size: 17px; line-height: 1.35; }
+.ligne-coffre::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--vert); } .ligne-coffre.no::before { background: var(--orange); }
+[data-pastille] { margin-left: auto; } [data-pastille]:empty { display: none; }
+.pastille-coffre { display: inline-flex; align-items: center; border: 1.5px solid var(--orange); background: var(--orange-fond); color: #ffd9ad; border-radius: 18px; min-height: 36px; padding: 2px 14px; font: 700 16px/1.25 var(--corps); text-align: left; } button.pastille-coffre { min-height: 44px; }
+@media (max-width: 999px) { .etapes { grid-template-columns: minmax(0, 1fr); } [data-pastille] { margin-left: 0; } }
