@@ -14,7 +14,7 @@
     ],
     bruit: [
       ['Lieux', [['porte', 'Porte', 7], ['brise', 'Objet brisé', 7], ['pierres', 'Éboulement', 9], ['pas', 'Pas', 10]]],
-      ['Créatures', [['corbeau', 'Corbeaux', 3], ['cheval', 'Cheval', 2], ['mort-vivant', 'Mort-vivant', 10]]],
+      ['Créatures', [['loup', 'Loup', 10], ['corbeau', 'Corbeaux', 3], ['cheval', 'Cheval', 2], ['mort-vivant', 'Mort-vivant', 10]]],
       ['Moments forts', [['tonnerre', 'Tonnerre', 4], ['cloche', 'Cloche', 5], ['magie', 'Magie', 10], ['cor', 'Cor de guerre', 2]]],
       ['Combat', COMBAT],
     ],
@@ -48,6 +48,7 @@
       'brise': 'M8 3h8v4l3 4v10H5V11l3-4zM12 11l-2 3 4 2-2 5',
       'pierres': 'M3 20l3-6 5-1 3 7zM14 20l2-5 4 1 1 4zM9 9l3-4 4 2-1 4-4 1zM19 4v4',
       'pas': 'M8 4c2 0 3 2 3 5s-1 4-3 4-3-1-3-4 1-5 3-5zM6 15h4v2a2 2 0 0 1-4 0zM16 8c2 0 3 2 3 5s-1 4-3 4',
+      'loup': 'M4 21l2-9 5-3 5-6 1 5 3 2-4 3-3 8M11 9l-1 4',
       'corbeau': 'M3 8l5-2c2-3 7-2 8 2l5 9-6-2c-5 3-10 0-10-6zM10 15l-1 6M13 16l1 5M8 7h.01',
       'cheval': 'M6 21c0-6 2-8 2-12l3-5 2 2c4 1 6 5 6 9l-3 2-3-3c-1 3 1 4 1 7M12 9h.01',
       'mort-vivant': 'M12 3a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14zM9 11a1 1 0 1 0 .01 0M15 11a1 1 0 1 0 .01 0M10 21v-3M14 21v-3',
