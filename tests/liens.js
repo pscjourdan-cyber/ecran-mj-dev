@@ -94,9 +94,9 @@ async function essai(b, nom, vue) {
   await p.click('button.branche');
   ok(nu(await p.textContent('.branche-corps .b-secret p')) === 'Dans la branche, Odile ment encore.', 'secret entier dans une branche');
   await p.click('button.outil[data-p="rencontre"]');
-  ok(nu(await p.textContent('.ligne-choix >> nth=0')) === '12 × Loups gris près du gué', 'rencontre : ligne entière');
-  await p.click('.ligne-choix >> nth=0');
-  ok(await p.$('[data-a="r-combat"]') !== null, 'toucher la ligne la choisit');
+  ok(nu(await p.textContent('.re-ligne >> nth=0')) === '12 × Loups gris près du gué', 'rencontre : ligne entière');
+  await p.click('.re-ligne >> nth=0');
+  ok(await p.$('[data-a="r-combat"]') !== null, 'toucher la ligne ouvre la rencontre');
   await p.screenshot({ path: path.join(SORTIE, nom + '-liens-rencontre.png') });
   ok(!p.erreurs.length, 'aucune erreur JavaScript' + p.erreurs.join(' / '));
   await p.context().close();

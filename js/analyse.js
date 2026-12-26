@@ -541,22 +541,47 @@
   }
   A.cleAmbiance = cleAmbiance;
 
-  // ---------- Table de rencontres (d6 ou d66) ----------
+  // ---------- Tables de rencontres (d6 ou d66) ----------
+  // Une note par table (terrain ou épisode dans l'en-tête), ou une seule note avec un titre par terrain.
+  // Colonnes : le dé, la rencontre, puis à lire, pour le meneur et combat, reconnues à leur titre. Une ligne sans rencontre est ignorée.
+  A.estRencontres = (chemin, type) => /rencontre/.test(type) || /^rencontres?\b|table de rencontres/i.test(base(chemin));
+  const COLONNES = [['lire', /lire|texte|description/], ['combat', /combat|adversaire/], ['titre', /rencontre|titre|nom/]];
+  function groupesDe(ligne, colCombat) {
+    const res = [];
+    const dit = colCombat < 0 ? '' : ligne[colCombat] || '';
+    dit.split(/[,;+]|\set\s/).forEach((x) => {
+      const m = x.match(/^\s*(?:(\d+)\s*[×x]\s*)?(?:\[\[([^\]|#]+)[^\]]*\]\]|([^\d\s[\]—–-][^[\]]*))/);
+      if (m) res.push({ fiche: (m[2] || m[3]).trim(), nombre: parseInt(m[1] || '1', 10) });
+    });
+    ligne.filter((_, i) => i !== colCombat).join(' · ').replace(/(\d+)\s*[×x]\s*\[\[([^\]|#]+)[^\]]*\]\]/g, (_, n, f) => { res.push({ fiche: f.trim(), nombre: parseInt(n, 10) }); return _; });
+    return res;
+  }
   A.rencontres = function (chemin, texte) {
     const { meta, corps } = A.entete(texte);
-    const blocs = A.blocs(corps.split('\n'), {});
-    const tab = blocs.find((b) => b.t === 'tableau' && b.lignes.length >= 2 && /^(d6|d66|d8|d10|d12|d20|jet|\d)/i.test(norm((b.entetes[0] || b.lignes[0][0]))));
-    if (!tab) return null;
-    return {
-      id: base(chemin), nom: (corps.match(/^#\s+(.*)$/m) || [0, base(chemin)])[1].trim(), terrain: meta.terrain || '', episode: meta.episode || '',
-      lignes: tab.lignes.map((r) => {
-        const txt = r.slice(1).join(' · ');
-        const groupes = [];
-        txt.replace(/(\d+)\s*[×x]\s*\[\[([^\]|#]+)[^\]]*\]\]/g, (_, n, f) => { groupes.push({ fiche: f.trim(), nombre: parseInt(n, 10) }); return _; });
-        return { de: r[0], texte: txt, groupes };
-      }),
-    };
+    const nomNote = (corps.match(/^#\s+(.*)$/m) || [0, base(chemin)])[1].trim();
+    let titre = '';
+    const res = [];
+    A.blocs(corps.split('\n'), {}).forEach((b) => {
+      if (b.t === 'titre') { titre = b.texte.replace(/\(\s*d\d+\s*\)/i, '').trim(); return; }
+      if (b.t !== 'tableau' || !b.lignes.length || !/^(d6|d66|d8|d10|d12|d20|jet|\d)/i.test(norm(b.entetes[0] || b.lignes[0][0]))) return;
+      const cols = {};
+      b.entetes.slice(1).forEach((h, i) => { const c = COLONNES.find(([k, re]) => cols[k] == null && re.test(norm(h))); if (c) cols[c[0]] = i + 1; });
+      const cT = cols.titre || 1; const cL = cols.lire == null ? -1 : cols.lire; const cC = cols.combat == null ? -1 : cols.combat;
+      const pleines = b.lignes.filter((r) => /\d/.test(r[0] || '') && (r[cT] || '').trim());
+      const lignes = pleines.map((r) => {
+        const groupes = groupesDe(r.slice(1), cC - 1); const t = r[cT].trim();
+        return { de: r[0].trim(), titre: t, lire: (r[cL] || '').trim(), note: r.filter((c, i) => i && i !== cT && i !== cL && i !== cC && c && c.trim()).join(' · '), groupes, rien: !groupes.length && /^(rien|aucune rencontre|pas de rencontre)\b/.test(norm(t)) };
+      });
+      if (lignes.some((l) => !l.rien)) res.push({ id: base(chemin) + (titre ? '#' + titre : ''), nom: titre || nomNote, terrain: meta.terrain || titre || nomNote, episode: meta.episode || '', vides: b.lignes.length - pleines.length, lignes });
+    });
+    return res;
   };
+  // Une rencontre écrite en entier une fois suffit : ailleurs, son titre seul reprend le texte et le combat.
+  function reprendreRencontres(tables) {
+    const lignes = tables.flatMap((t) => t.lignes); const pleine = (l) => l.lire || l.note || l.groupes.length;
+    const connues = new Map(); lignes.forEach((l) => { if (pleine(l) && !connues.has(norm(l.titre))) connues.set(norm(l.titre), l); });
+    lignes.forEach((l) => { const m = connues.get(norm(l.titre)); if (m && !pleine(l)) Object.assign(l, { lire: m.lire, note: m.note, groupes: m.groupes }); });
+  }
 
   // ---------- Tables d'incidents de voyage ----------
   // Une note de type « incidents », avec une table par titre (Guide, Provisions, Chasse, Pêche, Camp, Mer), ou une note par table.
@@ -621,11 +646,12 @@
       if (n === routeNote || n === recapNote || n === boite || idsScenes.has(norm(n.base))) return;
       const ty = typeDeNote(n);
       if (A.estIncidents(n.chemin, ty)) { Object.assign(incidents, A.incidents(n.chemin, n.texte)); return; }
-      if (/rencontre/.test(ty) || /^rencontres?\b|table de rencontres/i.test(n.base)) { const t = A.rencontres(n.chemin, n.texte); if (t) { tables.push(t); return; } }
+      if (A.estRencontres(n.chemin, ty)) { const t = A.rencontres(n.chemin, n.texte); if (t.length || /rencontre/.test(ty)) { tables.push(...t); return; } }
       if (/brief|methode|modele|glossaire|continuite|guide/.test(ty) || /^00\./.test(n.base)) return;
       const f = A.fiche(n.chemin, n.texte);
       fiches[f.id] = f;
     });
+    reprendreRencontres(tables);
     // Index de recherche des fiches : nom de fichier, titre, alias
     const index = {};
     Object.values(fiches).forEach((f) => { [f.id, f.nom].concat(f.alias).forEach((k) => { if (k) index[norm(k)] = f.id; }); });
