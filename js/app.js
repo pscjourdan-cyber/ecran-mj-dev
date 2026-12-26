@@ -9,9 +9,10 @@
   const P = window.Pnj;
   const V = window.Voyage;
   const X = window.Experience;
+  const F = window.Fil;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.16.0';
+  const VERSION = '1.17.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -24,7 +25,7 @@
   // ---------- État global ----------
   const G = {
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -36,7 +37,7 @@
   function sauver() {
     if (!G.ep || !G.etat) return;
     G.etat.maj = Date.now();
-    G.camp.pnj = G.etat.improvises;
+    G.camp.pnj = G.etat.improvises; G.camp.groupe = G.etat.pj.slice();
     ecrireJ(K.etat(G.ep.id, G.repetition), G.etat);
     if (!G.repetition) ecrireJ(K.campagne, G.camp);
   }
@@ -88,7 +89,7 @@
     if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
     const l = listePaquets().filter((x) => x.id !== p.id);
     l.unshift({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now(), diff: ep.diff });
-    ecrireJ(K.liste, l);
+    ecrireJ(K.liste, l); lireFil();
     return ep;
   }
   // Ce qui change entre deux imports du même épisode, note par note.
@@ -259,8 +260,8 @@
     const ep = (n) => routes.some((r) => dansDossier(n, dossierDe(r)));
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
-  // Toujours utiles, même sans être citées : les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => A.estIncidents(n.chemin, A.typeNote(n)) || /rencontre|boite aux lettres/.test(A.typeNote(n)) || /^rencontres?\b|table de rencontres/i.test(A.base(n.chemin));
+  // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
+  const sansCitation = (n) => F.concerne(n) || A.estIncidents(n.chemin, A.typeNote(n)) || /rencontre|boite aux lettres/.test(A.typeNote(n)) || /^rencontres?\b|table de rencontres/i.test(A.base(n.chemin));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = A.norm(nom).replace(/\W+/g, '-');
@@ -934,7 +935,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -954,7 +955,7 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf() }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], groupe: [] }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1033,7 +1034,8 @@
   const aVoir = (l) => !l.fait || G.ui.camp.regles.includes(l.id);
   function resumeCampagne() {
     const n = G.camp.tenir.filter((l) => !l.fait).length; const h = G.camp.horloges.length; const p = Object.keys(G.camp.etats).length;
-    return [n && n + ' à tenir', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
+    const lg = G.fil.legendes.filter((x) => !entendue(x)).length;
+    return [n && n + ' à tenir', lg && pl(lg, 'légende') + ' à placer', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
   }
   function personnagesSuivis() {
     const vus = new Map(); const seance = G.ecran === 'seance';
@@ -1042,10 +1044,12 @@
     Object.entries(G.camp.etats).forEach(([k, x]) => { if (!vus.has(k)) vus.set(k, { nom: x.nom, e: x.etat }); });
     return [...vus.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   }
+  const casesHorloge = (h) => `<div class="cases-h">${Array.from({ length: h.n }, (_, i) => `<button data-a="camp-case" data-id="${h.id}" data-n="${i + 1}" aria-pressed="${i < h.k}" aria-label="Case ${i + 1} sur ${h.n}"></button>`).join('')}</div>`;
   function pageCampagne() {
     const u = G.ui.camp; const tenir = lignesTenir(); const indices = lignesIndices(); const finis = tenir.concat(indices).filter((l) => !aVoir(l)); const persos = personnagesSuivis();
     const vide = (t) => `<p class="petit">${t}</p>`;
-    return `<div class="camp">
+    if (u.onglet !== 'tenir') return ongletsCampagne() + pageFil(u.onglet);
+    return ongletsCampagne() + `<div class="camp">
       <section data-garde="camp:g"><div class="camp-t"><h2>À tenir</h2><button class="btn" data-a="camp-ajout" data-k="tenir" aria-expanded="${u.ajout === 'tenir'}">+ Ajouter</button></div>
         ${u.ajout === 'tenir' ? '<div class="ajout"><input class="champ" data-a="camp-texte" placeholder="Ex. Odile attend des nouvelles de son fils" aria-label="Promesse ou conséquence" enterkeyhint="done"><button class="btn or" data-a="camp-tenir">Ajouter</button></div>' : ''}
         ${tenir.filter(aVoir).map(ligneCampagne).join('') || vide('Rien en attente. Les lignes « Conséquence » des branches choisies arrivent ici.')}
@@ -1054,10 +1058,104 @@
         ${finis.length ? `<button class="btn plein" data-a="camp-finis" aria-expanded="${u.finis}">Déjà réglé · ${finis.length} ${u.finis ? '▾' : '▸'}</button>${u.finis ? finis.map(ligneCampagne).join('') : ''}` : ''}</section>
       <section data-garde="camp:d"><div class="camp-t"><h2>Horloges</h2><button class="btn" data-a="camp-ajout" data-k="horloge" aria-expanded="${u.ajout === 'horloge'}">+ Horloge</button></div>
         ${u.ajout === 'horloge' ? `<div class="ajout"><input class="champ" data-a="camp-texte" placeholder="Ce qui avance, ex. le barrage cède" aria-label="Nom de l'horloge"><input class="champ" data-a="camp-fin" placeholder="À la fin, ex. le village est inondé" aria-label="Ce qui arrive à la fin" enterkeyhint="done">${[4, 6, 8].map((n) => `<button class="btn" data-a="camp-taille" data-n="${n}" aria-pressed="${n === 6}">${n} cases</button>`).join('')}<button class="btn or" data-a="camp-horloge">Créer</button></div>` : ''}
-        ${G.camp.horloges.map((h) => `<div class="compte ${h.k >= h.n ? 'pleine' : ''}"><div class="camp-t"><b>${esc(h.t)}</b><button class="btn ${u.supprH === h.id ? 'rouge' : ''}" data-a="camp-suppr" data-id="${h.id}" aria-label="Supprimer l'horloge ${esc(h.t)}">${u.supprH === h.id ? 'Supprimer ?' : '✕'}</button></div>${h.fin ? `<small>${h.k >= h.n ? 'Maintenant' : 'À la fin'} : ${esc(h.fin)}</small>` : ''}<div class="cases-h">${Array.from({ length: h.n }, (_, i) => `<button data-a="camp-case" data-id="${h.id}" data-n="${i + 1}" aria-pressed="${i < h.k}" aria-label="Case ${i + 1} sur ${h.n}"></button>`).join('')}</div></div>`).join('') || vide('Une menace qui avance case par case, quand tu le décides.')}
+        ${G.camp.horloges.map((h) => `<div class="compte ${h.k >= h.n ? 'pleine' : ''}"><div class="camp-t"><b>${esc(h.t)}</b><button class="btn ${u.supprH === h.id ? 'rouge' : ''}" data-a="camp-suppr" data-id="${h.id}" aria-label="Supprimer l'horloge ${esc(h.t)}">${u.supprH === h.id ? 'Supprimer ?' : '✕'}</button></div>${h.fin ? `<small>${h.k >= h.n ? 'Maintenant' : 'À la fin'} : ${esc(h.fin)}</small>` : ''}${casesHorloge(h)}</div>`).join('') || vide('Une menace qui avance case par case, quand tu le décides.')}
         <div class="camp-t"><h2>Personnages</h2></div>
         <div class="camp-p">${persos.map((x) => `<button ${x.a || `data-a="camp-etat" data-nom="${esc(x.nom)}" aria-expanded="${u.etatDe === x.nom}"`}><span class="${x.e === 'Mort' ? 'etat-mort' : ''}">${esc(x.nom)}</span>${x.qui ? `<small>${esc(x.qui)}</small>` : ''}${x.e ? `<i class="e-${A.norm(x.e)}">${x.e}</i>` : ''}</button>${u.etatDe === x.nom && !x.a ? choixEtat(x.nom) : ''}`).join('') || vide('L\'état d\'un personnage se choisit sur sa fiche.')}</div></section></div>`;
   }
+
+  // ---------- Le fil de la campagne : légendes, factions, objets, visages ----------
+  // Les textes viennent des notes de tous les épisodes gardés (js/fil.js) ; G.camp.fil ne garde que ce que le MJ touche.
+  const ONGLETS = [['tenir', 'À tenir'], ['legendes', 'Légendes'], ['factions', 'Factions'], ['objets', 'Objets'], ['visages', 'Visages']];
+  function lireFil() {
+    const paquets = listePaquets().map((x) => lireJ(K.paquet(x.id), null)).filter(Boolean).sort((a, b) => String(a.cree || '').localeCompare(String(b.cree || '')));
+    G.fil = F.reunir(((G.camp && G.camp.notesFil) || []).concat(...paquets.map((p) => p.notes)));
+  }
+  // Un épisode supprimé laisse à la campagne ses notes du fil : rien de ce qui a été suivi ne disparaît.
+  function garderNotesFil(id) {
+    const p = lireJ(K.paquet(id), null); if (!p) return;
+    const notes = p.notes.filter(F.concerne); const cle = (n) => A.norm(A.base(n.chemin));
+    G.camp.notesFil = G.camp.notesFil.filter((x) => !notes.some((n) => cle(n) === cle(x))).concat(notes);
+  }
+  const suivi = (x) => (G.camp.fil[x.s] || {})[x.cle] || {}; // une faction n'a que son horloge
+  function suivre(x, val) { G.camp.fil[x.s][x.cle] = Object.assign({}, suivi(x), val); }
+  const entendue = (x) => (suivi(x).e || []).length > 0;
+  const entree = (el) => G.fil[el.dataset.s].find((x) => x.cle === el.dataset.k);
+  const groupe = () => (G.ecran === 'seance' ? G.etat.pj : G.camp.groupe);
+  const txtFil = (t) => (G.ecran === 'seance' ? inl(t) : esc(sansMarques(t)));
+  const horlogeDe = (x) => G.camp.horloges.find((h) => h.fil === x.cle);
+  const SAVOIR = ['Ignore', 'Doute', 'Sait'];
+  const perce = (x) => { const sa = suivi(x).sa || {}; return Object.keys(sa).filter((n) => sa[n]).map((n) => n + (sa[n] === 2 ? ' sait' : ' doute')).join(', '); };
+  // Le porteur touché en séance passe avant celui écrit dans la note.
+  function porteurDe(x) {
+    const p = suivi(x).p; if (p) return p;
+    const n = sansMarques(x.porteur); if (!n) return '';
+    return groupe().find((g) => A.norm(n).split(/[^\p{L}\p{N}'-]+/u).includes(A.norm(g))) || 'Un autre';
+  }
+  function sousTitre(x) {
+    if (x.s === 'legendes') { const e = suivi(x).e || []; const g = groupe(); return e.length ? 'Entendue par ' + (g.length && g.every((n) => e.includes(n)) ? 'tous' : e.join(', ')) : x.conteur ? 'Peut la raconter : ' + sansMarques(x.conteur) : x.parle ? 'Parle de : ' + sansMarques(x.parle) : ''; }
+    if (x.s === 'factions') return sansMarques(x.geste || x.veut);
+    if (x.s === 'objets') { const p = porteurDe(x); return p === 'Pas trouvé' ? 'Pas encore trouvé' : p === 'Un autre' ? (x.porteur && !suivi(x).p ? 'Porteur : ' + sansMarques(x.porteur) : 'Chez quelqu\'un d\'autre') : p ? 'Porteur : ' + p : sansMarques(x.statut || x.ou); }
+    return perce(x) || 'Personne ne se doute de rien';
+  }
+  function ongletsCampagne() {
+    const cur = G.ui.camp.onglet;
+    return `<div class="fil-onglets" role="group" aria-label="Rubriques de la campagne">${ONGLETS.map(([k, t]) => `<button data-a="fil-onglet" data-v="${k}" aria-pressed="${k === cur}">${t}</button>`).join('')}</div>`;
+  }
+  function pageFil(s) {
+    const u = G.ui.camp; const l = G.fil[s];
+    if (!l.length) return `<div class="fil-vide"><p>${AIDE_FIL[s][0]}</p><pre>${esc(AIDE_FIL[s][1])}</pre><p class="petit">Réimporte ensuite l'épisode, ou tout ton coffre.</p></div>`;
+    const ordre = s === 'legendes' ? l.filter((x) => !entendue(x)).concat(l.filter(entendue)) : l;
+    const x = l.find((y) => y.cle === u.sel[s]) || ordre[0];
+    const ligne = (y) => { const h = s === 'factions' && horlogeDe(y); return `<button class="fil-l ${s === 'legendes' && entendue(y) ? 'fait' : ''}" data-a="fil-choisir" data-s="${s}" data-k="${esc(y.cle)}" aria-pressed="${y === x}"><span><b>${esc(y.nom)}</b><small>${esc(sousTitre(y))}</small></span>${h ? `<span class="fil-mini" role="img" aria-label="Horloge : ${h.k} sur ${h.n}">${Array.from({ length: h.n }, (_, i) => `<i class="${i < h.k ? 'on' : ''}"></i>`).join('')}</span>` : ''}</button>`; };
+    const partie = (t, m) => (m.length ? `<h2>${t} · ${m.length}</h2>${m.map(ligne).join('')}` : '');
+    const liste = s === 'legendes' ? partie('À placer', l.filter((y) => !entendue(y))) + partie('Déjà entendues', l.filter(entendue)) : l.map(ligne).join('');
+    return `<div class="fil ${u.ouvert ? 'ouvert' : ''}"><div class="fil-liste" data-garde="fil:${s}">${liste}</div><article class="fil-detail" data-garde="fil:${s}:${esc(x.cle)}"><button class="btn fil-retour" data-a="fil-liste">‹ Liste</button>${detailFil(x)}</article></div>`;
+  }
+  const AIDE_FIL = {
+    legendes: ['Aucune légende dans les notes importées. Écris une note par légende dans Obsidian :', '---\ntype: légende\n---\n# Titre de la légende\n\n**Conteur** : [[Nom]]\n**Parle de** : [[Nom]]\n\n> *Le texte à lire à voix haute.*'],
+    factions: ['Aucune faction dans les notes importées. Ajoute « Prochain geste » à la fiche d\'un groupe ou d\'un puissant :', '**Veut** : le but affiché\n**Cache** : le vrai but\n**Prochain geste** : ce qu\'ils font ensuite\n**Horloge** : ce qui approche'],
+    objets: ['Aucun objet de campagne dans les notes importées. L\'appli lit les fiches de type artefact :', '---\ntype: artefact\n---\n# Nom de l\'objet\n\n**Où** : le lieu\n**Porteur** : [[Nom]]\n**Qui la veut** : [[Nom]]'],
+    visages: ['Aucun déguisement dans les notes importées. Ajoute ces lignes à la fiche du personnage :', '**Visages** : un nom · un autre nom\n**En vrai** : qui il est\n**Signe** : ce qui le trahit'],
+  };
+  function detailFil(x) {
+    const d = `data-s="${x.s}" data-k="${esc(x.cle)}"`; const noms = groupe(); const st = suivi(x);
+    const kv = (l) => { const m = l.filter(([, v]) => v); return m.length ? `<dl class="fil-kv">${m.map(([k, v, secret]) => `<dt class="${secret ? 'secret' : ''}">${k}</dt><dd>${txtFil(v)}</dd>`).join('')}</dl>` : ''; };
+    const sansGroupe = '<p class="petit">Les noms des joueurs manquent : ouvre un épisode et ajoute-les dans l\'écran de combat.</p>';
+    const puces = (l, on, a) => `<div class="fil-puces">${l.map((n) => `<button class="btn" data-a="${a}" ${d} data-n="${esc(n)}" aria-pressed="${on(n)}">${esc(n)}</button>`).join('')}</div>`;
+    let h = `<h3>${esc(x.nom)}</h3>`;
+    if (x.s === 'legendes') {
+      const e = st.e || []; const tous = noms.concat(e.filter((n) => !noms.includes(n)));
+      h += `<div class="fil-lu">${x.lire.map((t) => `<p>${txtFil(t)}</p>`).join('')}</div>` + kv([['Parle de', x.parle], ['Conteur', x.conteur]]);
+      h += e.length ? `<h2>Qui l'a entendue ?</h2>${puces(tous, (n) => e.includes(n), 'fil-pj')}${st.o ? `<p class="petit">${esc(st.o)}</p>` : ''}<button class="btn" data-a="fil-entendue" ${d}>Pas encore entendue</button>` : noms.length ? `<button class="btn or" data-a="fil-entendue" ${d}>Entendue</button>` : sansGroupe;
+    } else if (x.s === 'factions') {
+      const c = horlogeDe(x); const nom = sansMarques(x.horloge);
+      h += kv([['Montre', x.veut], ['Cache', x.cache, true], ['Prochain geste', x.geste]]);
+      h += c ? `<h2>${esc(c.t)}</h2>${casesHorloge(c)}` : `<h2>Horloge${nom ? ' : ' + esc(nom) : ''}</h2><p class="petit">Une menace qui avance case par case, quand tu le décides.</p><div class="fil-puces">${[4, 6, 8].map((n) => `<button class="btn" data-a="fil-horloge" ${d} data-n="${n}">${n} cases</button>`).join('')}</div>`;
+    } else if (x.s === 'objets') {
+      const p = porteurDe(x);
+      h += kv([['Où', x.ou], ['État', x.statut], ['Porteur', p === 'Un autre' && !st.p ? x.porteur : ''], ['Qui le veut', x.veut], ['Parties', x.parties]]);
+      h += `<h2>Qui le porte ?</h2>${puces(noms.concat('Un autre', 'Pas trouvé'), (n) => p === n, 'fil-porteur')}`;
+    } else {
+      const sa = st.sa || {};
+      h += kv([['Se montre', x.montre], ['En vrai', x.vrai, true], ['Signe', x.signe]]);
+      h += `<h2>Qui a percé quoi ?</h2>${noms.length ? `<div class="fil-savoir">${noms.map((n) => `<b>${esc(n)}</b><div role="group" aria-label="${esc(n)}">${SAVOIR.map((t, i) => `<button data-a="fil-sait" ${d} data-n="${esc(n)}" data-v="${i}" aria-pressed="${(sa[n] || 0) === i}">${t}</button>`).join('')}</div>`).join('')}</div>` : sansGroupe}`;
+    }
+    return h + (G.ecran === 'seance' && fiche(x.id) ? `<button class="btn fil-fiche" data-a="fiche" data-id="${esc(x.id)}">Ouvrir la ${x.s === 'legendes' ? 'note' : 'fiche'}</button>` : '');
+  }
+  // Une seule ligne par séance et par sujet dans le journal : on corrige, on n'empile pas.
+  function noterFil(k, x, t) {
+    if (G.ecran !== 'seance') return;
+    const cle = 'fil:' + x.s + ':' + x.cle; const ec = seanceEnCours();
+    G.etat.journal = G.etat.journal.filter((l) => !(l.cle === cle && ec && l.s === ec.id));
+    if (t) noter(k, x.nom + ' · ' + t, cle);
+  }
+  function rappelFil(noms) {
+    const f = F.pourScene(G.fil, noms); const legendes = f.legendes.filter((x) => !entendue(x));
+    const ligne = (x, mot, t, petits) => `<div class="camp-l"><button class="btn ${x.s === 'legendes' ? 'or' : ''}" data-a="fil-voir" data-s="${x.s}" data-k="${esc(x.cle)}" aria-label="${mot} : ${esc(x.nom)}">${mot}</button><div><span class="tx">${t}</span>${petits.filter(Boolean).map((p) => `<small>${esc(sansMarques(p))}</small>`).join('')}</div></div>`;
+    return f.visages.map((x) => ligne(x, 'Ouvrir', `<b>${esc(x.nom)}</b>${x.montre ? ' se montre : ' + esc(sansMarques(x.montre)) : ' n\'est pas ce qu\'il paraît'}`, [x.signe && 'Signe : ' + x.signe, sousTitre(x)]))
+      .concat(legendes.map((x) => ligne(x, 'Raconter', `Légende à placer : <b>${esc(x.nom)}</b>`, [sousTitre(x)])));
+  }
+
   // En haut d'une scène : seulement ce qui concerne les personnages présents.
   function rendreRappel(sc) {
     const ids = (sc.presents.length ? sc.presents.map((p) => p.fiche).filter(Boolean) : sc.fiches).filter((id, i, l) => fiche(id) && estPerso(fiche(id)) && l.indexOf(id) === i);
@@ -1066,9 +1164,10 @@
     const rang = G.ep.scenes.indexOf(sc);
     const l = lignesTenir().filter((x) => x.de !== G.ep.id + '|' + sc.id).concat(lignesIndices().filter((x) => !x.sc || (x.sc !== sc && (x.essentiel || G.ep.scenes.indexOf(x.sc) < rang)))).filter((x) => aVoir(x) && cite(x));
     const absents = ids.map(fiche).filter((f) => ['Mort', 'Disparu'].includes(etatDe(f.nom, f)));
-    if (!l.length && !absents.length) return '';
-    const n = l.filter((x) => !x.fait).length + absents.length; const ouvert = G.ui.camp.rappel;
-    return `<section class="rappel"><button class="rappel-t" data-a="camp-rappel" aria-expanded="${ouvert}"><span>À te rappeler ici${n ? ' · ' + n : ' · tout est réglé'}</span><span>${ouvert ? '▾' : '▸'}</span></button>${ouvert ? absents.map((f) => `<p><b>${esc(f.nom)}</b> · noté « ${etatDe(f.nom, f).toLowerCase()} »</p>`).join('') + l.map(ligneCampagne).join('') : ''}</section>`;
+    const fil = rappelFil(noms);
+    if (!l.length && !absents.length && !fil.length) return '';
+    const n = l.filter((x) => !x.fait).length + absents.length + fil.length; const ouvert = G.ui.camp.rappel;
+    return `<section class="rappel"><button class="rappel-t" data-a="camp-rappel" aria-expanded="${ouvert}"><span>À te rappeler ici${n ? ' · ' + n : ' · tout est réglé'}</span><span>${ouvert ? '▾' : '▸'}</span></button>${ouvert ? absents.map((f) => `<p><b>${esc(f.nom)}</b> · noté « ${etatDe(f.nom, f).toLowerCase()} »</p>`).join('') + fil.join('') + l.map(ligneCampagne).join('') : ''}</section>`;
   }
 
   // ---------- « Précédemment » : ce qui s'est passé à la dernière séance ----------
@@ -1421,6 +1520,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (G.ecran !== 'seance' || !G.ep) {
       app.className = '';
       app.innerHTML = G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1></div>${pageCampagne()}</div>` : rendreAccueil();
+      montrerOnglet();
       lect.classList.toggle('cache-accueil', !lect.classList.contains('actif'));
       lect.style.bottom = '12px';
       return;
@@ -1447,8 +1547,10 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const cur = app.querySelector('.sc.encours');
     if (cur && nouveau) cur.scrollIntoView({ block: 'nearest' });
     if (focus === 'requete') { const i = $('#cherche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
-    surlignerSommaire();
+    surlignerSommaire(); montrerOnglet();
   }
+  // Sur téléphone, les rubriques de la campagne défilent : celle qui est ouverte reste visible.
+  function montrerOnglet() { const o = $('.fil-onglets [aria-pressed="true"]'); if (o) { const c = o.parentElement; c.scrollLeft = o.offsetLeft - c.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; } }
   function majBandeau() { const f = $('footer.bandeau'); if (f && G.ep) { f.innerHTML = rendreBandeau(); $('[data-volet]').innerHTML = rendreVolet(); } }
 
   // Sommaire : la partie en cours est surlignée pendant le défilement
@@ -1529,11 +1631,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     supprimer: (el) => {
       const id = el.dataset.id;
       if (G.suppr !== id) { G.suppr = id; rendre(); return; }
-      reporterIndices(id); ecrireJ(K.campagne, G.camp);
+      reporterIndices(id); garderNotesFil(id); ecrireJ(K.campagne, G.camp);
       localStorage.removeItem(K.paquet(id)); localStorage.removeItem(K.etat(id)); localStorage.removeItem(K.etat(id, true));
       ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
       if (localStorage.getItem(K.dernier) === id) localStorage.removeItem(K.dernier);
-      G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
+      lireFil(); G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
     },
     dossier: (el) => { choisirDossier(el.dataset.cible); },
     'choisir-episode': (el) => { const m = G.message; tenter(async () => importerEpisode(m.notes, m.routes, m.routes[+el.dataset.i], m.o)); },
@@ -1605,6 +1707,29 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     },
     'camp-case': (el) => faireCampagne(() => { const h = G.camp.horloges.find((x) => x.id === el.dataset.id); const n = +el.dataset.n; h.k = h.k === n ? n - 1 : n; noterCampagne('Horloge', h.t + (h.fin ? ' : ' + h.fin : ''), 'camp:' + h.id, h.k === h.n); }),
     'camp-suppr': (el) => { const id = el.dataset.id; if (G.ui.camp.supprH !== id) { G.ui.camp.supprH = id; rendre(); return; } G.ui.camp.supprH = null; faireCampagne(() => { G.camp.horloges = G.camp.horloges.filter((x) => x.id !== id); }); },
+    'fil-onglet': (el) => { G.ui.camp.onglet = el.dataset.v; G.ui.camp.ouvert = false; rendre(); },
+    'fil-choisir': (el) => { G.ui.camp.sel[el.dataset.s] = el.dataset.k; G.ui.camp.ouvert = true; rendre(); },
+    'fil-liste': () => { G.ui.camp.ouvert = false; rendre(); },
+    'fil-voir': (el) => { const { s, k } = el.dataset; const u = G.ui.camp; u.onglet = s; u.sel[s] = k; u.ouvert = true; faire((et) => { et.panneau = 'campagne'; et.fiche = null; et.cote = null; }, { hist: false }); },
+    // Un toucher : tout le groupe l'a entendue. Les absents se retirent ensuite un par un.
+    'fil-entendue': (el) => faireCampagne(() => {
+      const x = entree(el); const oui = !entendue(x); G.ui.camp.sel.legendes = x.cle;
+      suivre(x, { e: oui ? groupe().slice() : [], o: oui && G.ecran === 'seance' ? titreCourt(G.ep.titre) + ' · scène ' + scene().num : '' });
+      noterFil('Légende', x, oui ? sousTitre(x).replace(/^E/, 'e') : '');
+    }),
+    'fil-pj': (el) => faireCampagne(() => {
+      const x = entree(el); const n = el.dataset.n; const e = suivi(x).e || []; G.ui.camp.sel.legendes = x.cle;
+      suivre(x, { e: e.includes(n) ? e.filter((y) => y !== n) : e.concat(n) });
+      noterFil('Légende', x, entendue(x) ? sousTitre(x).replace(/^E/, 'e') : '');
+    }),
+    'fil-porteur': (el) => faireCampagne(() => {
+      const x = entree(el); const n = el.dataset.n; suivre(x, { p: suivi(x).p === n ? null : n });
+      noterFil('Objet', x, suivi(x).p ? sousTitre(x).replace(/^./, (c) => c.toLowerCase()) : '');
+    }),
+    'fil-sait': (el) => faireCampagne(() => {
+      const x = entree(el); suivre(x, { sa: Object.assign({}, suivi(x).sa, { [el.dataset.n]: +el.dataset.v }) }); noterFil('Percé', x, perce(x));
+    }),
+    'fil-horloge': (el) => faireCampagne(() => { const x = entree(el); G.camp.horloges.push({ id: idCampagne(), t: sansMarques(x.horloge) || x.nom, fin: '', n: +el.dataset.n, k: 0, fil: x.cle }); }),
     'camp-finis': () => { G.ui.camp.finis = !G.ui.camp.finis; rendre(); },
     'camp-rappel': () => { G.ui.camp.rappel = !G.ui.camp.rappel; rendre(); },
     'camp-etat': (el) => { G.ui.camp.etatDe = G.ui.camp.etatDe === el.dataset.nom ? null : el.dataset.nom; rendre(); },
@@ -1880,7 +2005,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   garderSons();
   G.musique = M.etat();
   try { const t = sessionStorage.getItem(MEM + 'message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem(MEM + 'message'); } } catch (e) {}
-  G.camp = lireCampagne();
+  G.camp = lireCampagne(); lireFil();
   const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);
   if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();

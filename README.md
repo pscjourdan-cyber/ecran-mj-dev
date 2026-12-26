@@ -11,6 +11,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/musique.js` isole tout ce qui touche à YouTube (lecteur visible 200 × 200, fondus, reprise, boucle, Silence, écran allumé).
   - `js/sons.js` joue les bruits et les ambiances (Web Audio), `js/banques.js` en donne la liste. Fichiers dans `sons/`, sources et licences dans `sons/SOURCES.txt`.
   - `js/experience.js` : les dix questions d'expérience de fin de séance et ce que le journal en sait, sans affichage.
+  - `js/fil.js` lit le fil de la campagne dans les notes (`type: légende`, `type: artefact`, `**Prochain geste** : …`, `**Visages** : …`, `**Signe** : …`), sans affichage.
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, expérience, bilan, « Précédemment », vérification).
   - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
@@ -21,6 +22,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `tests/import.js` : import d'un dossier, d'un zip ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
 - `tests/confort.js` : sauvegarde et restauration, recherche dans le texte, colonne de droite dégagée du lecteur, changements à la réimportation (épisode inventé, et réel si `PAQUET=…`).
 - `tests/campagne.js` : promesses, indices reportés, horloges, états et rappel dans la scène, sur deux épisodes inventés.
+- `tests/fil.js` : légendes, factions, objets et déguisements (lecture, onglets, rappel, journal, épisode supprimé), en quatre tailles d'écran (campagne inventée).
 - `tests/canal.js` : site stable et site de dev côte à côte, données et copies hors ligne séparées.
 - `tests/voyage.js` : règles du voyage, puis tableau du groupe, jets, incidents, réserves et fin de journée, en quatre tailles d'écran (groupe et tables inventés).
 - `tests/regles.js` : aide-mémoire (contenu, colonne, recherche, bouton du combat), en trois tailles d'écran (épisode inventé).
@@ -38,7 +40,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/Épisode N" \
   --fiches "<coffre>/Général" --boite "<coffre>/…/00.À compléter - Écran du MJ.md" --pj "Nom1,Nom2" --sortie episode-n.json
 ```
-L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode et les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil), et propose d'ajouter celles qui manquent.
+L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode, les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil) et le fil de la campagne (`Fil.concerne`), et propose d'ajouter celles qui manquent.
 
 ## Sauvegarde
 « Tout sauvegarder » (accueil et fin de séance) télécharge un seul fichier `.json` : tout ce que l'appli garde sous `ecran-mj/` dans la mémoire du navigateur, sauf les répétitions. « Restaurer une sauvegarde » le relit, le vérifie, demande confirmation, puis remet ses épisodes comme ils étaient. Ce fichier contient les notes du MJ : il ne doit jamais être versé ici.
