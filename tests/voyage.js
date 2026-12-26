@@ -103,6 +103,10 @@ async function essai(nom, vue) {
   // Réserves et états
   await pj('Brune'); await p.click('[data-a="vo-page"][data-v="1"]'); await p.click('.vo-res [data-k="no"][data-v="6"]'); await p.click('.vo-etats [data-v="Glacé"]');
   dire(/Ne récupère plus de Force ni d'Esprit/.test(await texte('.vo-cote')), 'un état rappelle son effet'); await place('réserves'); await photo('reserves');
+  await p.click('.vo-etats [data-v="Affamé"]');
+  const lus = await p.evaluate(() => { const c = document.querySelector('.vo-cote').getBoundingClientRect(); const l = document.querySelector('#lecteur').getBoundingClientRect(); return [...document.querySelectorAll('.vo-effets .vo-note')].filter((e) => { const q = e.getBoundingClientRect(); return q.top >= c.top && q.bottom <= c.bottom + 1 && !(q.right > l.left && q.bottom > l.top); }).length; });
+  dire(lus === 2, 'deux états : les deux effets se lisent sans défiler (' + lus + ')'); await place('deux états'); await photo('deux-etats');
+  await p.click('.vo-etats [data-v="Affamé"]');
   await fermer(); dire(/Nourriture d6 · Eau d12 Glacé/.test((await texte('.vo-pj[data-n="Brune"]')).replace(/\s+/g, ' ')), 'réserves et état dans le tableau');
   await p.click('[data-a="vo-suivant"]');
   // Camp pour tous, nuit, fin de journée
@@ -131,6 +135,7 @@ async function essai(nom, vue) {
 (async () => {
   await essai('tablette', { width: 1280, height: 800 });
   await essai('tablette-basse', { width: 1280, height: 720 });
+  await essai('tablette-tres-basse', { width: 1280, height: 640 });
   await essai('petite', { width: 1024, height: 768 });
   await essai('telephone', { width: 390, height: 844 });
   console.log(echecs ? echecs + ' échec(s).' : 'Tout est bon.'); process.exit(echecs ? 1 : 0);

@@ -25,7 +25,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `tests/campagne.js` : promesses, indices reportés, horloges, états et rappel dans la scène, sur deux épisodes inventés.
 - `tests/fil.js` : légendes, factions, objets et déguisements (lecture, onglets, rappel, journal, épisode supprimé), en quatre tailles d'écran (campagne inventée).
 - `tests/canal.js` : site stable et site de dev côte à côte, données et copies hors ligne séparées.
-- `tests/voyage.js` : règles du voyage, puis tableau du groupe, jets, incidents, réserves et fin de journée, en quatre tailles d'écran (groupe et tables inventés).
+- `tests/voyage.js` : règles du voyage, puis tableau du groupe, jets, incidents, réserves et fin de journée, en cinq tailles d'écran (groupe et tables inventés).
 - `tests/regles.js` : aide-mémoire (contenu, colonne, recherche, bouton du combat), en trois tailles d'écran (épisode inventé).
 - `tests/experience.js` : fin de séance (réponses proposées par le journal, absents, totaux, bilan, reprise), en quatre tailles d'écran (groupe inventé).
 - `tests/combat.js` : cartes, tour en cours, dégâts, attaque, états et bruits du combat, en trois tailles d'écran (épisode inventé).
