@@ -184,6 +184,31 @@ async function essai(nom, vue) {
   await p.waitForFunction(() => /est importé/.test(document.querySelector('.message').textContent));
   ok((await gardees(p)).includes('Odile') && await p.evaluate(() => JSON.parse(localStorage.getItem('ecran-mj/paquets')).length) === 1, 'réimporter le zip de l\'épisode garde les fiches déjà là, sans doublon');
 
+  // Épisode sans fiche de route, notes sans en-tête
+  const SEUL = { 'Le gué.md': '# Le gué\n\n> Épisode 3, ouverture. À fusionner.\n> Pages : aucune.\n\n**Où :** au bord de [[La cour]]\n**Déclencheur :** la nuit tombe.\n\n## Texte à lire\n\n> *Il fait noir.*\n\nMUSIQUE : à choisir', 'Continuité.md': '# Continuité\n\n> Proposition.\n\nVoir [[Le gué]].' };
+  const epSeul = () => p.evaluate(() => { const l = JSON.parse(localStorage.getItem('ecran-mj/paquets')); return l.map((x) => x.titre + ' ' + x.scenes + '/' + x.fiches).join(' | '); });
+  for (const avec of [false, true]) {
+    p = await page(b, vue);
+    if (avec) { await p.setInputFiles(IMPORT, fichierZip('Épisode 1.zip', zip(EPISODE))); await message(p); }
+    await p.setInputFiles(IMPORT, fichierZip('Episode 3 - Le gué 1.zip', zip(SEUL)));
+    await p.waitForFunction(() => /Episode 3.*est importé/.test(document.querySelector('.message').textContent));
+    ok(await epSeul() === 'Episode 3 - Le gué 1/1' + (avec ? ' | Épisode 1 — Le moulin 2/1' : ''), 'sans fiche de route' + (avec ? ', un autre épisode déjà là' : '') + ' : ' + await epSeul());
+  }
+  await p.click('.carte-ep'); await p.waitForSelector('main.scene');
+  ok(await p.$$eval('main.scene .b-lire', (x) => x.length) === 1 && /au bord de/.test(await p.textContent('main.scene')), 'la note de travail en tête n\'est pas un texte à lire');
+  await p.screenshot({ path: path.join(SORTIE, nom + '-sans-route.png') });
+  await p.goto(URL_APPLI);
+  await p.setInputFiles(IMPORT, fichierZip('Episode 3 - Le gué 2.zip', zip(SEUL))); await message(p);
+  ok(/^Episode 3 - Le gué 1\/1 \|/.test(await epSeul()), 'réimporté : pas de doublon');
+  await p.click('[data-a="verifier"]'); await p.waitForSelector('.panneau');
+  await p.setInputFiles('.panneau input[data-a="importer"]', plats({ '2. La rive.md': '# La rive\n\nSuite.' }));
+  await p.waitForFunction(() => /2 scènes/.test(document.querySelector('.panneau').textContent));
+  ok(/^Episode 3 - Le gué 2\/1/.test(await epSeul()), 'une scène ajoutée plus tard rejoint l\'épisode');
+  await p.setInputFiles('.panneau input[data-a="importer"]', plats({ 'Fiche de route.md': note('fiche de route', 'Le vrai titre', '**[[Le gué]]** · 10 min\n\n**[[2. La rive]]** · 5 min') }));
+  await p.waitForFunction(() => /Le vrai titre/.test(document.body.textContent));
+  ok(/^Le vrai titre 2\/1/.test(await epSeul()) && !(await gardees(p)).includes('Fiche de route provisoire'), 'la vraie fiche de route remplace la provisoire : ' + await epSeul());
+  ok(!p.erreurs.length, 'aucune erreur JavaScript ' + p.erreurs.join(' / '));
+
   const refus = async (quoi, buffer, re) => { p = await page(b, vue); await p.setInputFiles(IMPORT, fichierZip('x.zip', buffer)); const t = await message(p); ok(re.test(t) && !p.erreurs.length, quoi + ' : ' + t); };
   await refus('zip coupé', zip(EPISODE).subarray(0, 900), /incomplet ou abîmé/);
   await refus('faux zip', Buffer.from('Rar! ceci n\'est pas un zip, malgré son nom'), /incomplet ou abîmé/);

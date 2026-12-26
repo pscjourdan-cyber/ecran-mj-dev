@@ -45,6 +45,17 @@
   A.typeNote = (n) => typeDe(A.entete(n.texte).meta);
   A.estRoute = (n) => !/modele/.test(norm(base(n.chemin))) && (/fiche de route/.test(A.typeNote(n)) || /fiche de route/i.test(base(n.chemin)));
 
+  // Une scène : son type le dit ; sans type, son numéro ou une ligne propre aux scènes la fait reconnaître.
+  const RE_SCENE = /^(?:\*\*)?MUSIQUE\b|^\*\*(?:COMBAT|Ensuite|Présents|Déclencheur)\b|^#{2,}\s+Texte à lire\b/m;
+  A.estScene = function (n) {
+    const type = A.typeNote(n);
+    if (type) return /scene|evenement/.test(type);
+    return !A.estRoute(n) && !/^00\./.test(base(n.chemin)) && (/^\d+\s*[.)-]/.test(base(n.chemin)) || RE_SCENE.test(n.texte.replace(/\r\n?/g, '\n')));
+  };
+  // Un épisode sans fiche de route en reçoit une, gardée dans l'appli seulement : ses scènes, dans l'ordre des numéros.
+  A.routeProvisoire = (dossier, titre, noms) => ({ chemin: dossier + '/Fiche de route provisoire.md', texte: '---\ntype: fiche de route\nprovisoire: oui\n---\n# ' + titre + '\n\n' + noms.slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map((x) => '**[[' + x + ']]**\n').join('\n') });
+  A.estProvisoire = (n) => A.entete(n.texte).meta.provisoire === 'oui';
+
   // Parmi des notes candidates (tout un coffre, par exemple), garde les fiches citées par les notes d'un épisode
   // et, d'un cran, celles que ces fiches citent. En cas de doublon de nom, la première candidate gagne.
   A.citees = function (semences, candidates) {
@@ -315,7 +326,7 @@
       const cibles = A.liens(m[1]);
       return [{ t: 'ensuite', texte: m[1].trim(), cibles }];
     }
-    m = t.match(/^\*\*Où\*\*\s*:\s*(.*)$/i);
+    m = t.match(/^\*\*Où\s*(?:\*\*\s*:|:\s*\*\*)\s*(.*)$/i);
     if (m) return [{ t: 'ou', texte: m[1].trim() }];
     return null;
   }
@@ -379,6 +390,8 @@
     let titre = base(chemin);
     const iT = lignes.findIndex((l) => /^#\s+/.test(l));
     if (iT >= 0) { titre = lignes[iT].replace(/^#\s+/, '').trim(); lignes.splice(iT, 1); }
+    // Une note de travail citée en tête (« > Épisode 3, à fusionner… », « > Pages : … ») n'est pas un texte à lire aux joueurs
+    for (let i = 0; i < lignes.length && !RE_TITRE.test(lignes[i].trim()); i++) if (/^>\s*(?:Épisode \d|Pages?\s*:|Sources?\s*:|Proposition\b)/i.test(lignes[i])) lignes[i] = lignes[i].replace(/^>\s*(.*)$/, '*($1)*');
     const but = ligneDeTete(lignes, 'But');
     const presents = ligneDeTete(lignes, 'Présents');
     const blocs = A.blocs(lignes, {});
@@ -575,7 +588,7 @@
     const recapNote = notes.find((n) => /recapitulatif/.test(typeDeNote(n))) || notes.find((n) => /récapitulatif/i.test(n.base));
     const boite = notes.find((n) => /boite aux lettres/.test(typeDeNote(n)));
     const route = routeNote ? A.route(routeNote.texte) : { titre: paquet.episode || 'Épisode', scenes: [], dureeMin: 0, aOuvrir: [] };
-    if (!routeNote) avert.push({ q: 'Pas de fiche de route', o: 'les scènes sont rangées par numéro' });
+    if (!routeNote || A.estProvisoire(routeNote)) avert.push({ q: 'Pas de fiche de route', o: 'les scènes sont rangées par numéro' });
 
     // Scènes : celles de la route, dans l'ordre ; sinon toutes les notes de type « scène »
     let scenesNotes = route.scenes.map((r) => ({ r, n: parBase[norm(r.note)] }));
