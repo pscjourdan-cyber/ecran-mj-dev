@@ -12,7 +12,7 @@
   const F = window.Fil;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.18.3';
+  const VERSION = '1.18.4';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -164,7 +164,7 @@
   const dossierDe = (n) => n.chemin.split('/').slice(0, -1).join('/');
   const dansDossier = (n, d) => d !== '' && n.chemin.startsWith(d + '/');
   const memeNote = (a, b) => A.norm(A.base(a.chemin)) === A.norm(A.base(b.chemin));
-  const nomEpisode = (route) => dossierDe(route).split('/').pop() || A.route(route.texte).titre.split('—')[0].trim() || 'Épisode';
+  const nomEpisode = (route) => route.episode || dossierDe(route).split('/').pop() || A.route(route.texte).titre.split('—')[0].trim() || 'Épisode';
 
   async function lireFichiers(fichiers) {
     const out = []; let i = 0; let vu = 0;
@@ -250,11 +250,32 @@
   function importerNotes(notes, o) {
     if (!notes.length) throw new Error(o.zip ? 'ce zip ne contient ni note .md ni paquet .json.' : o.dossier ? 'ce dossier ne contient aucune note .md.' : 'aucune note .md ni paquet .json dans ce choix.');
     const routes = notes.filter(A.estRoute);
-    if (o.cible || !routes.length) return completer(notes, routes, o);
+    if (o.cible) return completer(notes, routes, o);
+    if (!routes.length) {
+      const p = lireJ(K.paquet(dernierPaquet()), null);
+      const scenes = notes.filter(A.estScene);
+      // Aucune scène nouvelle : ces notes complètent ou mettent à jour le dernier épisode
+      if (!scenes.some((n) => !p || !p.notes.some((x) => memeNote(x, n)))) return completer(notes, routes, o);
+      new Set(scenes.map(dossierDe)).forEach((d) => routes.push(routeSansFiche(d, scenes.filter((n) => dossierDe(n) === d))));
+      notes = notes.concat(routes);
+    }
     if (routes.length === 1) return importerEpisode(notes, routes, routes[0], o);
     routes.sort((a, b) => nomEpisode(b).localeCompare(nomEpisode(a), 'fr', { numeric: true }));
     G.message = { type: 'choix', texte: 'Quel épisode importer ?', notes, routes, o };
   }
+  // L'épisode prend le nom de son dossier ou du zip, sans le numéro de copie : « Le Pont 1.zip », « Le Pont (1).zip ».
+  function routeSansFiche(dossier, scenes, episode) {
+    const titres = scenes.map((n) => A.scene(n.chemin, n.texte).titre);
+    let nom = episode || (dossier.split('/').pop() || titres[0]).replace(/\s*\(\d+\)$/, '');
+    const sansCopie = nom.replace(/\s+\d+$/, '');
+    if (!episode && titres.some((t) => A.norm(sansCopie).endsWith(A.norm(t)))) nom = sansCopie;
+    const ancien = lireJ(K.paquet(idEpisode(nom)), null);
+    const avant = ancien ? ancien.notes.find(A.estProvisoire) : null; // les scènes déjà reçues restent dans la route
+    const noms = new Set((avant ? A.route(avant.texte).scenes.map((x) => x.note) : []).concat(scenes.map((n) => A.base(n.chemin))));
+    return Object.assign(A.routeProvisoire(dossier, nom, [...noms]), { episode: nom });
+  }
+  const idEpisode = (nom) => A.norm(nom).replace(/\W+/g, '-');
+  const dernierPaquet = () => localStorage.getItem(K.dernier) || (listePaquets()[0] || {}).id;
   // Les notes rangées dans le dossier d'un épisode passent après les autres : à nom égal, la fiche générale gagne.
   function candidates(notes, routes) {
     const ep = (n) => routes.some((r) => dansDossier(n, dossierDe(r)));
@@ -264,7 +285,7 @@
   const sansCitation = (n) => F.concerne(n) || A.estIncidents(n.chemin, A.typeNote(n)) || /rencontre|boite aux lettres/.test(A.typeNote(n)) || /^rencontres?\b|table de rencontres/i.test(A.base(n.chemin));
 
   function importerEpisode(notes, routes, route, o) {
-    const nom = nomEpisode(route); const id = A.norm(nom).replace(/\W+/g, '-');
+    const nom = nomEpisode(route); const id = idEpisode(nom);
     const ancien = lireJ(K.paquet(id), null);
     const rd = dossierDe(route); const num = A.norm(A.entete(route.texte).meta.episode);
     const scenes = new Set(A.route(route.texte).scenes.map((s) => A.norm(s.note)));
@@ -279,11 +300,18 @@
     const episode = notes.filter(deLEpisode);
     const pris = new Set(episode);
     const reste = candidates(notes.filter((n) => !pris.has(n)), autres);
-    ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj: ancien ? ancien.pj : [], notes: ancien ? ancien.notes : [] }, episode, episode, reste, autres, o);
+    const pj = (ancien || lireJ(K.paquet(dernierPaquet()), null) || {}).pj || []; // le groupe est le même d'un épisode à l'autre
+    const deja = (ancien ? ancien.notes : []).filter((n) => !A.estProvisoire(n)); // une vraie fiche de route remplace la provisoire
+    ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, notes: deja }, episode, episode, reste, autres, o);
   }
   function completer(notes, routes, o) {
-    const p = lireJ(K.paquet(o.cible || localStorage.getItem(K.dernier) || (listePaquets()[0] || {}).id), null);
-    if (!p) throw new Error('ces notes n\'ont pas de fiche de route. Choisis le dossier de l\'épisode, ou celui qui contient tout.');
+    const p = lireJ(K.paquet(o.cible || dernierPaquet()), null);
+    if (!p) throw new Error('ces notes n\'ont ni fiche de route ni scène. Choisis le dossier de l\'épisode, ou celui qui contient tout.');
+    if (p.notes.some(A.estProvisoire)) { // l'épisode attendait sa fiche de route ou d'autres scènes
+      const scenes = notes.filter((n) => A.estScene(n) && !p.notes.some((x) => memeNote(x, n)));
+      const route = routes.length === 1 ? Object.assign({}, routes[0], { episode: p.episode }) : !routes.length && scenes.length ? routeSansFiche(dossierDe(scenes[0]), scenes, p.episode) : null;
+      if (route) return importerEpisode(notes.filter((n) => n !== routes[0]).concat(route), [route], route, o);
+    }
     const ep = A.episode(p);
     const reste = candidates(notes, routes);
     // Une note déjà dans l'épisode est mise à jour, sauf si elle vient du dossier d'un autre épisode
@@ -435,7 +463,7 @@
         <span class="go" style="display:flex;align-items:center;gap:12px">${I.fleche}<span>Reprendre</span></span></button>`;
     }
     const eps = l.map((p) => `<div class="ligne-ep">
-        <button class="carte-ep" data-a="ouvrir" data-id="${esc(p.id)}"><b>${esc(p.titre)}</b><span>${p.scenes} scènes · ${p.fiches} fiches · importé ${depuis(p.importe)}</span></button>
+        <button class="carte-ep" data-a="ouvrir" data-id="${esc(p.id)}"><b>${esc(p.titre)}</b><span>${pl(p.scenes, 'scène')} · ${pl(p.fiches, 'fiche')} · importé ${depuis(p.importe)}</span></button>
         ${G.suppr === p.id ? `<button class="btn rouge" data-a="supprimer" data-id="${esc(p.id)}">Toucher encore pour supprimer</button><button class="btn" data-a="annuler-suppr">Garder</button>` : `<button class="btn" data-a="supprimer" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.titre)}">${I.croix}</button>`}
       </div>`).join('');
     return `<div class="accueil">
