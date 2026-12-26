@@ -10,9 +10,10 @@
   const V = window.Voyage;
   const X = window.Experience;
   const F = window.Fil;
+  const W = window.Blessures;
   const Rc = window.Recits; const R = window.Regles;
-  const Canal = window.Canal;
-  const VERSION = '1.20.0';
+  const Canal = window.Canal; const Im = window.Images;
+  const VERSION = '1.22.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -24,14 +25,15 @@
 
   // ---------- État global ----------
   const G = {
+    images: {}, imagesDe: null, imagesLues: false,
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
   function etatNeuf(ep) {
     return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
-      branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
+      branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, image: null, panneau: 'scene', requete: '', zoom: 0,
       nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, exp: {}, maj: Date.now() };
   }
   function sauver() {
@@ -76,15 +78,17 @@
     if (!rep) ouvrirPrecedemment();
     if (rep) sauver();
     localStorage.setItem(K.dernier, id);
-    G.ecran = 'seance';
+    G.ecran = 'seance'; G.ui.image = null;
+    chargerImages();
     if (et.ecranAllume) M.ecranAllume(true);
     S.preparer(B.combat.map(([id]) => id)).catch(() => {}); // les bruits de combat partent sans attendre
     rendre(true);
   }
   function enregistrerPaquet(p) {
     p.id = p.id || A.norm(p.episode || 'episode').replace(/\W+/g, '-');
-    const ep = A.episode(p);
     const ancien = lireJ(K.paquet(p.id), null);
+    if (!p.images && ancien) p.images = ancien.images;
+    const ep = A.episode(p);
     ep.diff = ancien ? changements(ancien.notes, p.notes) : null;
     if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
     const l = listePaquets().filter((x) => x.id !== p.id);
@@ -112,31 +116,34 @@
   // Un seul fichier avec tout ce que l'appli garde sur l'appareil : épisodes, séances, journal, volumes, positions des morceaux.
   const FORMAT_SAUV = 'ecran-mj/sauvegarde-1';
   const aSauver = (k) => k.startsWith(MEM) && k !== K.sauvegarde && !k.endsWith('#repetition');
-  function sauvegarder() {
+  async function sauvegarder() {
     if (G.ecran === 'seance') sauver();
+    let images = []; let sansImages = false;
+    try { images = await Im.exporter(); } catch (e) { sansImages = true; }
     const donnees = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (aSauver(k)) donnees[Canal.neutre + k.slice(MEM.length)] = localStorage.getItem(k); }
     const d = new Date(); const deux = (n) => String(n).padStart(2, '0');
     const nom = `ecran-mj-sauvegarde-${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}-${deux(d.getHours())}h${deux(d.getMinutes())}.json`;
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: FORMAT_SAUV, version: VERSION, date: d.getTime(), donnees })], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: FORMAT_SAUV, version: VERSION, date: d.getTime(), donnees, images })], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     ecrireJ(K.sauvegarde, d.getTime());
-    return nom;
+    return 'Sauvegarde « ' + nom + ' » envoyée dans les téléchargements de l\'appareil. ' + (sansImages ? 'Attention : les images n\'ont pas pu y être mises. ' : '') + 'Copie-la ailleurs, sur ton PC ou ton Drive. Elle contient tes secrets : ne la partage pas.';
   }
   // Lit une sauvegarde sans rien changer : tout est vérifié avant de proposer la restauration.
   function lireSauvegarde(s) {
     const abimee = () => new Error('cette sauvegarde est incomplète ou abîmée. Rien n\'a été changé.');
     if (s.format !== FORMAT_SAUV) throw new Error('cette sauvegarde vient d\'une version plus récente de l\'appli.');
-    const donnees = {}; let episodes;
+    const donnees = {}; let episodes; let images;
     try {
       Object.entries(s.donnees).forEach(([neutre, v]) => { if (!neutre.startsWith(Canal.neutre)) return; const k = MEM + neutre.slice(Canal.neutre.length); if (!aSauver(k)) return; if (k !== K.dernier) JSON.parse(v); donnees[k] = String(v); });
+      images = Im.lireExport(s.images || []);
       episodes = JSON.parse(donnees[K.liste] || '[]');
       episodes.forEach((e) => A.episode(JSON.parse(donnees[K.paquet(e.id)])));
     } catch (e) { throw abimee(); }
     if (!episodes.length) throw new Error('cette sauvegarde ne contient aucun épisode.');
     const recents = episodes.filter((e) => { const et = lireJ(K.etat(e.id), null); return et && et.maj > s.date && et.journal.length; }).map((e) => e.titre);
-    return { type: 'restaurer', donnees, episodes, recents, date: s.date };
+    return { type: 'restaurer', donnees, images, episodes, recents, date: s.date };
   }
   // Les épisodes de la sauvegarde reviennent comme ils étaient ; ceux qui n'y sont pas restent en place.
   function restaurer(m) {
@@ -152,9 +159,9 @@
       avant.forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); });
       throw new Error('mémoire de l\'appareil pleine. Rien n\'a été changé.');
     }
-    try { sessionStorage.setItem(MEM + 'message', 'Sauvegarde du ' + dateHeure(m.date) + ' restaurée : ' + pl(ids.length, 'épisode') + '.'); } catch (e) {}
     G.ep = null; // rien de l'ancienne séance ne doit être réécrit en quittant la page
-    location.replace(location.pathname);
+    const finir = (plus) => { try { sessionStorage.setItem(MEM + 'message', 'Sauvegarde du ' + dateHeure(m.date) + ' restaurée : ' + pl(ids.length, 'épisode') + '.' + plus); } catch (e) {} location.replace(location.pathname); };
+    if (!m.images.length) finir(''); else Im.remettre(m.images).then(() => finir(''), () => finir(' Les images n\'ont pas pu être remises : importe à nouveau le dossier.'));
   }
   const dateHeure = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ' à ' + hhmm(t);
 
@@ -179,7 +186,9 @@
     return out;
   }
   function attente(texte) { G.message = { type: 'attente', texte }; const z = $('[data-message]'); if (z) z.innerHTML = rendreMessage(); else rendre(); }
-  const utile = (chemin) => /\.md$/i.test(chemin) && !/(^|\/)\./.test(chemin); // ni images, ni .obsidian, ni .trash
+  const visible = (chemin) => !/(^|\/)\./.test(chemin); // ni .obsidian, ni .trash
+  const utile = (chemin) => /\.md$/i.test(chemin) && visible(chemin);
+  const estImage = (chemin) => A.estImage(chemin) && visible(chemin); // repérées ici, lues seulement si l'épisode les cite
 
   // Android ouvre un dossier entier avec Chrome 132 ou plus ; sinon, l'ancienne méthode, puis le choix de fichiers.
   async function choisirDossier(cible) {
@@ -191,15 +200,15 @@
     }
     await tenter(async () => {
       attente('Ouverture du dossier « ' + d.name + ' »…');
-      const fichiers = [];
+      const fichiers = []; const images = [];
       const parcourir = async (dir, chemin) => {
         for await (const [nom, h] of dir.entries()) {
           const c = chemin + '/' + nom;
-          if (h.kind === 'directory') { if (!nom.startsWith('.')) await parcourir(h, c); } else if (utile(c)) fichiers.push({ chemin: c, ouvrir: () => h.getFile() });
+          if (h.kind === 'directory') { if (!nom.startsWith('.')) await parcourir(h, c); } else if (utile(c)) fichiers.push({ chemin: c, ouvrir: () => h.getFile() }); else if (estImage(c)) images.push({ chemin: c, ouvrir: () => h.getFile() });
         }
       };
       await parcourir(d, d.name);
-      await importerNotes(await lireFichiers(fichiers), { dossier: true, cible });
+      await importerNotes(await lireFichiers(fichiers), { dossier: true, cible, images });
     });
   }
   // Un zip se lit comme un dossier du même nom, d'où viendraient ses notes.
@@ -208,13 +217,14 @@
     const dedans = await Zip.ouvrir(f);
     const entrees = (l) => l.map((x) => ({ chemin: x.chemin, ouvrir: () => ({ text: x.texte }) }));
     const md = dedans.filter((x) => utile(x.chemin));
-    if (!md.length) return lireFichiers(entrees(dedans.filter((x) => /\.json$/i.test(x.chemin) && !/(^|\/)\./.test(x.chemin)))); // un paquet d'épisode zippé
+    const images = (prefixe) => dedans.filter((x) => estImage(x.chemin)).map((x) => ({ chemin: prefixe + x.chemin, ouvrir: x.blob }));
+    if (!md.length) return { notes: await lireFichiers(entrees(dedans.filter((x) => /\.json$/i.test(x.chemin) && visible(x.chemin)))), images: images('') }; // un paquet d'épisode zippé, ou des images seules
     const notes = await lireFichiers(entrees(md));
     // Notes zippées sans leur dossier : le titre de la fiche de route donne l'épisode, plus sûr que « Archive (1).zip »
     const route = notes.find((n) => !n.chemin.includes('/') && A.estRoute(n));
     const titre = route ? A.route(route.texte).titre.split('—')[0].replace(/\//g, '-').trim() : '';
     const nom = titre || f.name.replace(/\.zip$/i, '') || 'zip';
-    return notes.map((n) => ({ chemin: nom + '/' + n.chemin, texte: n.texte }));
+    return { notes: notes.map((n) => ({ chemin: nom + '/' + n.chemin, texte: n.texte })), images: images(nom + '/') };
   }
   async function tenter(fn) {
     try { await fn(); } catch (e) { G.message = { type: 'alerte', texte: 'Import impossible : ' + e.message }; }
@@ -224,11 +234,11 @@
     const fichiers = Array.from(liste).map((f) => ({ chemin: f.webkitRelativePath || f.name, ouvrir: () => f }));
     const parDossier = fichiers.some((f) => f.chemin.includes('/'));
     return tenter(async () => {
-      const simples = []; const zips = [];
+      const simples = []; const zips = []; const images = fichiers.filter((f) => estImage(f.chemin));
       if (parDossier) simples.push(...fichiers.filter((f) => utile(f.chemin)));
-      else for (const f of fichiers) (!/\.(md|json)$/i.test(f.chemin) && (/\.zip$/i.test(f.chemin) || await Zip.est(f.ouvrir())) ? zips : simples).push(f);
+      else for (const f of fichiers) if (!images.includes(f)) (!/\.(md|json)$/i.test(f.chemin) && (/\.zip$/i.test(f.chemin) || await Zip.est(f.ouvrir())) ? zips : simples).push(f);
       const lus = await lireFichiers(simples);
-      for (const z of zips) lus.push(...await lireZip(z.ouvrir()));
+      for (const z of zips) { const x = await lireZip(z.ouvrir()); lus.push(...x.notes); images.push(...x.images); }
       const dossier = parDossier || zips.length > 0;
       const json = lus.filter((f) => !/\.md$/i.test(f.chemin) && (/\.json$/i.test(f.chemin) || /^\s*\{/.test(f.texte)));
       const paquets = json.map((f) => {
@@ -240,14 +250,15 @@
       });
       const sauvegarde = paquets.find((p) => p.donnees);
       if (sauvegarde) { G.message = lireSauvegarde(sauvegarde); return; }
-      paquets.forEach((p) => annoncer(p, enregistrerPaquet(p)));
+      paquets.forEach((p) => { delete p.images; annoncer(p, enregistrerPaquet(p)); }); // seul l'appareil sait quelles images il a
       const md = lus.filter((f) => /\.md$/i.test(f.chemin));
-      if (md.length || !json.length) await importerNotes(md, { dossier, cible, zip: zips.length > 0 });
+      if (md.length || !json.length || images.length) await importerNotes(md, { dossier, cible: cible || (!md.length && paquets.length ? paquets[0].id : ''), zip: zips.length > 0, images });
     });
   }
 
   // cible : l'épisode à compléter. Sans cible, la fiche de route trouvée dit quel épisode importer.
   function importerNotes(notes, o) {
+    if (!notes.length && o.images.length && lireJ(K.paquet(o.cible || dernierPaquet()), null)) return completer([], [], o); // des images seules
     if (!notes.length) throw new Error(o.zip ? 'ce zip ne contient ni note .md ni paquet .json.' : o.dossier ? 'ce dossier ne contient aucune note .md.' : 'aucune note .md ni paquet .json dans ce choix.');
     const routes = notes.filter(A.estRoute);
     if (o.cible) return completer(notes, routes, o);
@@ -282,7 +293,7 @@
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
   // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => F.concerne(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
+  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = idEpisode(nom);
@@ -301,8 +312,9 @@
     const pris = new Set(episode);
     const reste = candidates(notes.filter((n) => !pris.has(n)), autres);
     const pj = (ancien || lireJ(K.paquet(dernierPaquet()), null) || {}).pj || []; // le groupe est le même d'un épisode à l'autre
+    const images = ancien ? ancien.images : undefined;
     const deja = (ancien ? ancien.notes : []).filter((n) => !A.estProvisoire(n)); // une vraie fiche de route remplace la provisoire
-    ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, notes: deja }, episode, episode, reste, autres, o);
+    return ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, images, notes: deja }, episode, episode, reste, autres, o);
   }
   function completer(notes, routes, o) {
     const p = lireJ(K.paquet(o.cible || dernierPaquet()), null);
@@ -317,10 +329,10 @@
     // Une note déjà dans l'épisode est mise à jour, sauf si elle vient du dossier d'un autre épisode
     const maj = notes.filter((n) => !routes.some((r) => r === n || dansDossier(n, dossierDe(r))) && p.notes.some((x) => memeNote(x, n)));
     const semences = p.notes.filter((n) => !ep.fiches[A.base(n.chemin)]).map((n) => maj.find((x) => memeNote(x, n)) || n);
-    ranger(p, maj, semences, reste, routes, o);
+    return ranger(p, maj, semences, reste, routes, o);
   }
   // Garde les notes voulues, les fiches citées, les tables de rencontres et la boîte aux lettres ; le reste du coffre n'encombre pas la tablette.
-  function ranger(p, voulues, semences, reste, routes, o) {
+  async function ranger(p, voulues, semences, reste, routes, o) {
     const connues = p.notes.filter((n) => !voulues.some((x) => memeNote(x, n)));
     const libres = reste.filter((n) => !voulues.includes(n));
     const ailleurs = (n) => routes.some((r) => dansDossier(n, dossierDe(r))); // rangée dans le dossier d'un autre épisode
@@ -333,24 +345,70 @@
     p.notes = connues.filter((n) => !prises.some((x) => memeNote(x, n))).concat(prises);
     p.cree = new Date().toISOString();
     const laissees = libres.filter((n) => !prises.some((x) => memeNote(x, n)));
-    annoncer(p, enregistrerPaquet(p), { laissees: laissees.length, aGarder: o.dossier ? null : laissees, complement: semences !== voulues, ajoutees: prises.length });
+    const im = await prendreImages(p, o.images || []);
+    const ep = enregistrerPaquet(p);
+    await rangerImages(ep);
+    annoncer(p, ep, { laissees: laissees.length, aGarder: o.dossier ? null : laissees, images: o.images, complement: semences !== voulues, ajoutees: prises.length, im });
   }
+  // Parmi les images du dossier, ne lit que celles que l'épisode cite, les allège et les garde sur l'appareil.
+  async function prendreImages(p, candidates) {
+    const parNom = new Map();
+    candidates.forEach((c) => { const cle = A.cleImage(c.chemin); const n = cle.split('/').pop(); parNom.set(n, (parNom.get(n) || []).concat({ cle, c })); });
+    const res = { ajoutees: 0, illisibles: [], perdues: false };
+    const trouvees = A.episode(p).images.map((x) => {
+      const l = parNom.get(x.cle.split('/').pop()) || [];
+      const chemin = (y) => y.cle === x.cle || y.cle.endsWith('/' + x.cle);
+      const pres = (y) => y.c.chemin.startsWith(p.episode + '/') || y.c.chemin.includes('/' + p.episode + '/'); // deux « plan.png » : celui de l'épisode d'abord
+      const y = l.find((z) => chemin(z) && pres(z)) || l.find(chemin) || l[0];
+      return y && { x, c: y.c };
+    }).filter(Boolean);
+    for (const { x, c } of trouvees) {
+      attente('Lecture des images… ' + (res.ajoutees + res.illisibles.length + 1) + ' sur ' + trouvees.length);
+      let im;
+      try { im = await Im.preparer(await c.ouvrir(), x.nom); } catch (e) { res.illisibles.push(x.nom); continue; }
+      try { await Im.garder(p.id, [Object.assign({ cle: x.cle, nom: x.nom }, im)]); } catch (e) { res.perdues = true; break; }
+      p.images = (p.images || []).filter((k) => k !== x.cle).concat(x.cle); res.ajoutees++;
+    }
+    return res;
+  }
+  // Oublie les images que l'épisode ne cite plus, et montre tout de suite les nouvelles si l'épisode est ouvert.
+  async function rangerImages(ep) {
+    try { await Im.oter(ep.id, new Set(ep.images.map((x) => x.cle))); } catch (e) {}
+    if (G.ep && G.ep.id === ep.id) await chargerImages();
+  }
+  // Les images de l'épisode ouvert : G.images dit où les afficher. Si l'appareil en a perdu, le paquet est corrigé.
+  async function chargerImages() {
+    const id = G.ep.id; let l;
+    if (G.imagesDe !== id) { oublierImages(); G.imagesDe = id; }
+    try { l = await Im.lister(id); } catch (e) { return; }
+    if (!G.ep || G.ep.id !== id) return;
+    oublierImages(); G.imagesDe = id; G.imagesLues = true;
+    l.forEach((x) => { G.images[x.cle] = { src: URL.createObjectURL(x.blob), mini: URL.createObjectURL(x.mini), l: x.l, h: x.h }; });
+    const p = lireJ(K.paquet(id), null); const la = l.map((x) => x.cle).sort();
+    if (p && la.join('|') !== (p.images || []).slice().sort().join('|')) { p.images = la; if (ecrireJ(K.paquet(id), p)) { G.paquet = p; G.ep = A.episode(p); } }
+    if (G.ecran === 'seance' && G.ep.images.length) rendre();
+  }
+  function oublierImages() { Object.values(G.images || {}).forEach((x) => { URL.revokeObjectURL(x.src); URL.revokeObjectURL(x.mini); }); G.images = {}; G.imagesDe = null; G.imagesLues = false; }
   function annoncer(p, ep, d) {
-    d = d || {};
+    d = d || {}; const im = d.im || { ajoutees: 0, illisibles: [] };
     if (G.ep && G.ep.id === ep.id) { G.ep = ep; G.paquet = p; } // l'épisode ouvert profite tout de suite des notes reçues
     const n = ep.manquantes.length; const autres = ep.avertissements.length - n;
-    let texte = d.complement ? `« ${ep.titre} » : ${d.ajoutees ? pl(d.ajoutees, 'note') + (d.ajoutees > 1 ? ' ajoutées ou mises à jour' : ' ajoutée ou mise à jour') : 'aucune fiche citée par l\'épisode dans ce choix'}.` : `« ${ep.titre} » est importé : ${pl(ep.scenes.length, 'scène')}, ${pl(Object.keys(ep.fiches).length, 'fiche')}.`;
+    let texte = d.complement ? `« ${ep.titre} » : ${[d.ajoutees ? pl(d.ajoutees, 'note') + (d.ajoutees > 1 ? ' ajoutées ou mises à jour' : ' ajoutée ou mise à jour') : '', im.ajoutees ? pl(im.ajoutees, 'image') + (im.ajoutees > 1 ? ' ajoutées' : ' ajoutée') : ''].filter(Boolean).join(', ') || 'aucune fiche ni image citée par l\'épisode dans ce choix'}.` : `« ${ep.titre} » est importé : ${pl(ep.scenes.length, 'scène')}, ${pl(Object.keys(ep.fiches).length, 'fiche')}${ep.images.length ? ', ' + pl(ep.images.length - ep.manquantes.filter((m) => m.image).length, 'image') : ''}.`;
+    if (im.illisibles.length) texte += ` Illisible : ${im.illisibles.map((n) => '« ' + n + ' »').join(', ')}.`;
+    if (im.perdues) texte += ' Les images n\'ont pas toutes pu être gardées : la mémoire de l\'appareil est peut-être pleine.';
     if (ep.diff && !d.complement) texte += resumeDiff(ep.diff) ? ` Depuis le dernier import : ${resumeDiff(ep.diff)}.` : ' Rien n\'a changé depuis le dernier import.';
-    if (!n) texte += ' Aucune fiche ne manque.';
+    if (!n) texte += ep.images.length ? ' Aucune fiche ni image ne manque.' : ' Aucune fiche ne manque.';
     if (autres) texte += ` ${pl(autres, 'point')} à voir dans « Vérifier l'épisode ».`;
     if (d.laissees) texte += d.laissees > 1 ? ` ${d.laissees} autres notes laissées de côté : l'épisode ne les cite pas.` : ' Une autre note laissée de côté : l\'épisode ne la cite pas.';
-    G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, diff: ep.diff, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null };
+    G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, diff: ep.diff, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null, images: d.images };
   }
-  const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept="${/zip$/.test(a) ? '' : '.json,.md,application/json,text/markdown,text/plain,'}.zip,application/zip,application/x-zip-compressed" multiple>`;
+  const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept="${/zip$/.test(a) ? '' : '.json,.md,application/json,text/markdown,text/plain,' + (/sauvegarde$/.test(a) ? '' : '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,')}.zip,application/zip,application/x-zip-compressed" multiple>`;
   // Le même encadré après un import et dans « Vérifier l'épisode »
   function blocManquantes(id, l) {
-    return `<p><b>${l.length > 1 ? 'Il manque ' + l.length + ' fiches citées' : 'Il manque une fiche citée'} par l'épisode.</b> Choisis le dossier où elles sont rangées, ou tout ton coffre : l'appli ne prend que celles-là.</p>
-      <div class="duo"><button class="btn or" data-a="dossier" data-cible="${esc(id)}">Ajouter les fiches depuis un dossier</button><label class="btn">Choisir un zip ou des fichiers${inputFichiers('importer-fiches', id)}</label></div>
+    const ni = l.filter((m) => m.image).length; const nf = l.length - ni;
+    const quoi = ni && nf ? pl(nf, 'fiche') + ' et ' + pl(ni, 'image') + ' citées' : l.length > 1 ? l.length + (ni ? ' images citées' : ' fiches citées') : ni ? 'une image citée' : 'une fiche citée';
+    return `<p><b>Il manque ${quoi} par l'épisode.</b> Choisis le dossier où ${l.length > 1 ? 'elles sont rangées' : 'elle est rangée'}, ou tout ton coffre : l'appli ne prend que ${l.length > 1 ? 'celles-là' : 'celle-là'}.</p>
+      <div class="duo"><button class="btn or" data-a="dossier" data-cible="${esc(id)}">Ajouter ${ni && nf ? 'ce qui manque' : ni ? 'les images' : 'les fiches'} depuis un dossier</button><label class="btn">Choisir un zip ou des fichiers${inputFichiers('importer-fiches', id)}</label></div>
       <details><summary>Voir ${l.length > 1 ? 'les ' + l.length + ' noms' : 'le nom'}</summary><ul>${l.map((m) => `<li><b>${esc(m.nom)}</b> · ${esc(m.ou)}</li>`).join('')}</ul></details>`;
   }
   function rendreMessage() {
@@ -379,9 +437,10 @@
 
   // ---------- Texte en ligne : liens, gras, italique, dés ----------
   const COMPETENCES = 'Artisanat|Endurance|Mêlée|Vigueur|Dextérité|Furtivité|Souplesse|Tir|Érudition|Intuition|Perception|Survie|Dressage|Manipulation|Représentation|Soins';
-  const RE_DE = new RegExp("(⚪\\s?\\d+(?:\\s?🟤\\s?\\d+)?(?:\\s?⚫\\s?\\d+)?|[+−-]\\d+\\s?dés?\\b|\\b\\d+\\s?dés?\\b|dé d'artefact D\\d+|\\bD\\d{1,2}\\b|\\b(?:" + COMPETENCES + ")\\b)", 'g');
+  const RE_DE = new RegExp("(⚪\\s?\\d+(?:\\s?🟤\\s?\\d+)?(?:\\s?⚫\\s?\\d+)?|[+−-]\\d+\\s?dés?(?![a-zà-ÿ])|\\b\\d+\\s?dés?(?![a-zà-ÿ])|dé d'artefact D\\d+|\\bD\\d{1,2}\\b|\\b(?:" + COMPETENCES + ")\\b)", 'g');
   function inl(txt) {
-    let s = esc(txt);
+    const images = [];
+    let s = esc(A.remplacerImages(txt, (x) => { images.push(x); return '\u0001' + (images.length - 1) + '\u0001'; }));
     s = s.replace(/!?\[\[([^\]|]+?)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, cible, lib) => {
       const brut = cible.replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim();
       const texte = lib || cible;
@@ -396,7 +455,7 @@
     s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?=[^*\w]|$)/g, '$1<em class="it">$2</em>');
     // Dés et compétences en doré, hors des balises
     s = s.split(/(<[^>]+>)/).map((p, i) => (i % 2 ? p : p.replace(RE_DE, '<span class="de">$1</span>'))).join('');
-    return s;
+    return s.replace(/\u0001(\d+)\u0001/g, (_, i) => `<button class="lien" data-a="image" data-k="${esc(images[i].cle)}">${esc(images[i].titre)}</button>`);
   }
 
   // Dans un bouton, un nom lié reste du texte : un bouton dans un bouton casse le cadre et répand la suite du texte dehors.
@@ -422,6 +481,12 @@
     croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
     persos: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
+    image: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L6 20"/></svg>',
+    agrandir: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ag"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>',
+    plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    moins: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+    entier: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 9h8v6H8z"/></svg>',
+    cote: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14"/></svg>',
     refaire: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5"/><path d="M3.5 4v5.5H9"/><path d="M4 13a8 8 0 0 0 14.3 4l2.2-2.5"/><path d="M20.5 20v-5.5H15"/></svg>',
     pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
@@ -544,6 +609,8 @@
     return but || presents ? `<div class="scene-but">${but}${presents}</div>` : '';
   }
 
+  // Toujours sous le doigt en haut du texte : rouvre la dernière image vue dans la scène
+  function boutonImages() { const n = imagesScene().length; return n ? `<button class="puce-som images" data-a="images">${I.image}${n > 1 ? 'Images · ' + n : 'Image'}</button>` : ''; }
   function rendreScene() {
     const et = G.etat; const sc = scene();
     const jouee = et.jouees.includes(sc.id);
@@ -560,10 +627,10 @@
       <div class="barre" data-barre>
         <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
         <div class="sep"></div>
-        <button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
+        ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
-      ${rendreRappel(sc)}<div class="blocs">${corps}</div>
+      ${alertesBlessures()}${rendreRappel(sc)}<div class="blocs">${corps}</div>
     </main>`;
   }
 
@@ -591,6 +658,7 @@
       case 'note':
         if (b.consigne) return `<p class="b-note consigne"><span class="oeil" role="img" aria-label="Consigne pour le MJ" title="Consigne pour le MJ">${I.oeil}</span>${inl(b.texte.replace(/^\(\s*/, '').replace(/\s*\)$/, ''))}</p>`;
         return `<p class="b-note">${inl(b.texte)}</p>`;
+      case 'image': return rendreImage(b);
       case 'puces':
         return `<ul class="b-puces">${b.items.map((x) => `<li class="n${x.niveau || 0}">${inl(x.texte)}</li>`).join('')}</ul>`;
       case 'secret': {
@@ -638,6 +706,84 @@
       default: return '';
     }
   }
+
+  // ---------- Images et plans ----------
+  const MJ_SEUL = `<small class="mj">${I.cadenas}MJ seulement</small>`;
+  function rendreImage(b) {
+    const im = G.images[b.cle];
+    if (!im && G.imagesLues) return `<div class="im absente"><span class="vide">${I.image}</span><span class="nom">${esc(b.titre)}<small>Cette image n'est pas sur l'appareil</small></span></div>`;
+    return `<button class="im" data-a="image" data-k="${esc(b.cle)}" aria-label="Agrandir : ${esc(b.titre)}${b.mj ? ', MJ seulement' : ''}">${im ? `<img src="${im.mini}" alt="" decoding="sync" draggable="false">` : '<span class="vide"></span>'}<span class="nom">${esc(b.titre)}${b.mj ? MJ_SEUL : ''}</span>${I.agrandir}</button>`;
+  }
+  // Le portrait d'un personnage : la première image de sa fiche, si elle n'est pas réservée au MJ
+  const portraitDe = (f) => { const b = estPerso(f) && f.blocs.find((x) => x.t === 'image'); return b && !b.mj && G.images[b.cle] ? b : null; };
+  const imagesScene = () => A.imagesDe(scene().blocs).filter((x) => G.images[x.cle]);
+  // Les images à parcourir autour de celle qui est ouverte : celles de la scène, sinon celles de la fiche ouverte
+  function autour(cle) {
+    const f = G.etat.fiche && fiche(G.etat.fiche); const la = (l) => l.some((x) => x.cle === cle);
+    const deFiche = f ? A.imagesDe(f.blocs).filter((x) => G.images[x.cle]) : [];
+    const l = [G.ui.imageFiche ? deFiche : [], imagesScene(), deFiche].find(la);
+    if (l) return l;
+    for (const x of G.ep.scenes.concat(Object.values(G.ep.fiches))) { const y = A.imagesDe(x.blocs).find((z) => z.cle === cle); if (y) return [y]; }
+    return [{ cle, titre: 'Image' }];
+  }
+  const infoImage = (cle) => autour(cle).find((x) => x.cle === cle);
+  const vue = (cle, ou) => `<div class="visu" data-vue="${ou}" data-k="${esc(cle)}"><img src="${G.images[cle].src}" alt="${esc(infoImage(cle).titre)}" draggable="false"></div>`;
+  // En grand : tout l'écran sauf le bandeau et le lecteur. Rien de la route ni du texte ne dépasse : l'écran peut se montrer aux joueurs.
+  function rendreGrand() {
+    const cle = G.ui.image;
+    if (!cle || !G.images[cle]) return '';
+    const l = autour(cle); const x = infoImage(cle);
+    const b = (a, ic, lib, plus) => `<button class="btn" data-a="${a}" ${plus || ''}>${ic}<span>${lib}</span></button>`;
+    return `<section class="gd" aria-label="Image agrandie">
+      <div class="gd-tete">${l.map((y) => `<button class="btn" data-a="image" data-k="${esc(y.cle)}" aria-pressed="${y.cle === cle}">${esc(y.titre)}</button>`).join('')}${x.mj ? MJ_SEUL : ''}</div>
+      <div class="gd-cm">${b('image-fermer', I.croix, 'Fermer')}${b('image-zoom', I.plus, 'Zoom', 'data-f="1.5"')}${b('image-zoom', I.moins, 'Recul', 'data-f="0.667"')}${b('image-zoom', I.entier, 'Entier', 'data-f="0"')}${b('image-cote', I.cote, 'À côté du texte')}</div>
+      ${vue(cle, 'grand')}</section>`;
+  }
+  function rendreImageCote(cle) {
+    return `<div class="im-cote">${infoImage(cle).mj ? MJ_SEUL : ''}${vue(cle, 'cote')}<button class="btn" data-a="image" data-k="${esc(cle)}">Agrandir</button></div>`;
+  }
+  // Un doigt déplace, deux doigts zooment, deux touchers rapprochés zooment ou reviennent. Chaque image garde sa position tant que l'appli est ouverte.
+  const vues = {};
+  function brancherVue(vu) {
+    const cle = vu.dataset.k; const im = G.images[cle]; const img = vu.firstElementChild; const r = im.l / im.h;
+    const W = vu.clientWidth; const H = vu.clientHeight;
+    const grand = vu.dataset.vue === 'grand';
+    const lecteur = $('#lecteur').getBoundingClientRect(); const cadre = vu.getBoundingClientRect();
+    const res = grand && lecteur.left < cadre.right && lecteur.top < cadre.bottom ? cadre.right - lecteur.left + 4 : 0; // place du lecteur
+    const lw = W - res - 16; const lh = H - 16; const w0 = Math.min(lw, lh * r); const cx = (W - res) / 2; const cy = H / 2;
+    const MAX = 6;
+    const e = vues[vu.dataset.vue + cle] = vues[vu.dataset.vue + cle] || { s: 1, x: 0, y: 0 }; // x, y : décalage du centre, en part de la largeur de départ
+    const poser = () => {
+      const w = w0 * e.s; const h = w / r; const mx = Math.max(0, (w - lw) / 2); const my = Math.max(0, (h - lh) / 2);
+      e.x = Math.max(-(mx + (mx ? res : 0)) / w0, Math.min(mx / w0, e.x)); e.y = Math.max(-my / w0, Math.min(my / w0, e.y));
+      img.style.width = w + 'px'; img.style.left = cx + e.x * w0 - w / 2 + 'px'; img.style.top = cy + e.y * w0 - h / 2 + 'px';
+      if (grand) document.querySelectorAll('.gd [data-f]').forEach((b) => { b.disabled = +b.dataset.f > 1 ? e.s >= MAX : e.s <= 1; });
+    };
+    const vers = (f, px, py) => { const s = Math.max(1, Math.min(MAX, e.s * f)); const q = s / e.s; const dx = (px - cx) / w0; const dy = (py - cy) / w0; e.x = dx + (e.x - dx) * q; e.y = dy + (e.y - dy) * q; e.s = s; poser(); };
+    vu.zoomer = (f) => { if (f) vers(f, cx, cy); else { e.s = 1; e.x = e.y = 0; poser(); } };
+    const doigts = new Map(); let bouge = 0; let dernier = 0;
+    const ici = (ev) => { const b = vu.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+    vu.onpointerdown = (ev) => { try { vu.setPointerCapture(ev.pointerId); } catch (x) {} bouge = doigts.size ? 99 : 0; doigts.set(ev.pointerId, ici(ev)); };
+    vu.onpointermove = (ev) => {
+      if (!doigts.has(ev.pointerId)) return;
+      const a = doigts.get(ev.pointerId); const b = ici(ev); const autre = [...doigts].find(([i]) => i !== ev.pointerId);
+      bouge += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (autre) {
+        const c = autre[1]; const d = (p) => Math.hypot(p[0] - c[0], p[1] - c[1]) || 1;
+        e.x += (b[0] - a[0]) / 2 / w0; e.y += (b[1] - a[1]) / 2 / w0; vers(d(b) / d(a), (b[0] + c[0]) / 2, (b[1] + c[1]) / 2);
+      } else { e.x += (b[0] - a[0]) / w0; e.y += (b[1] - a[1]) / w0; poser(); }
+      doigts.set(ev.pointerId, b);
+    };
+    vu.onpointerup = vu.onpointercancel = (ev) => {
+      doigts.delete(ev.pointerId);
+      if (doigts.size || bouge > 10 || ev.type === 'pointercancel') return;
+      const p = ici(ev); const t = Date.now();
+      if (t - dernier < 350) { dernier = 0; if (e.s > 1.05) vu.zoomer(0); else vers(2.5, p[0], p[1]); } else dernier = t;
+    };
+    vu.onwheel = (ev) => { ev.preventDefault(); const p = ici(ev); vers(ev.deltaY < 0 ? 1.2 : 1 / 1.2, p[0], p[1]); };
+    poser();
+  }
+  const brancherVues = () => document.querySelectorAll('.visu').forEach(brancherVue);
 
   function tableau(b, cle) {
     const et = G.etat;
@@ -707,7 +853,7 @@
   }
   function avancer(cb) {
     const s = suivant(cb); if (!s) return;
-    if (s.tourne) cb.round++;
+    if (s.tourne) { cb.round++; W.round(G.camp.blessures); }
     cb.tour = cb.sel = s.l.id; cb.d6 = cb.issue = null;
     cb.lignes.forEach((l) => { if (l.recit && !l.recit.fin) l.recit = null; });
   }
@@ -767,7 +913,7 @@
       const joue = l.id === cb.tour && !carteDe;
       return `<div class="cbt ${l.pj ? 'pj' : ''} ${debout(l) ? '' : 'mort'} ${joue || l === carteDe ? 'tour' : ''} ${l === sel && !carteDe && !ui.ajout ? 'choisi' : ''}">
         <button class="carte-i" data-a="carte-voir" data-id="${esc(l.id)}" aria-label="Carte d'initiative de ${esc(l.nom)}">${l.carte === '' ? '–' : l.carte}</button>
-        <button class="qui" data-a="choisir" data-id="${esc(l.id)}" ${joue ? 'aria-current="true"' : ''}><b>${esc(l.nom)}</b>${joue ? '<i class="joue">joue</i>' : ''}${l.marques.length ? `<span>${l.marques.map(esc).join(' · ')}</span>` : ''}</button>
+        <button class="qui" data-a="choisir" data-id="${esc(l.id)}" ${joue ? 'aria-current="true"' : ''}><b>${esc(l.nom)}</b>${joue ? '<i class="joue">joue</i>' : ''}${l.pj ? etatBlesse(l.nom) : ''}${l.marques.length ? `<span>${l.marques.map(esc).join(' · ')}</span>` : ''}</button>
         ${l.pj ? '' : `<div class="force"><b>${l.force} / ${l.max}</b><button class="moins" data-a="force" data-id="${esc(l.id)}" data-d="1" aria-label="Retirer 1 Force à ${esc(l.nom)}">−</button></div>`}
       </div>${carteDe || ui.ajout ? '' : sousLigne(l, cb, sel)}`;
     }).join('');
@@ -800,7 +946,7 @@
     const six = (a, cls) => `<div class="${cls}">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-a="${a}" data-id="${esc(l.id)}" data-n="${n}" data-d="${n}" ${a === 'd6' ? `aria-pressed="${cb.d6 === n}"` : `aria-label="${n} dégâts"`}>${n}</button>`).join('')}</div>`;
     const f = l.fiche && fiche(l.fiche); const att = f && cb.d6 ? f.combat.d6.find((x) => x.n === cb.d6) : null;
     const fermer = '<button class="btn tel" data-a="cb-fermer">Fermer</button>';
-    if (l.pj) return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${fermer}</div><p>${G.etat.joueurs[l.nom] ? esc(G.etat.joueurs[l.nom]) + '. ' : ''}Ses blessures sont sur la feuille du joueur ; ici, seulement ses états.</p>`;
+    if (l.pj) return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${fermer}</div>${G.etat.joueurs[l.nom] ? `<p>${esc(G.etat.joueurs[l.nom])}</p>` : ''}<div class="duo bl-zero">${[['Force', 'plaies'], ['Esprit', 'psychiques']].map(([t, ty]) => `<button class="btn rouge" data-a="bl-neuve" data-n="${esc(l.nom)}" data-t="${ty}">${t} à 0</button>`).join('')}</div>${blessuresDe(l.nom).map((b) => ligneBlessure(b)).join('') || '<p class="petit">Aucune blessure critique.</p>'}`;
     return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${f ? `<button class="btn" data-a="fiche" data-id="${esc(f.id)}">Sa fiche</button>` : ''}${fermer}</div>
       <div class="cb-stats"><span>Force <b>${l.force} / ${l.max}</b></span><button class="btn" data-a="force" data-id="${esc(l.id)}" data-d="-1" aria-label="Rendre 1 Force à ${esc(l.nom)}">+1</button>${l.prot != null ? `<span class="prot">Protection <b>${l.prot}</b>${l.naturelle ? '<small> ne s\'use pas</small>' : ''}</span>${l.naturelle || !l.prot ? '' : `<button class="btn" data-a="usure" data-id="${esc(l.id)}" aria-label="User la protection de 1">S'use</button>`}` : ''}</div>
       ${debout(l) ? `<div class="lbl">Dégâts reçus, en une fois</div>${six('force', 'd6 degats')}` : ''}
@@ -917,7 +1063,7 @@
     };
     const tire = v.tirages.includes(v.q) || (!b.avance && v.tirages.length);
     return tete + `<div class="vo-corps">
-      <div class="vo-groupe defile" data-garde="vo-groupe">${noms.map(ligne).join('')}<div class="vo-info ${b.alerte ? 'alerte' : ''}">${b.lignes.map((l) => `<p>${esc(l)}</p>`).join('')}</div></div>
+      <div class="vo-groupe defile" data-garde="vo-groupe">${noms.map(ligne).join('')}<div class="vo-info ${b.alerte ? 'alerte' : ''}">${b.lignes.map((l) => `<p>${esc(l)}</p>`).join('')}</div>${alertesBlessures()}</div>
       <div class="vo-bas"><button class="btn" data-a="vo-rencontre"><span>Rencontre<small>${tire ? 'déjà tirée ✓' : b.avance ? '1 tirage ce Quart' : '1 tirage par jour'}</small></span></button><button class="btn or" data-a="vo-suivant"><span>${v.q < 3 ? 'Quart suivant : ' + V.QUARTS[v.q + 1] : 'Finir la journée'}&nbsp;›</span></button></div>
       <div class="vo-cote defile ${G.ui.voy.reserves ? 'reserves' : ''} ${G.ui.voy.ouvert ? 'ouvert' : ''}" data-garde="vo-cote">${G.ui.voy.reserves ? reservesVoyage(v, G.ui.voy.qui) : quartVoyage(v, noms, G.ui.voy.qui)}</div></div>`;
   }
@@ -1017,11 +1163,13 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
     const reste = G.camp.tenir.filter((l) => !l.fait);
+    const blessures = G.camp.blessures.filter((b) => !['fin', 'mort'].includes(b.s));
+    if (blessures.length) parties.push('### Blessures en cours\n' + blessures.map((b) => '- ' + b.pj + ' : ' + b.nom + ' (' + (b.s === 'danger' ? W.alerte(b) : b.s === 'guerison' ? 'guérison, ' + W.temps(b) : b.s === 'lancer' ? 'guérison à lancer' : 'séquelle') + ')' + (b.effet ? ' · ' + sansMarques(b.effet) : '')).join('\n') + '\n');
     if (reste.length) parties.push('### Reste à tenir\n' + reste.map((l) => '- ' + l.t + (l.o ? ' (' + l.o + ')' : '')).join('\n') + '\n');
     return '## Bilan · ' + G.ep.titre + ' · ' + d.toLocaleDateString('fr-FR') + '\n\n' + (bilanExp().concat(parties).join('\n') || '*Rien de noté.*\n');
   }
@@ -1037,7 +1185,7 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [] }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], blessures: [], saisie: null }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1087,7 +1235,7 @@
     });
   }
   function ouvrirCampagne(id, rep) {
-    const et = G.etat; G.camp = lireCampagne(); G.ui.camp.regles = [];
+    const et = G.etat; G.camp = lireCampagne(); G.ui.camp.regles = []; if (G.camp.saisie) G.ui.camp.onglet = 'blessures';
     listePaquets().forEach((p) => { if (p.id !== id) reporterIndices(p.id); });
     // Les indices de l'épisode ouvert se lisent dans ses scènes, pas dans le report.
     G.camp.indices = G.camp.indices.filter((x) => { if (!x.cle.startsWith(id + '|')) return true; const k = x.cle.slice(id.length + 1); if (x.fait && !rep) et.indices[k] = et.indices[k] || hhmm(x.fait); return false; });
@@ -1117,7 +1265,8 @@
   function resumeCampagne() {
     const n = G.camp.tenir.filter((l) => !l.fait).length; const h = G.camp.horloges.length; const p = Object.keys(G.camp.etats).length;
     const lg = G.fil.legendes.filter((x) => !entendue(x)).length;
-    return [n && n + ' à tenir', lg && pl(lg, 'légende') + ' à placer', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
+    const d = W.dangers(G.camp.blessures).length;
+    return [d && d + ' en danger de mort', n && n + ' à tenir', lg && pl(lg, 'légende') + ' à placer', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
   }
   function personnagesSuivis() {
     const vus = new Map(); const seance = G.ecran === 'seance';
@@ -1130,6 +1279,7 @@
   function pageCampagne() {
     const u = G.ui.camp; const tenir = lignesTenir(); const indices = lignesIndices(); const finis = tenir.concat(indices).filter((l) => !aVoir(l)); const persos = personnagesSuivis();
     const vide = (t) => `<p class="petit">${t}</p>`;
+    if (u.onglet === 'blessures') return G.camp.saisie ? saisieBlessure() : ongletsCampagne() + pageBlessures();
     if (u.onglet !== 'tenir') return ongletsCampagne() + pageFil(u.onglet);
     return ongletsCampagne() + `<div class="camp">
       <section data-garde="camp:g"><div class="camp-t"><h2>À tenir</h2><button class="btn" data-a="camp-ajout" data-k="tenir" aria-expanded="${u.ajout === 'tenir'}">+ Ajouter</button></div>
@@ -1145,17 +1295,116 @@
         <div class="camp-p">${persos.map((x) => `<button ${x.a || `data-a="camp-etat" data-nom="${esc(x.nom)}" aria-expanded="${u.etatDe === x.nom}"`}><span class="${x.e === 'Mort' ? 'etat-mort' : ''}">${esc(x.nom)}</span>${x.qui ? `<small>${esc(x.qui)}</small>` : ''}${x.e ? `<i class="e-${A.norm(x.e)}">${x.e}</i>` : ''}</button>${u.etatDe === x.nom && !x.a ? choixEtat(x.nom) : ''}`).join('') || vide('L\'état d\'un personnage se choisit sur sa fiche.')}</div></section></div>`;
   }
 
+  // ---------- Blessures critiques : la plus pressée en haut (js/blessures.js) ----------
+  // Elles vivent dans la campagne et suivent d'un épisode à l'autre. G.camp.saisie garde la blessure en cours de saisie, même si l'appli se ferme.
+  const trouverBlessure = (id) => G.camp.blessures.find((b) => b.id === id);
+  const enCours = () => G.camp.blessures.filter((b) => b.s !== 'fin' && b.s !== 'mort');
+  const blessuresDe = (n) => W.dangers(G.camp.blessures, n).concat(G.camp.blessures.filter((b) => b.pj === n && !['danger', 'fin'].includes(b.s)));
+  const signe = (n) => (n ? ' −' + -n : '');
+  function ligneBlessure(b, sel, nom) {
+    return `<button class="fil-l bl-${b.s}" data-a="bl-voir" data-id="${b.id}" ${sel ? `aria-pressed="${sel === b}"` : ''}><span><b>${nom ? esc(b.pj) + ' · ' : ''}${esc(b.nom)}</b><small>${esc(sansMarques(b.effet))}</small></span><span class="bl-t">${W.temps(b)}</span></button>`;
+  }
+  function etatBlesse(n) {
+    const d = W.dangers(G.camp.blessures, n)[0]; if (d) return `<span class="bl-alerte">${d.reste > 0 ? 'meurt dans ' + W.temps(d) : 'délai écoulé'}</span>`;
+    const l = blessuresDe(n); return l.some((b) => b.s === 'mort') ? '<span class="bl-alerte">mort</span>' : l.length ? `<span>${pl(l.length, 'blessure')}</span>` : '';
+  }
+  // Dans la scène et en voyage : seulement ceux qui vont mourir.
+  const alertesBlessures = () => W.dangers(G.camp.blessures).map((b) => `<button class="bl-bande" data-a="bl-voir" data-id="${b.id}"><b>${esc(b.pj)}</b> · ${esc(b.nom)}<span>${W.alerte(b)}</span></button>`).join('');
+  function rappelBlessures() {
+    const l = W.dangers(G.camp.blessures).concat(enCours().filter((b) => b.s !== 'danger'));
+    return l.length ? `<div class="bl-prec"><h2>Blessures en cours</h2>${l.map((b) => ligneBlessure(b, null, true)).join('')}</div>` : '';
+  }
+  // Une ligne au journal par blessure et par séance : elle se corrige au lieu de s'empiler.
+  function noterBlessure(b, t) {
+    if (G.ecran !== 'seance') return;
+    const cle = 'blessure:' + b.id; const ec = seanceEnCours();
+    G.etat.journal = G.etat.journal.filter((l) => !(l.cle === cle && ec && l.s === ec.id));
+    if (t) noter('Blessure', b.pj + ' · ' + b.nom + ' : ' + t, cle);
+  }
+  function direBlessure(b) {
+    const g = b.s === 'guerison' ? 'guérison, ' + W.temps(b) : b.s === 'lancer' ? 'hors de danger' : b.s === 'sequelle' ? 'séquelle, pour toujours' : b.s === 'mort' ? 'mort' : b.s === 'fin' ? 'guérison terminée' : W.alerte(b);
+    noterBlessure(b, g);
+  }
+  const passerTemps = (h) => W.passer(G.camp.blessures, h).forEach(direBlessure);
+  const des6 = (n, a, cur, d) => `<div class="d6 bl-des">${Array.from({ length: n * 5 + 1 }, (_, i) => i + n).map((k) => `<button data-a="${a}" data-v="${k}" ${d || ''} aria-pressed="${cur === k}">${k}</button>`).join('')}</div>`;
+  function pageBlessures() {
+    const u = G.ui.camp; const l = G.camp.blessures; const d = W.dangers(l); const par = (...s) => l.filter((b) => s.includes(b.s));
+    const ordre = d.concat(par('lancer', 'guerison'), par('sequelle'), par('mort'), par('fin')); const x = ordre.find((b) => b.id === u.sel.blessures) || ordre[0];
+    const partie = (t, m, c) => (m.length ? `<h2 class="${c || ''}">${t}</h2>${m.map((b) => ligneBlessure(b, x, true)).join('')}` : '');
+    const temps = l.some((b) => b.s === 'danger' || b.s === 'guerison') ? `<div class="bl-temps"><span>Temps passé</span>${[[1, '1 heure'], [6, '1 Quart'], [24, '1 jour']].map(([h, t]) => `<button class="btn" data-a="bl-temps" data-v="${h}">${t}</button>`).join('')}</div>` : '';
+    return `<div class="fil bless ${u.ouvert && x ? 'ouvert' : ''}"><div class="fil-liste" data-garde="fil:blessures"><button class="btn or plein" data-a="bl-neuve">+ Blessure</button>
+      ${partie('En danger de mort', d, 'bl-rouge')}${partie('En guérison', par('lancer', 'guerison'))}${partie('Séquelles', par('sequelle'))}${partie('Morts', par('mort'), 'bl-rouge')}${partie('Guéries', par('fin'))}${temps}</div>
+      <article class="fil-detail" data-garde="fil:blessures:${x ? x.id : ''}">${x ? `<button class="btn fil-retour" data-a="fil-liste">‹ Liste</button>${detailBlessure(x)}` : `<p>Personne n'est blessé. Quand la Force ou l'Esprit d'un PJ tombe à 0, touche « + Blessure », ou son nom en combat.</p>${Object.keys(G.table).length ? '' : '<p class="petit">Ta table des blessures n\'est pas encore importée : tu peux taper chaque blessure à la main.</p>'}`}</article></div>`;
+  }
+  function detailBlessure(b) {
+    const d = `data-id="${b.id}"`; const bouton = (a, cls, t, plus) => `<button class="btn ${cls}" data-a="${a}" ${d} ${plus || ''}>${t}</button>`;
+    const compteur = (c) => `<div class="bl-compte">${bouton('bl-regler', '', '−', 'data-v="-1" aria-label="Retirer 1"')}<b class="${c}">${W.temps(b)}</b>${bouton('bl-regler', '', '+', 'data-v="1" aria-label="Ajouter 1"')}</div>`;
+    let h = `<h3>${esc(b.pj)} · ${esc(b.nom)}</h3>${b.effet ? `<p>${txtFil(b.effet)}</p>` : ''}`; const suppr = G.ui.camp.supprB === b.id;
+    if (b.s === 'danger') {
+      h += `<h2 class="bl-rouge">Avant la mort</h2>${compteur('bl-rouge')}`;
+      if (b.reste <= 0) h += `<p>Le délai est passé. À toi de trancher.</p><div class="duo">${bouton('bl-mort', 'rouge', esc(b.pj) + ' meurt')}${bouton('bl-sauve', 'vert', 'En vie, de justesse')}</div>`;
+      else {
+        h += `<h2>Qui tente les Soins ? Un seul essai chacun</h2><div class="fil-puces">${groupe().filter((n) => n !== b.pj).concat('Un PNJ', b.pj).map((n) => bouton('bl-soigneur', '', (n === b.pj ? 'Soi-même' : esc(n)) + signe(W.malus(b, n)), `data-n="${esc(n)}" aria-pressed="${b.soigneur === n}" ${b.essais.includes(n) ? 'disabled' : ''}`)).join('')}</div>`;
+        if (b.soigneur) h += `<div class="vo-jet"><p><b>${esc(b.soigneur)}</b> lance Soins${signe(W.malus(b, b.soigneur))}.${b.soigneur === b.pj ? ' Possible seulement après avoir récupéré au moins 1 point.' : ''}</p><div class="duo">${bouton('bl-sauve', 'vert', 'Réussi')}${bouton('bl-rate', 'rouge', 'Raté')}</div></div>`;
+      }
+    }
+    if (b.s === 'lancer') h += `<h2>Hors de danger. Guérison : lance ${b.de}d6, en jours</h2>${des6(b.de, 'bl-guerison', null, d)}`;
+    if (b.s === 'guerison') h += `<h2>Guérison</h2>${compteur('bl-vert')}<p>L'effet dure jusque-là.</p>${bouton('bl-demi', '', b.demi ? 'Déjà raccourcie par des Soins' : 'Soins réussis : moitié moins', b.demi ? 'disabled' : '')}`;
+    if (b.s === 'sequelle') h += `<h2>Séquelle</h2><p>Pour toujours.</p>`;
+    if (b.o) h += `<p class="petit">Reçue : ${esc(b.o)}</p>`;
+    if (['danger', 'lancer', 'guerison'].includes(b.s)) h += bouton('bl-magie', '', 'Guérie par magie') + (b.s === 'danger' ? '<p class="petit">Sort Cicatrisation : Puissance 2 au moins sur une blessure fatale.</p>' : '');
+    return h + `<div>${bouton('bl-suppr', suppr ? 'rouge' : '', suppr ? 'Toucher encore pour effacer' : b.s === 'fin' ? 'Retirer de la liste' : 'Effacer')}</div>`;
+  }
+  // La saisie : qui, quels dégâts, deux D6, puis le dé du délai ou de la guérison. Sans ligne dans la table, on la tape.
+  function ligneSaisie(s) {
+    if (s.main) return Object.assign({ nom: '', effet: '', fatale: 0, malus: 0, unite: null, guerison: 0 }, s.main);
+    if (s.type === 'autres') return (G.table.autres || [])[s.i] || null;
+    return s.type && s.a && s.b ? W.ligne(G.table, s.type, s.a * 10 + s.b) : null;
+  }
+  function saisieBlessure() {
+    const s = G.camp.saisie; const noms = groupe(); const x = ligneSaisie(s); const sans = s.type && !G.table[s.type];
+    const puces = (k, l) => `<div class="fil-puces">${l.map(([v, t]) => `<button class="btn" data-a="bl-saisie" data-k="${k}" data-v="${esc(v)}" aria-pressed="${s[k] === v}">${esc(t)}</button>`).join('')}</div>`;
+    const six = (k) => `<div class="d6">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-a="bl-saisie" data-k="${k}" data-v="${n}" aria-pressed="${s[k] === n}">${n}</button>`).join('')}</div>`;
+    const choix = (k, l) => `<div class="fil-puces">${l.map(([v, t]) => `<button class="btn" data-a="bl-main" data-k="${k}" data-v="${v}" aria-pressed="${String(x[k]) === String(v)}">${t}</button>`).join('')}</div>`;
+    let gauche = noms.length ? `<h2>Qui ?</h2>${puces('pj', noms.map((n) => [n, n]))}` : '<p>Les noms des joueurs manquent : ajoute-les d\'abord dans « Persos ».</p>';
+    gauche += `<h2>Quels dégâts ?</h2>${puces('type', Object.entries(W.TYPES).map(([k, t]) => [k, t[0]]))}`;
+    if (s.main) gauche += '';
+    else if (sans) gauche += `<p>Cette table n'est pas dans tes notes. Elle est dans le Manuel du joueur, ${W.TYPES[s.type][1]}.</p>`;
+    else if (s.type === 'autres') gauche += `<h2>Laquelle ?</h2>${G.table.autres.map((l, i) => `<button class="fil-l" data-a="bl-saisie" data-k="i" data-v="${i}" aria-pressed="${s.i === i}"><span><b>${esc(l.nom)}</b></span></button>`).join('')}`;
+    else gauche += `<h2>Premier dé, les dizaines</h2>${six('a')}<h2>Second dé, les unités</h2>${six('b')}`;
+    gauche += `<button class="btn" data-a="bl-main-ouvrir">${s.main ? 'Revenir à la table' : 'Taper la blessure à la main'}</button>`;
+    const attend = !s.pj ? 'Choisis d\'abord le blessé.' : !s.type && !s.main ? 'Choisis le type de dégâts.' : '';
+    let r;
+    if (!x) r = `<p>${attend || (sans ? 'Touche « Taper la blessure à la main ».' : s.type === 'autres' ? 'Choisis la blessure.' : s.a && s.b ? `Aucune ligne pour ${s.a}${s.b} dans ta table (Manuel du joueur, ${W.TYPES[s.type][1]}). Tape-la à la main.` : 'Fais lancer deux D6, puis touche les deux résultats.')}</p>`;
+    else {
+      const de = x.fatale === 1 ? 1 : x.fatale ? 0 : x.guerison === 'P' ? 0 : x.guerison; const pret = s.pj && x.nom && (!de || s.d) && (x.fatale !== 1 || x.unite || s.u);
+      if (s.main) {
+        r = `<label class="lbl" for="bl-nom">Blessure</label><input id="bl-nom" class="champ" data-a="bl-texte" data-k="nom" value="${esc(x.nom)}" placeholder="Ex. bras cassé" autocomplete="off"><label class="lbl" for="bl-effet">Effet</label><input id="bl-effet" class="champ" data-a="bl-texte" data-k="effet" value="${esc(x.effet)}" placeholder="Ex. pas d'arme à deux mains" autocomplete="off">
+          <h2>Fatale ?</h2>${choix('fatale', [[0, 'Non'], [1, 'Oui'], [2, 'Sur le coup']])}${x.fatale === 1 ? `<h2>Malus aux Soins</h2>${choix('malus', [[0, 'Aucun'], [1, '−1']])}` : ''}${x.fatale === 2 ? '' : `<h2>Guérison</h2>${choix('guerison', [[0, 'Rien'], [1, '1d6'], [2, '2d6'], [3, '3d6'], ['P', 'Pour toujours']])}`}`;
+      } else r = `<h3>${esc(x.nom)}</h3>${x.effet ? `<p>${txtFil(x.effet)}</p>` : ''}${x.fatale === 1 ? `<p class="bl-rouge"><b>Fatale${x.malus ? ', Soins à −' + x.malus : ''}</b></p>` : ''}`;
+      if (x.fatale === 1) { const u = x.unite || s.u; if (!x.unite) r += `<h2>Le délai se compte en</h2>${puces('u', W.UNITES.map((k) => [k, k + 's']))}`; if (u) r += `<h2 class="bl-rouge">Avant la mort : lance 1d6, en ${u}s</h2>${des6(1, 'bl-saisie', s.d, 'data-k="d"')}`; } else if (de) r += `<h2>Guérison : lance ${de}d6, en jours</h2>${des6(de, 'bl-saisie', s.d, 'data-k="d"')}`;
+      r += `${attend ? `<p>${attend}</p>` : ''}<button class="btn ${x.fatale === 2 ? 'rouge' : 'or'} plein" data-a="bl-garder" ${pret ? '' : 'disabled'}>${x.fatale === 2 ? 'Noter la mort' : x.fatale ? 'Lancer le compte à rebours' : x.guerison === 'P' ? 'Garder la séquelle' : x.guerison ? 'Suivre la guérison' : 'Noter au journal'}</button>`;
+    }
+    return `<div class="bl-tete"><button class="btn" data-a="bl-annuler">‹ Annuler</button><h2>Nouvelle blessure</h2></div><div class="bl-saisie"><div class="defile" data-garde="bl-g">${gauche}</div><div class="bl-res defile" data-garde="bl-d">${r}</div></div>`;
+  }
+  // Ouvrir la page Blessures depuis n'importe où, en séance comme depuis l'accueil.
+  function allerBlessures(id) { const u = G.ui.camp; u.onglet = 'blessures'; u.supprB = null; if (id) u.sel.blessures = id; u.ouvert = !!id; if (G.ecran === 'seance') { G.etat.panneau = 'campagne'; G.etat.fiche = null; G.etat.cote = null; } }
+  function finirSaisie() { const s = G.camp.saisie; G.camp.saisie = null; if (s && s.retour && G.ecran === 'seance' && G.etat.combat) G.etat.panneau = s.retour; }
+  const toucherBlessure = (el, fn) => { G.ui.camp.supprB = null; faireCampagne(() => { const b = trouverBlessure(el.dataset.id); if (b) fn(b); }); };
+
   // ---------- Le fil de la campagne : légendes, factions, objets, visages ----------
   // Les textes viennent des notes de tous les épisodes gardés (js/fil.js) ; G.camp.fil ne garde que ce que le MJ touche.
-  const ONGLETS = [['tenir', 'À tenir'], ['legendes', 'Légendes'], ['factions', 'Factions'], ['objets', 'Objets'], ['visages', 'Visages']];
+  const ONGLETS = [['tenir', 'À tenir'], ['blessures', 'Blessures'], ['legendes', 'Légendes'], ['factions', 'Factions'], ['objets', 'Objets'], ['visages', 'Visages']];
   function lireFil() {
     const paquets = listePaquets().map((x) => lireJ(K.paquet(x.id), null)).filter(Boolean).sort((a, b) => String(a.cree || '').localeCompare(String(b.cree || '')));
-    G.fil = F.reunir(((G.camp && G.camp.notesFil) || []).concat(...paquets.map((p) => p.notes)));
+    const notes = ((G.camp && G.camp.notesFil) || []).concat(...paquets.map((p) => p.notes));
+    G.fil = F.reunir(notes);
+    G.table = Object.assign({}, ...notes.filter(W.estTable).map((n) => W.lireTable(n.texte)));
   }
   // Un épisode supprimé laisse à la campagne ses notes du fil : rien de ce qui a été suivi ne disparaît.
   function garderNotesFil(id) {
     const p = lireJ(K.paquet(id), null); if (!p) return;
-    const notes = p.notes.filter(F.concerne); const cle = (n) => A.norm(A.base(n.chemin));
+    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n)); const cle = (n) => A.norm(A.base(n.chemin));
     G.camp.notesFil = G.camp.notesFil.filter((x) => !notes.some((n) => cle(n) === cle(x))).concat(notes);
   }
   const suivi = (x) => (G.camp.fil[x.s] || {})[x.cle] || {}; // une faction n'a que son horloge
@@ -1271,7 +1520,7 @@
     et.panneau = 'precedemment';
     G.ui.recit = false;
   }
-  const RACONTES = ['Choix', 'Indice', 'Mort', 'Hors combat', 'Note', 'Rencontre'];
+  const RACONTES = ['Choix', 'Indice', 'Blessure', 'Mort', 'Hors combat', 'Note', 'Rencontre'];
   function pointsDe(id) {
     const points = [];
     G.etat.journal.forEach((l, i) => {
@@ -1327,6 +1576,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <p class="petit">${quand ? 'Séance du ' + esc(quand) + '. ' : ''}Arrêt : scène ${esc(sc.num)}.</p>
         ${g ? `<button class="cue" data-a="prec-generique">${I.note}<span>Générique · ${esc(g.titre || 'morceau')}</span></button>` : ''}
         <button class="btn or prec-suite" data-a="prec-fermer">${apresBilan ? '‹ Retour au bilan' : `<span>${et.prec.retour === 'combat' ? 'Reprendre le combat' : 'Reprendre la scène ' + esc(sc.num)}<small>${esc(sc.titre)}</small></span>`}</button>
+        ${rappelBlessures()}
         <button class="btn" data-a="prec-recit">${edite ? '‹ Revenir aux points' : recit ? 'Changer le récit' : 'Ajouter un récit à lire'}</button>
       </div>
       <div class="prec-corps">${edite ? `
@@ -1365,6 +1615,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   function rendreFiche() {
     const et = G.etat;
     const tabs = et.recents.filter((id) => fiche(id)).map((id) => `<button role="tab" data-a="fiche" data-id="${esc(id)}" aria-selected="${et.fiche === id}">${esc(fiche(id).nom)}</button>`).join('');
+    const cote = et.cote === 'image' && G.images[et.image] ? `<button role="tab" data-a="image-cote" data-k="${esc(et.image)}" aria-selected="${!et.fiche}">${esc(infoImage(et.image).titre)}</button>` : '';
     let corps = '';
     if (!et.fiche && et.cote === 'regles') return colonneRegles();
     if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
@@ -1372,13 +1623,15 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const f = fiche(et.fiche);
       const stats = [];
       if (f.combat.types.length && f.combat.force != null) stats.push(f.combat.types.map((t) => (t.nom ? t.nom + ' ' : '') + 'Force ' + t.force + (t.nombre > 1 ? ' (' + t.nombre + ')' : '')).join(' · ') + (f.combat.protection != null ? ' · protection ' + f.combat.protection : ''));
-      corps = `<div class="lbl">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
-        <h2 class="${clsMort(f.id)}">${esc(f.nom)}</h2>
+      const po = portraitDe(f);
+      const titre = `<div class="lbl">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
+        <h2 class="${clsMort(f.id)}">${esc(f.nom)}</h2>`;
+      corps = `${po ? `<div class="fiche-tete"><button class="portrait" data-a="image" data-k="${esc(po.cle)}" data-fiche="1" aria-label="Agrandir le portrait"><img src="${G.images[po.cle].mini}" alt="" decoding="sync" draggable="false"></button><div>${titre}</div></div>` : titre}
         ${estPerso(f) ? choixEtat(f.nom, f) : ''}
         ${f.accroche ? `<p class="accroche">${inl(f.accroche)}</p>` : ''}
         ${f.cles.map((k) => `<div class="cle ${k.secret ? 'secret' : ''}"><div class="lbl">${esc(k.label)}</div><div>${inl(k.valeur)}</div></div>`).join('')}
         ${stats.length ? `<div class="cle"><div class="lbl">Combat</div><div>${esc(stats.join(' '))}</div></div>` : ''}
-        <div class="blocs">${f.blocs.map((b, i) => bloc(b, 'f:' + f.id + ':' + i, { sc: null, n: 1000, som: [] })).join('')}</div>`;
+        <div class="blocs">${f.blocs.map((b, i) => b === po ? '' : bloc(b, 'f:' + f.id + ':' + i, { sc: null, n: 1000, som: [] })).join('')}</div>`;
     } else {
       const mode = et.cote;
       const titre = mode === 'persos' ? 'Fiches de la scène' : 'Dans cette scène';
@@ -1388,8 +1641,10 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <div data-resultats>${mode === 'chercher' ? chercher(et.requete) : resultats(scene().fiches)}</div>
         ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
-    return `${tabs ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}</div>` : ''}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>
-      <div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
+    const pied = `<div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
+    const onglets = tabs || cote ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
+    if (cote && !et.fiche) return onglets + rendreImageCote(et.image) + pied;
+    return `${onglets}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>${pied}`;
   }
   // ---------- Aide-mémoire : les règles, dans la colonne de « Chercher », pour garder la scène ou le combat sous les yeux ----------
   const ongletsChercher = (regles) => `<div class="ru-onglets" role="group" aria-label="Où chercher"><button data-a="chercher-episode" aria-pressed="${!regles}">Épisode</button><button data-a="regles" aria-pressed="${regles}">Règles</button></div>`;
@@ -1443,7 +1698,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   }
   // Sans accents ni majuscules, lettre pour lettre : les positions restent celles du texte affiché.
   const plat = (t) => Array.from(t, (c) => (c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() + c).slice(0, c.length)).join('').replace(/’/g, '\'');
-  const nu = (t) => String(t).normalize('NFC').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+  const nu = (t) => A.remplacerImages(t, (x) => x.titre).normalize('NFC').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
   function passages() {
     if (G.ep.passages) return G.ep.passages;
     const out = [];
@@ -1702,7 +1957,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     lect.classList.remove('cache-accueil');
     lect.style.bottom = '';
     const et = G.etat;
-    const aside = !!(et.fiche || et.cote);
+    if (et.cote === 'image' && !et.fiche && G.imagesLues && !G.images[et.image]) et.cote = null;
+    const aside = !!(et.fiche || (et.cote && (et.cote !== 'image' || G.images[et.image])));
     app.className = et.nuit ? 'nuit' : '';
     app.innerHTML = `<div class="seance ${aside ? 'avec-fiche' : ''} ${G.ui.voirRoute ? 'voir-route' : ''}">
       <nav class="route" aria-label="Route de l'épisode">${rendreRoute()}</nav>
@@ -1711,6 +1967,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       ${et.panneau === 'precedemment' && et.prec ? rendrePrecedemment() : ''}
       ${et.panneau === 'schema' ? rendreSchema() : ''}
       ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
+      ${rendreGrand()}
       <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
       <div data-volet>${rendreVolet()}</div>
     </div>`;
@@ -1722,7 +1979,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const cur = app.querySelector('.sc.encours');
     if (cur && nouveau) cur.scrollIntoView({ block: 'nearest' });
     if (focus === 'requete') { const i = $('#cherche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
-    surlignerSommaire(); montrerOnglet(); poserSchema();
+    surlignerSommaire(); montrerOnglet(); brancherVues(); poserSchema();
   }
   // Sur téléphone, les rubriques de la campagne défilent : celle qui est ouverte reste visible.
   function montrerOnglet() { const o = $('.fil-onglets [aria-pressed="true"]'); if (o) { const c = o.parentElement; c.scrollLeft = o.offsetLeft - c.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; } }
@@ -1810,13 +2067,14 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       localStorage.removeItem(K.paquet(id)); localStorage.removeItem(K.etat(id)); localStorage.removeItem(K.etat(id, true));
       ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
       if (localStorage.getItem(K.dernier) === id) localStorage.removeItem(K.dernier);
+      Im.oter(id).catch(() => {}); if (G.imagesDe === id) oublierImages();
       lireFil(); G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
     },
     dossier: (el) => { choisirDossier(el.dataset.cible); },
     'choisir-episode': (el) => { const m = G.message; tenter(async () => importerEpisode(m.notes, m.routes, m.routes[+el.dataset.i], m.o)); },
-    'garder-laissees': () => { const { id, aGarder } = G.message; tenter(async () => { const p = lireJ(K.paquet(id), null); p.notes = p.notes.concat(aGarder); annoncer(p, enregistrerPaquet(p), { complement: true, ajoutees: aGarder.length }); }); },
-    sauvegarder: () => {
-      const texte = 'Sauvegarde « ' + sauvegarder() + ' » envoyée dans les téléchargements de l\'appareil. Copie-la ailleurs, sur ton PC ou ton Drive. Elle contient tes secrets : ne la partage pas.';
+    'garder-laissees': () => { const { id, aGarder, images } = G.message; tenter(async () => { const p = lireJ(K.paquet(id), null); p.notes = p.notes.concat(aGarder); const im = await prendreImages(p, images || []); const ep = enregistrerPaquet(p); await rangerImages(ep); annoncer(p, ep, { complement: true, ajoutees: aGarder.length, im }); }); },
+    sauvegarder: async () => {
+      const texte = await sauvegarder();
       if (G.ecran === 'accueil') G.message = { type: 'ok', texte }; else G.ui.sauve = texte;
       rendre();
     },
@@ -1860,8 +2118,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         cles.forEach((k) => localStorage.removeItem(MEM + k.slice(Canal.neutre.length)));
         G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine. Rien n\'a été copié.' }; rendre(); return;
       }
-      try { sessionStorage.setItem(MEM + 'message', 'Données du site de dev copiées ici.'); } catch (e) {}
-      location.replace(location.pathname);
+      const finir = (plus) => { try { sessionStorage.setItem(MEM + 'message', 'Données du site de dev copiées ici.' + plus); } catch (e) {} location.replace(location.pathname); };
+      Im.copier(Canal.neutre, MEM).then(() => finir(''), () => finir(' Les images n\'ont pas pu être copiées : importe à nouveau le dossier.'));
     },
     campagne: () => { G.ecran = 'campagne'; G.message = null; G.suppr = null; rendre(); },
     'camp-indice': (el) => faire((et) => { basculerIndice(et, el.dataset.k); basculerRegle(el.dataset.k); }),
@@ -1888,6 +2146,33 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'sch-genre': (el) => { const u = G.ui.schema; u.vus[el.dataset.g] = !u.vus[el.dataset.g]; u.sel = null; rendre(); },
     'sch-filtres': () => { G.ui.schema.filtres = !G.ui.schema.filtres; rendre(); },
     'sch-zoom': (el) => { const d = +el.dataset.d; zoomerSchema(d ? G.ui.schema.z * (d > 0 ? 1.3 : 1 / 1.3) : 0); },
+    'bl-voir': (el) => { if (!trouverBlessure(el.dataset.id)) return; const id = el.dataset.id; if (G.ecran === 'seance') faire(() => { G.camp.saisie = null; allerBlessures(id); }, { hist: false }); else { G.camp.saisie = null; allerBlessures(id); rendre(); } },
+    'bl-neuve': (el) => faireCampagne(() => { const retour = G.ecran === 'seance' && G.etat.panneau === 'combat' ? 'combat' : null; allerBlessures(); G.camp.saisie = { pj: el.dataset.n || null, type: el.dataset.t || null, retour }; }),
+    'bl-saisie': (el) => faireCampagne(() => { const s = G.camp.saisie; const { k, v } = el.dataset; s[k] = /^[abdi]$/.test(k) ? +v : v; if (k !== 'd' && k !== 'pj' && k !== 'u') s.d = null; if (k === 'type') s.a = s.b = s.i = null; }),
+    'bl-main-ouvrir': () => { faireCampagne(() => { const s = G.camp.saisie; s.main = s.main ? null : { nom: '', effet: '', fatale: 0, malus: 0, unite: null, guerison: 0 }; s.d = null; }); const i = $('#bl-nom'); if (i) i.focus(); },
+    'bl-main': (el) => faireCampagne(() => { const s = G.camp.saisie; const { k, v } = el.dataset; s.main[k] = v === 'P' ? v : +v; if (k !== 'malus') s.d = null; }),
+    'bl-annuler': () => faireCampagne(finirSaisie),
+    'bl-garder': () => faireCampagne(() => {
+      const s = G.camp.saisie; const x = ligneSaisie(s);
+      const b = Object.assign(W.creer(Object.assign({}, x, { pj: s.pj, nom: sansMarques(x.nom), unite: x.unite || s.u || null }), s.d), { id: idCampagne(), o: G.ecran === 'seance' ? titreCourt(G.ep.titre) + ' · scène ' + scene().num : '' });
+      // Sans suite, la blessure ne laisse qu'une ligne au journal.
+      if (b.s === 'fin') noterBlessure(b, 'sans suite'); else { G.camp.blessures.push(b); direBlessure(b); G.ui.camp.sel.blessures = b.id; G.ui.camp.ouvert = true; }
+      finirSaisie();
+    }),
+    'bl-soigneur': (el) => toucherBlessure(el, (b) => { b.soigneur = b.soigneur === el.dataset.n ? null : el.dataset.n; }),
+    'bl-rate': (el) => toucherBlessure(el, (b) => { if (b.soigneur !== 'Un PNJ') b.essais.push(b.soigneur); b.soigneur = null; }),
+    'bl-sauve': (el) => toucherBlessure(el, (b) => { W.sauver(b); direBlessure(b); }),
+    'bl-mort': (el) => toucherBlessure(el, (b) => { b.s = 'mort'; direBlessure(b); }),
+    'bl-guerison': (el) => toucherBlessure(el, (b) => { W.guerison(b, +el.dataset.v); direBlessure(b); }),
+    'bl-demi': (el) => toucherBlessure(el, (b) => { W.demi(b); direBlessure(b); }),
+    'bl-regler': (el) => toucherBlessure(el, (b) => { W.regler(b, +el.dataset.v); direBlessure(b); }),
+    'bl-magie': (el) => toucherBlessure(el, (b) => { b.s = 'fin'; b.reste = 0; noterBlessure(b, 'guérie par magie'); }),
+    'bl-suppr': (el) => {
+      const b = trouverBlessure(el.dataset.id); if (!b) return;
+      if (b.s !== 'fin' && G.ui.camp.supprB !== b.id) { G.ui.camp.supprB = b.id; rendre(); return; }
+      G.ui.camp.supprB = null; G.ui.camp.ouvert = false; faireCampagne(() => { G.camp.blessures = G.camp.blessures.filter((x) => x !== b); if (b.s !== 'fin') noterBlessure(b, null); });
+    },
+    'bl-temps': (el) => faireCampagne(() => passerTemps(+el.dataset.v)),
     'fil-onglet': (el) => { G.ui.camp.onglet = el.dataset.v; G.ui.camp.ouvert = false; rendre(); },
     'fil-choisir': (el) => { G.ui.camp.sel[el.dataset.s] = el.dataset.k; G.ui.camp.ouvert = true; rendre(); },
     'fil-liste': () => { G.ui.camp.ouvert = false; rendre(); },
@@ -1971,6 +2256,18 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }),
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
     panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; if (et.panneau === 'experience') { et.fiche = null; et.cote = null; } if (et.panneau === 'bilan') reponsesExp(et); }, { hist: false }); },
+    image: (el) => {
+      const cle = el.dataset.k;
+      if (!G.images[cle]) return;
+      if (!G.ui.image) G.ui.imageFiche = !!el.closest('.fiche-corps');
+      G.ui.image = cle; G.ui.tiroir = false; G.ui.voirRoute = false;
+      if (!G.ui.imageFiche) (G.ui.vuesDe = G.ui.vuesDe || {})[scene().id] = cle;
+      rendre();
+    },
+    images: () => { const l = imagesScene(); const der = (G.ui.vuesDe || {})[scene().id]; ACT.image({ dataset: { k: l.some((x) => x.cle === der) ? der : l[0].cle }, closest: () => null }); },
+    'image-fermer': () => { G.ui.image = null; rendre(); },
+    'image-zoom': (el) => { const v = $('.gd .visu'); if (v) v.zoomer(+el.dataset.f); },
+    'image-cote': (el) => { const cle = el.dataset.k || G.ui.image; G.ui.image = null; faire((et) => { et.fiche = null; et.cote = 'image'; et.image = cle; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     // Sans section demandée, on retrouve la dernière. Depuis le combat, le même bouton referme.
     regles: (el) => {
@@ -2056,7 +2353,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'vo-reserve': (el) => faireVoyage((v) => { V.regler(v.pj[el.dataset.n], el.dataset.k, +el.dataset.v); }),
     'vo-etat': (el) => faireVoyage((v) => { const p = v.pj[el.dataset.n]; V.etat(p, el.dataset.v, !p.e.includes(el.dataset.v)); }),
     'vo-eau': () => faireVoyage((v, noms) => { noms.forEach((n) => V.regler(v.pj[n], 'ea', 12)); }),
-    'vo-suivant': () => { faireVoyage((v, noms) => { noter('Voyage', V.suivant(v, noms)); }); G.ui.voy.ouvert = false; G.ui.voy.reserves = false; rendre(); },
+    // Le dernier Quart du jour ne compte qu'au matin suivant : d'ici là, on peut encore revenir au voyage.
+    'vo-suivant': () => { faireVoyage((v, noms) => { if (v.q < 3) passerTemps(6); noter('Voyage', V.suivant(v, noms)); }); G.ui.voy.ouvert = false; G.ui.voy.reserves = false; rendre(); },
     'vo-baisse': (el) => faireVoyage((v) => {
       const { n, k } = el.dataset; const p = v.pj[n]; const c = n + '|' + k; const avant = v.fin[c];
       if (avant != null) { if (avant !== 'mange') p[k] = avant; delete v.fin[c]; } else if (p[k]) { v.fin[c] = p[k]; p[k] = V.baisse(p[k]); } else v.fin[c] = 'mange';
@@ -2064,7 +2362,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'vo-dormi': (el) => faireVoyage((v) => { v.dormi[el.dataset.n] = !v.dormi[el.dataset.n]; }),
     'vo-regler': (el) => { G.ui.voy.qui = el.dataset.n; G.ui.voy.reserves = true; G.ui.voy.ouvert = true; faireVoyage((v) => { v.fin = null; }); },
     'vo-retour': () => faireVoyage((v) => { v.fin = null; }),
-    'vo-jour-suivant': () => faireVoyage((v, noms) => { V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); }),
+    'vo-jour-suivant': () => faireVoyage((v, noms) => { passerTemps(6); V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); }),
     'vo-rencontre': () => faire((et) => {
       const v = G.camp.voyage; if (!v.tirages.includes(v.q)) v.tirages.push(v.q);
       et.panneau = 'rencontre'; et.fiche = null; et.cote = null; et.rencontre = { table: null, choix: null, voyage: true };
@@ -2126,6 +2424,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'file')) return;
     if (el.tagName === 'INPUT' && el.type === 'file') return;
     const f = ACT[el.dataset.a];
+    // Sous une image agrandie, un outil du bandeau referme d'abord l'image ; la musique et les ambiances la laissent.
+    if (G.ui.image && /^(outil|tiroir)$/.test(el.dataset.a)) { G.ui.image = null; if (el.getAttribute('aria-pressed') === 'true') { rendre(); return; } }
     if (f) { if (el.tagName === 'LABEL') return; f(el, ev); }
   });
   document.addEventListener('pointerdown', (ev) => {
@@ -2152,6 +2452,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       el.parentElement.querySelector('output').textContent = el.value;
       ecrireJ(K.volumes, { bruit: S.volume('bruit'), ambiance: S.volume('ambiance') });
     }
+    if (el.dataset && el.dataset.a === 'bl-texte') { // le bouton d'enregistrement suit sans redessiner, le clavier reste ouvert
+      const vide = !G.camp.saisie.main.nom; G.camp.saisie.main[el.dataset.k] = el.value;
+      if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp);
+      if (vide !== !G.camp.saisie.main.nom) { const p = el.selectionStart; rendre(); const n = document.getElementById(el.id); n.focus(); n.setSelectionRange(p, p); }
+    }
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
     if (el.dataset && el.dataset.a === 'requete-regle') { G.ui.regles.q = el.value; $('[data-regles]').innerHTML = listeRegles(); document.querySelectorAll('.ru-sections .btn').forEach((b) => b.setAttribute('aria-pressed', !el.value && b.dataset.v === G.ui.regles.sec)); }
     if (el.dataset && el.dataset.a === 'requete') {
@@ -2161,7 +2466,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }
   });
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && G.ui.volet) ouvrirVolet(false);
+    if (ev.key === 'Escape' && G.ui.volet) ouvrirVolet(false); else if (ev.key === 'Escape' && G.ui.image) ACT['image-fermer']();
     if (ev.key !== 'Enter' || !ev.target.dataset) return;
     const a = ev.target.dataset.a;
     if (a === 'pnj-qui') ev.target.blur();
@@ -2180,6 +2485,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     clearTimeout(minuterieDefil);
     minuterieDefil = setTimeout(() => { if (G.etat) { G.etat.defil[scene().id] = Math.round(el.scrollTop); sauver(); } }, 400);
   }, true);
+  window.addEventListener('resize', brancherVues);
   window.addEventListener('pagehide', sauver);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
   window.addEventListener('resize', () => { if ($('[data-schema]')) { G.ui.schema.z = null; rendre(); } });
@@ -2195,7 +2501,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   garderSons();
   G.musique = M.etat();
   try { const t = sessionStorage.getItem(MEM + 'message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem(MEM + 'message'); } } catch (e) {}
-  G.camp = lireCampagne(); lireFil();
+  G.camp = lireCampagne(); lireFil(); if (G.camp.saisie) G.ui.camp.onglet = 'blessures';
   const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);
   if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();

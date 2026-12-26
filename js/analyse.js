@@ -34,10 +34,35 @@
   };
   function nettoieYaml(v) { return String(v).trim().replace(/^["']|["']$/g, ''); }
 
-  // Liens [[Cible|Texte]] présents dans un texte
+  // ---------- Images ----------
+  // « ![[plan.png]] », « ![[plan.png|Le moulin 🔒]] », « ![[plan.png|300]] » ou « ![Le moulin](images/plan.png) ».
+  // La clé d'une image est le chemin écrit dans la note, sans accents ni majuscules.
+  const EXT = '\\.(?:png|jpe?g|gif|webp|bmp|avif|svg)';
+  const RE_EST_IMAGE = new RegExp(EXT + '$', 'i');
+  const IMAGE = '!?\\[\\[[^\\]|#]+' + EXT + '(?:[#|][^\\]]*)?\\]\\]|!\\[[^\\]]*\\]\\(<?(?!https?:)[^)>]+' + EXT + '>?(?:\\s+"[^"]*")?\\)';
+  const RE_LIGNE_IMAGE = new RegExp('^(?:🔒\\s*)?(?:(?:' + IMAGE.replace('!?', '!') + ')\\s*)+$', 'iu');
+  A.estImage = (chemin) => RE_EST_IMAGE.test(String(chemin).trim());
+  A.cleImage = (chemin) => norm(String(chemin).replace(/\\/g, '/').replace(/^(?:\.{0,2}\/)+/, ''));
+  A.remplacerImages = (texte, fn) => String(texte).replace(new RegExp(IMAGE, 'gi'), (x) => fn(lireImage(x)));
+  A.images = (texte) => { const out = []; A.remplacerImages(texte, (x) => { out.push(x); return ''; }); return out; };
+  function lireImage(x) {
+    let src; let libelle;
+    const w = x.match(/^!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]$/);
+    if (w) { src = w[1].trim(); libelle = (w[2] || '').split('|').filter((l) => !/^\s*\d+(?:x\d+)?\s*$/.test(l)).join(' '); } else {
+      const m = x.match(/^!\[([^\]]*)\]\(<?(.+?)>?(?:\s+"[^"]*")?\)$/);
+      libelle = m[1].split('|').filter((l) => !/^\s*\d+(?:x\d+)?\s*$/.test(l)).join(' ');
+      src = m[2].trim(); try { src = decodeURIComponent(src); } catch (e) {}
+    }
+    const nom = src.split(/[\\/]/).pop();
+    const mj = /🔒/.test(libelle);
+    const titre = libelle.replace(/🔒/gu, '').trim() || nom.replace(RE_EST_IMAGE, '').replace(/[-_]+/g, ' ').trim().replace(/^[a-zà-ÿ]/, (c) => c.toUpperCase());
+    return { cle: A.cleImage(src), nom, titre, mj: mj || undefined };
+  }
+
+  // Liens [[Cible|Texte]] présents dans un texte, sauf les images
   A.liens = function (texte) {
     const out = [];
-    String(texte).replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g, (_, c) => { out.push(c.trim()); return _; });
+    String(texte).replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g, (_, c) => { if (!A.estImage(c)) out.push(c.trim()); return _; });
     return out;
   };
 
@@ -102,7 +127,7 @@
   }
 
   // ---------- Lignes → blocs ----------
-  // Types de blocs : titre, lire, replique, note, secret, puces, cases, tableau, musique, combat, ensuite, branche, indice
+  // Types de blocs : titre, lire, replique, note, secret, puces, cases, tableau, musique, combat, ensuite, branche, indice, image
   const RE_TITRE = /^(#{2,6})\s+(.*)$/;
   const RE_CASE = /^\s*[-*]\s+\[([ xX])\]\s*(.*)$/;
   const RE_PUCE = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/;
@@ -176,6 +201,9 @@
         continue;
       }
 
+      // Images seules sur leur ligne ; dans une phrase, elles restent un lien à toucher.
+      if (RE_LIGNE_IMAGE.test(t)) { pousserPara(); A.images(t).forEach((x) => out.push(blocImage(x, t))); i++; continue; }
+
       // Citations : à lire à voix haute. Une ligne « > » vide sépare deux blocs.
       if (t.startsWith('>')) {
         pousserPara();
@@ -186,6 +214,7 @@
         let pour = null;
         morceaux.filter((m) => m.length).forEach((m) => {
           let texte = m.join(' ');
+          if (RE_LIGNE_IMAGE.test(texte)) { A.images(texte).forEach((x) => out.push(blocImage(x, texte))); return; }
           const ap = texte.match(RE_APARTE);
           if (ap) { pour = (ap[1].toLowerCase() === 'à' ? 'à ' : ap[1].toLowerCase() + ' ') + ap[2].trim(); texte = ap[3]; }
           if (/^\[!/.test(texte)) texte = texte.replace(/^\[![^\]]*\][+-]?\s*/, '');
@@ -269,6 +298,8 @@
     return out;
   };
 
+  const blocImage = (x, ligne) => ({ t: 'image', cle: x.cle, nom: x.nom, titre: x.titre, mj: x.mj || /^🔒/u.test(ligne) || undefined });
+
   function enleveItalique(t) {
     let s = String(t).trim();
     // Texte entièrement en italique : *…* ou _…_
@@ -285,6 +316,7 @@
     if (b.t === 'note' || b.t === 'lire' || b.t === 'lirepj') return { t: 'secret', texte: b.texte };
     if (b.t === 'puces') return { t: 'secret', texte: b.items.map((x) => x.texte).join('\n') };
     if (b.t === 'replique') return { t: 'secret', texte: (b.nom ? b.nom + ' : ' : '') + '« ' + b.texte + ' »' };
+    if (b.t === 'image') return Object.assign({}, b, { mj: true });
     return Object.assign({}, b, { secret: true });
   }
 
@@ -647,7 +679,7 @@
       const ty = typeDeNote(n);
       if (A.estIncidents(n.chemin, ty)) { Object.assign(incidents, A.incidents(n.chemin, n.texte)); return; }
       if (A.estRencontres(n.chemin, ty)) { const t = A.rencontres(n.chemin, n.texte); if (t.length || /rencontre/.test(ty)) { tables.push(...t); return; } }
-      if (/brief|methode|modele|glossaire|continuite|guide/.test(ty) || /^00\./.test(n.base)) return;
+      if (/brief|methode|modele|glossaire|continuite|guide|^blessures?\b/.test(ty) || /^00\./.test(n.base)) return;
       const f = A.fiche(n.chemin, n.texte);
       fiches[f.id] = f;
     });
@@ -680,7 +712,15 @@
       s.blocs.forEach((b) => { const txt = (b.t === 'note' || b.t === 'titre') ? String(b.texte || '').replace(/^[*_(\s]+/, '') : ''; if (/^S['’]ils?\b/.test(txt) && txt.length < 90) avert.push({ q: 'Branche « S\'ils… » hors format ### Si : …', o: 'scène ' + s.num + ' · ' + txt.replace(/\*/g, '').slice(0, 60) }); });
       s.blocs.forEach(function cb(b) { if (b.t === 'combat') b.groupes.forEach((g) => { if (!index[norm(g.fiche)]) manque(g.fiche, s.num, true); else g.fiche = index[norm(g.fiche)]; }); if (b.blocs) b.blocs.forEach(cb); });
     });
+    // Images citées par les scènes et les fiches ; celles que l'appareil a reçues sont listées dans le paquet.
+    const images = new Map();
+    const recues = new Set(paquet.images || []);
+    const voirImages = (blocs, ou) => A.imagesDe(blocs).forEach((x) => { const m = images.get(x.cle) || { cle: x.cle, nom: x.nom, ou: new Set() }; m.ou.add(ou); images.set(x.cle, m); });
+    scenes.forEach((s) => voirImages(s.blocs, 'scène ' + s.num));
+    Object.values(fiches).forEach((f) => voirImages(f.blocs, 'fiche ' + f.nom));
+    const imagesManquantes = Array.from(images.values()).filter((m) => !recues.has(m.cle)).map((m) => ({ nom: m.nom, ou: Array.from(m.ou).join(', '), image: true }));
     const fichesManquantes = Array.from(manquantes.values()).map((m) => ({ nom: m.nom, ou: Array.from(m.scenes).map(([num, combat]) => 'scène ' + num + (combat ? ' (combat)' : '')).join(', ') }));
+    imagesManquantes.forEach((m) => avert.push({ q: 'Image manquante : ' + m.nom, o: m.ou, fiche: true }));
     fichesManquantes.forEach((m) => avert.push({ q: 'Fiche manquante : ' + m.nom, o: m.ou, fiche: true }));
     Object.values(fiches).forEach((f) => { if (/pas de table/i.test(JSON.stringify(f.blocs)) && f.combat.d6.length) avert.push({ q: 'Fiche contradictoire : « pas de table » mais une table d6', o: f.nom }); });
 
@@ -704,7 +744,7 @@
     const ajustements = boite ? lignesAjustements(boite.texte) : [];
     const titre = route.titre || paquet.episode || 'Épisode';
     const dureeMin = route.dureeMin || scenes.reduce((a, s) => a + (s.dureeMin || 0), 0);
-    return { id: paquet.id || norm(paquet.episode || titre).replace(/\W+/g, '-'), titre, episode: paquet.episode || '', dureeMin, scenes, fiches, index, reserve, tables, incidents, pj, avertissements: avert, manquantes: fichesManquantes, ajustements, aOuvrir: route.aOuvrir.map((c) => index[norm(c)]).filter(Boolean) };
+    return { id: paquet.id || norm(paquet.episode || titre).replace(/\W+/g, '-'), titre, episode: paquet.episode || '', dureeMin, scenes, fiches, index, reserve, tables, incidents, pj, avertissements: avert, manquantes: fichesManquantes.concat(imagesManquantes), images: Array.from(images.values()).map((m) => ({ cle: m.cle, nom: m.nom })), ajustements, aOuvrir: route.aOuvrir.map((c) => index[norm(c)]).filter(Boolean) };
   };
 
   function lignesAjustements(texte) {
@@ -717,7 +757,7 @@
   function texteBlocs(blocs) {
     const out = [];
     blocs.forEach(function f(b) {
-      ['texte', 'label', 'secours'].forEach((k) => { if (b[k]) out.push(b[k]); });
+      ['texte', 'titre', 'label', 'secours'].forEach((k) => { if (b[k]) out.push(b[k]); });
       if (b.items) b.items.forEach((x) => out.push(typeof x === 'string' ? x : x.texte || ''));
       if (b.lignes) b.lignes.forEach((r) => r.forEach((c) => out.push(c)));
       if (b.t === 'replique' && b.qui) out.push('[[' + b.qui + ']]');
@@ -726,6 +766,17 @@
     return out;
   }
   A.texteBlocs = texteBlocs;
+  // Les images d'une suite de blocs, dans l'ordre de lecture, branches comprises, une seule fois chacune
+  A.imagesDe = function (blocs) {
+    const out = [];
+    const ajouter = (x) => { if (!out.some((y) => y.cle === x.cle)) out.push({ cle: x.cle, nom: x.nom, titre: x.titre, mj: x.mj }); };
+    blocs.forEach(function voir(b) {
+      if (b.t === 'image') { ajouter(b); return; }
+      texteBlocs([Object.assign({}, b, { blocs: null })]).forEach((t) => A.images(t).forEach(ajouter));
+      if (b.blocs) b.blocs.forEach(voir);
+    });
+    return out;
+  };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = A; else racine.Analyse = A;
 })(typeof self !== 'undefined' ? self : this);

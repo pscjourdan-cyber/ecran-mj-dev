@@ -13,7 +13,9 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/experience.js` : les dix questions d'expérience de fin de séance et ce que le journal en sait, sans affichage.
   - `js/fil.js` lit le fil de la campagne dans les notes (`type: légende`, `type: artefact`, `**Prochain geste** : …`, `**Visages** : …`, `**Signe** : …`), sans affichage.
   - `js/schema.js` : le schéma de l'épisode (cases, liens et placement de la carte mentale), sans affichage.
+  - `js/blessures.js` : blessures critiques des PJ (lecture d'une note `type: blessures`, une table au D66 par titre ; délais, Soins, guérison, séquelles), sans affichage.
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
+  - `js/images.js` garde les images citées par l'épisode (`![[plan.png|Titre 🔒]]`) dans la base du navigateur (IndexedDB), allégées, avec une vignette.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, expérience, bilan, « Précédemment », vérification).
   - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
 - `outils/publier.mjs` : fabrique la copie stable (`node outils/publier.mjs <dossier>`), à verser dans le dépôt du site stable après accord du MJ.
@@ -22,10 +24,12 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.
 - `tests/liens.js` : un lien `[[Nom]]` dans chaque sorte de bloc ne casse pas son cadre, en deux tailles d'écran (épisode inventé, et réel si `PAQUET=…`).
 - `tests/import.js` : import d'un dossier, d'un zip ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
+- `tests/images.js` : images et plans (import, vignettes, vue en grand, plan à côté du texte, portrait, manques, sauvegarde, hors ligne), en trois tailles d'écran (épisode et images inventés).
 - `tests/confort.js` : sauvegarde et restauration, recherche dans le texte, colonne de droite dégagée du lecteur, changements à la réimportation (épisode inventé, et réel si `PAQUET=…`).
 - `tests/campagne.js` : promesses, indices reportés, horloges, états et rappel dans la scène, sur deux épisodes inventés.
 - `tests/fil.js` : légendes, factions, objets et déguisements (lecture, onglets, rappel, journal, épisode supprimé), en quatre tailles d'écran (campagne inventée).
 - `tests/schema.js` : carte mentale (liens lus, cases séparées, lecteur dégagé, filtres, zoom, fiche), en quatre tailles d'écran (épisode inventé, et réel si `PAQUET=…`).
+- `tests/blessures.js` : blessures critiques (table, règles, saisie, combat, voyage, rappels), en quatre tailles d'écran (groupe et table inventés).
 - `tests/canal.js` : site stable et site de dev côte à côte, données et copies hors ligne séparées.
 - `tests/voyage.js` : règles du voyage, puis tableau du groupe, jets, incidents, réserves et fin de journée, en cinq tailles d'écran (groupe et tables inventés).
 - `tests/rencontres.js` : tables par terrain (lecture, table entière, déjà tirées, combat prérempli, table de l'épisode, import des adversaires), en cinq tailles d'écran (tables inventées).
@@ -47,7 +51,7 @@ node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/
 L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode, les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil) et le fil de la campagne (`Fil.concerne`), et propose d'ajouter celles qui manquent. Sans fiche de route, elle reconnaît les scènes (`Analyse.estScene`) et en fait une provisoire, gardée dans l'appli seulement.
 
 ## Sauvegarde
-« Tout sauvegarder » (accueil et fin de séance) télécharge un seul fichier `.json` : tout ce que l'appli garde sous `ecran-mj/` dans la mémoire du navigateur, sauf les répétitions. « Restaurer une sauvegarde » le relit, le vérifie, demande confirmation, puis remet ses épisodes comme ils étaient. Ce fichier contient les notes du MJ : il ne doit jamais être versé ici.
+« Tout sauvegarder » (accueil et fin de séance) télécharge un seul fichier `.json` : tout ce que l'appli garde sous `ecran-mj/` dans la mémoire du navigateur, sauf les répétitions, et les images des épisodes. « Restaurer une sauvegarde » le relit, le vérifie, demande confirmation, puis remet ses épisodes comme ils étaient. Ce fichier contient les notes du MJ : il ne doit jamais être versé ici.
 
 ## Règles
 - L'appli n'écrit jamais dans le coffre. Le bilan se copie en Markdown.
