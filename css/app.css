@@ -487,6 +487,16 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
 .pnj-nom h2 { flex: 1; min-width: 0; margin: 0; }
 .pnj-nom button { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); padding: 0; }
 
+/* ---------- « Ça cale » : trois relances en colonne droite, la couleur dit d'où elles viennent ---------- */
+.puce-som.cale { gap: 8px; border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); font-weight: 700; }
+.relance { --c: var(--or); --f: var(--or-fond2); --t: var(--or-clair); border: 2px solid var(--c); background: var(--f); border-radius: 12px; padding: 7px 8px 9px; display: grid; grid-template-columns: 48px minmax(0, 1fr) 46px; gap: 0 10px; align-items: center; } .relance + .relance { margin-top: 8px; }
+.relance.r-indice { --c: #5fb3a3; --f: #11211e; --t: #c4ebe2; } .relance.r-perso { --c: var(--bleu-trait); --f: var(--bleu-fond); --t: var(--bleu-clair); } .relance.r-imprevu { --c: #8d8171; --f: var(--carte); --t: #ddd2c0; }
+.relance p { margin: 0; overflow-wrap: anywhere; } .relance .rond { width: 46px; height: 46px; } .relance .rond[aria-pressed="false"] { border-color: var(--c); }
+.re-source { display: flex; align-items: center; gap: 7px; color: var(--t); font-size: 15px; font-weight: 700; } .re-source svg { width: 18px; height: 18px; flex: none; }
+.relance .re-amorce { font-size: 19px; line-height: 1.22; font-weight: 700; color: #fbf3e2; margin: 1px 0 2px; } .relance.faite .re-amorce { color: var(--doux); }
+.re-note { font-size: 17px; line-height: 1.3; color: #ddd2c0; } .re-note b { color: var(--t); }
+.re-autre { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--c); background: var(--fond); color: var(--t); display: grid; place-items: center; padding: 0; } .re-autre svg { width: 22px; height: 22px; }
+
 /* ---------- Voyage : à gauche le groupe et « Quart suivant », à droite le PJ choisi, au-dessus du lecteur YouTube ---------- */
 .panneau.voyage { padding: 0 12px; display: flex; flex-direction: column; }
 .vo-tete { flex: none; min-height: 60px; display: flex; align-items: center; gap: 8px; } .vo-tete .btn, .vo-tete .champ { min-height: 48px; font-size: 17px; font-weight: 700; } .vo-tete .btn { white-space: nowrap; flex: none; } .vo-tete select { flex: 0 1 auto; min-width: 0; } .vo-tete h2 { margin: 0 0 0 8px; }

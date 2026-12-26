@@ -12,6 +12,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
   - `js/sons.js` joue les bruits et les ambiances (Web Audio), `js/banques.js` en donne la liste. Fichiers dans `sons/`, sources et licences dans `sons/SOURCES.txt`.
   - `js/experience.js` : les dix questions d'expérience de fin de séance et ce que le journal en sait, sans affichage.
   - `js/fil.js` lit le fil de la campagne dans les notes (`type: légende`, `type: artefact`, `**Prochain geste** : …`, `**Visages** : …`, `**Signe** : …`), sans affichage.
+  - `js/relance.js` : « Ça cale », le choix des trois relances d'une scène et les amorces, sans affichage.
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, expérience, bilan, « Précédemment », vérification).
   - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
@@ -31,6 +32,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `tests/experience.js` : fin de séance (réponses proposées par le journal, absents, totaux, bilan, reprise), en quatre tailles d'écran (groupe inventé).
 - `tests/combat.js` : cartes, tour en cours, dégâts, attaque, états et bruits du combat, en trois tailles d'écran (épisode inventé).
 - `tests/recits.js` : phrases à raconter en combat (coup, hors combat, attaque), en trois tailles d'écran (épisode inventé).
+- `tests/relance.js` : « Ça cale » (sources, branches, morts, remplaçants, journal, reprise), en quatre tailles d'écran (épisode inventé, et réel si `PAQUET=…`).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
