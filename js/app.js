@@ -10,10 +10,11 @@
   const V = window.Voyage;
   const X = window.Experience;
   const F = window.Fil;
+  const Rl = window.Relance;
   const W = window.Blessures;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.21.0';
+  const VERSION = '1.22.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -480,6 +481,8 @@
     fleche: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    eclair: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg>',
+    signet: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
     persos: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
     image: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L6 20"/></svg>',
     agrandir: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ag"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>',
@@ -626,6 +629,7 @@
       <div class="barre" data-barre>
         <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
         <div class="sep"></div>
+        <button class="puce-som cale" data-a="cale" aria-expanded="${et.cote === 'cale' && !et.fiche}">${I.eclair}Ça cale</button>
         ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
@@ -1162,7 +1166,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Relance', 'Relances utilisées'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -1486,11 +1490,16 @@
       .concat(legendes.map((x) => ligne(x, 'Raconter', `Légende à placer : <b>${esc(x.nom)}</b>`, [sousTitre(x)])));
   }
 
-  // En haut d'une scène : seulement ce qui concerne les personnages présents.
-  function rendreRappel(sc) {
+  // Les personnages de la scène (les présents, sinon ceux qu'elle cite), leurs noms, et de quoi savoir si une ligne parle d'eux.
+  function autourDe(sc) {
     const ids = (sc.presents.length ? sc.presents.map((p) => p.fiche).filter(Boolean) : sc.fiches).filter((id, i, l) => fiche(id) && estPerso(fiche(id)) && l.indexOf(id) === i);
     const noms = sc.presents.map((p) => p.nom).concat(...ids.map((id) => [fiche(id).nom, id].concat(fiche(id).alias))).map((n) => A.norm(sansMarques(n))).filter((n, i, l) => n.length > 2 && l.indexOf(n) === i);
     const cite = (l) => { const t = ' ' + A.norm(l.t + ' ' + (l.secours || '')).replace(/[^\p{L}\p{N}]+/gu, ' ') + ' '; return noms.some((n) => t.includes(' ' + n.replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ')); };
+    return { ids, noms, cite };
+  }
+  // En haut d'une scène : seulement ce qui concerne les personnages présents.
+  function rendreRappel(sc) {
+    const { ids, noms, cite } = autourDe(sc);
     const rang = G.ep.scenes.indexOf(sc);
     const l = lignesTenir().filter((x) => x.de !== G.ep.id + '|' + sc.id).concat(lignesIndices().filter((x) => !x.sc || (x.sc !== sc && (x.essentiel || G.ep.scenes.indexOf(x.sc) < rang)))).filter((x) => aVoir(x) && cite(x));
     const absents = ids.map(fiche).filter((f) => ['Mort', 'Disparu'].includes(etatDe(f.nom, f)));
@@ -1498,6 +1507,40 @@
     if (!l.length && !absents.length && !fil.length) return '';
     const n = l.filter((x) => !x.fait).length + absents.length + fil.length; const ouvert = G.ui.camp.rappel;
     return `<section class="rappel"><button class="rappel-t" data-a="camp-rappel" aria-expanded="${ouvert}"><span>À te rappeler ici${n ? ' · ' + n : ' · tout est réglé'}</span><span>${ouvert ? '▾' : '▸'}</span></button>${ouvert ? absents.map((f) => `<p><b>${esc(f.nom)}</b> · noté « ${etatDe(f.nom, f).toLowerCase()} »</p>`).join('') + fil.join('') + l.map(ligneCampagne).join('') : ''}</section>`;
+  }
+
+  // ---------- « Ça cale » : trois relances tirées de la scène ----------
+  function placesRelance() {
+    const et = G.etat; const sc = scene(); const { ids, cite } = autourDe(sc); const rang = G.ep.scenes.indexOf(sc);
+    // Un indice rangé dans une branche ne compte que si les joueurs l'ont prise.
+    const ouvert = (k) => { const m = k.slice(k.lastIndexOf(':') + 1).split('.'); const debut = k.slice(0, k.lastIndexOf(':') + 1); return m.slice(0, -1).every((_, i) => { const p = debut + m.slice(0, i + 1).join('.'); const b = trouverBloc(p); return !b || b.t !== 'branche' || et.branches[p]; }); };
+    // D'abord ceux de la scène, puis les indices essentiels manqués avant ; les essentiels en tête à chaque fois.
+    const indices = indicesDe(G.ep).filter(({ k, b, sc: s }) => !et.indices[k] && (s === sc || (b.essentiel && et.jouees.includes(s.id) && G.ep.scenes.indexOf(s) < rang)) && ouvert(k))
+      .map((x, i) => ({ x, r: (x.sc === sc ? 0 : 2000) + (x.b.essentiel ? 0 : 1000) + i })).sort((a, b) => a.r - b.r)
+      .map(({ x: { k, b, sc: s } }) => ({ s: 'indice', cle: 'indice:' + k, essentiel: b.essentiel, ou: s === sc ? '' : 'scène ' + s.num, lignes: [['Indice', b.texte]].concat(b.secours ? [['Secours', b.secours]] : []) }));
+    const persos = [].concat(...ids.map(fiche).filter((f) => !['Mort', 'Disparu'].includes(etatDe(f.nom, f))).map(Rl.personnes)).filter((x) => !['Mort', 'Disparu'].includes(etatDe(x.nom)));
+    const attente = lignesTenir().filter((l) => !l.fait && l.de !== G.ep.id + '|' + sc.id);
+    const tenir = attente.filter(cite).concat(attente.filter((l) => !cite(l))).map((l) => ({ s: 'tenir', cle: 'tenir:' + l.id, ou: (l.o || '').split(' · ').slice(0, 2).join(' · '), lignes: [['Promesse', l.t]] }));
+    return Rl.places({ indices, persos, tenir });
+  }
+  function ouvrirRelance(et) {
+    let r = et.relance;
+    if (!r || r.scene !== et.scene) r = et.relance = { scene: et.scene, base: Math.floor(Math.random() * 24), tours: [0, 0, 0], faites: {} };
+    // Rouvrir ne remontre pas une relance déjà utilisée.
+    const places = placesRelance();
+    [0, 1, 2].forEach((j) => { for (let n = 0; n < 24 && r.faites[Rl.carte(places, r, j).id]; n++) r.tours[j]++; });
+    et.fiche = null; et.cote = 'cale';
+  }
+  const SOURCES = { indice: ['loupe', () => 'Indice pas trouvé'], perso: ['persos', (x) => 'Ce que veut ' + esc(x.nom)], tenir: ['signet', () => 'Promesse en attente'], imprevu: ['eclair', () => 'Imprévu'] };
+  function panneauRelance() {
+    const r = G.etat.relance; const places = placesRelance();
+    return [0, 1, 2].map((j) => {
+      const x = Rl.carte(places, r, j); const fait = !!r.faites[x.id]; const [ic, titre] = SOURCES[x.s];
+      const lignes = x.lignes.length ? x.lignes.map(([a, b]) => `<p class="re-note"><b>${esc(a)}</b> : ${esc(sansMarques(b))}</p>`).join('') : '<p class="re-note">Passe-partout, hors de tes notes.</p>';
+      return `<section class="relance r-${x.s} ${fait ? 'faite' : ''}"><button class="rond" data-a="cale-prendre" data-j="${j}" aria-pressed="${fait}" aria-label="${fait ? 'Annuler' : 'Je m\'en sers'} : ${esc(x.amorce)}">${fait ? '✓' : ''}</button>
+        <div><p class="re-source">${I[ic]}<span>${titre(x)}${x.essentiel ? ' · essentiel' : ''}${x.ou ? ' · ' + x.ou : ''}</span></p><p class="re-amorce">${esc(x.amorce)}</p>${lignes}</div>
+        <button class="re-autre" data-a="cale-autre" data-j="${j}" aria-label="Changer seulement cette relance">${I.refaire}</button></section>`;
+    }).join('');
   }
 
   // ---------- « Précédemment » : ce qui s'est passé à la dernière séance ----------
@@ -1617,7 +1660,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const cote = et.cote === 'image' && G.images[et.image] ? `<button role="tab" data-a="image-cote" data-k="${esc(et.image)}" aria-selected="${!et.fiche}">${esc(infoImage(et.image).titre)}</button>` : '';
     let corps = '';
     if (!et.fiche && et.cote === 'regles') return colonneRegles();
-    if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
+    const cale = !et.fiche && et.cote === 'cale';
+    if (cale) corps = panneauRelance();
+    else if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
     else if (et.fiche && fiche(et.fiche)) {
       const f = fiche(et.fiche);
       const stats = [];
@@ -1641,7 +1686,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
     const pied = `<div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
-    const onglets = tabs || cote ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
+    const onglets = !cale && (tabs || cote) ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
     if (cote && !et.fiche) return onglets + rendreImageCote(et.image) + pied;
     return `${onglets}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>${pied}`;
   }
@@ -2143,6 +2188,13 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       }, { hist: false });
       G.ui.copie = false; G.ui.copieVerif = false;
     },
+    cale: () => faire((et) => { if (et.cote === 'cale' && !et.fiche) et.cote = null; else ouvrirRelance(et); }, { hist: false }),
+    'cale-autre': (el) => faire((et) => { et.relance.tours[+el.dataset.j]++; }, { hist: false }),
+    'cale-prendre': (el) => faire((et) => {
+      const r = et.relance; const x = Rl.carte(placesRelance(), r, +el.dataset.j); const cle = 'relance:' + r.scene + ':' + x.id;
+      if (r.faites[x.id]) { delete r.faites[x.id]; et.journal = et.journal.filter((l) => l.cle !== cle); return; }
+      r.faites[x.id] = 1; noter('Relance', 'Scène ' + scene().num + ' · ' + x.amorce + (x.s === 'indice' || x.s === 'tenir' ? ' ' + maj(sansMarques(x.lignes[0][1])) : ''), cle);
+    }),
     'pnj-autre': () => faire((et) => { tirerPnj(et.pnj); }, { hist: false }),
     'pnj-avant': () => faire((et) => { const p = et.pnj; [p.carte, p.avant] = [p.avant, p.carte]; }, { hist: false }),
     // Changer le nom, le ton ou le trait d'un PNJ déjà gardé met aussi à jour sa ligne.
