@@ -19,6 +19,7 @@ Les données arrivent par un **paquet d'épisode** (fichier `.json`) importé su
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.
+- `tests/liens.js` : un lien `[[Nom]]` dans chaque sorte de bloc ne casse pas son cadre, en deux tailles d'écran (épisode inventé, et réel si `PAQUET=…`).
 - `tests/import.js` : import d'un dossier, d'un zip ou de fichiers, fiches manquantes, avec un coffre inventé (et un épisode réel si `PAQUET=…`).
 - `tests/confort.js` : sauvegarde et restauration, recherche dans le texte, colonne de droite dégagée du lecteur, changements à la réimportation (épisode inventé, et réel si `PAQUET=…`).
 - `tests/campagne.js` : promesses, indices reportés, horloges, états et rappel dans la scène, sur deux épisodes inventés.

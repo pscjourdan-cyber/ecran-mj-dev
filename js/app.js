@@ -12,7 +12,7 @@
   const F = window.Fil;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.18.1';
+  const VERSION = '1.18.2';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -371,6 +371,9 @@
     return s;
   }
 
+  // Dans un bouton, un nom lié reste du texte : un bouton dans un bouton casse le cadre et répand la suite du texte dehors.
+  const inlSansLien = (txt) => inl(txt).replace(/<button class="lien[^>]*>([\s\S]*?)<\/button>/g, '<span class="nom-lie">$1</span>');
+
   // ---------- Icônes ----------
   const I = {
     jouer: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
@@ -563,7 +566,8 @@
         return `<ul class="b-puces">${b.items.map((x) => `<li class="n${x.niveau || 0}">${inl(x.texte)}</li>`).join('')}</ul>`;
       case 'secret': {
         const vu = !!et.secrets[cle];
-        return `<button class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}"><span class="pastille" role="img" aria-label="Secret, MJ seul${vu ? '' : ' : touche pour voir'}" title="Secret · MJ seul">${I.cadenas}</span><p>${inl(b.texte)}</p></button>`;
+        // Tout le cadre se touche, mais seul le cadenas est un bouton, car le texte peut contenir des liens. Flouté, ses liens dorment (inert).
+        return `<section class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}"><button class="pastille" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}" aria-label="Secret, MJ seul : ${vu ? 'touche pour cacher' : 'touche pour voir'}" title="Secret · MJ seul">${I.cadenas}</button><p ${vu ? '' : 'inert'}>${inl(b.texte)}</p></section>`;
       }
       case 'indice': {
         const vu = et.indices[cle];
@@ -590,10 +594,10 @@
         return `<div class="b-cases">${b.items.map((x, k) => { const on = !!et.cases[cle + '.' + k]; const lib = chiffres ? String(n - k) : x; return `<button class="case" data-a="case" data-k="${esc(cle + '.' + k)}" aria-pressed="${on}" aria-label="${esc(lib)}">${on ? '✕' : esc(lib)}</button>`; }).join('')}</div>`;
       }
       case 'combat':
-        return `<div class="b-combat-l"><button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}" title="Ouvrir le combat">${I.epee}<b>Combat</b><span>· ${inl(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></button></div>`;
+        return `<div class="b-combat-l"><button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}" title="Ouvrir le combat">${I.epee}<b>Combat</b><span>· ${inlSansLien(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></button></div>`;
       case 'branche': {
         const ouvert = !!et.branches[cle];
-        const tete = `<button class="branche" data-a="branche" data-k="${esc(cle)}" data-l="${esc(b.label)}" aria-expanded="${ouvert}"><span class="pastille" aria-hidden="true">${I.fourche}</span><span>${inl(avecSi(b.label))}</span><span class="fl">${ouvert ? '▾' : '▸'}</span></button>`;
+        const tete = `<button class="branche" data-a="branche" data-k="${esc(cle)}" data-l="${esc(b.label)}" aria-expanded="${ouvert}"><span class="pastille" aria-hidden="true">${I.fourche}</span><span>${inlSansLien(avecSi(b.label))}</span><span class="fl">${ouvert ? '▾' : '▸'}</span></button>`;
         return ouvert ? `<section class="branche-cadre">${tete}<div class="branche-corps">${b.blocs.map((x, k) => bloc(x, cle + '.' + k, ctx)).join('')}</div></section>` : tete;
       }
       case 'ensuite': {
@@ -802,7 +806,7 @@
     return retour + `<h2>Rencontre aléatoire</h2>
       <div class="onglets">${dispo.map((x) => `<button data-a="r-table" data-id="${esc(x.id)}" aria-pressed="${x.id === tid}">${ep.includes(x) ? 'Épisode · ' : 'Terrain · '}${esc(x.nom)}</button>`).join('')}</div>
       <div class="petit" style="margin-bottom:8px">Lance le dé, puis touche le résultat.</div>
-      <div style="display:flex;flex-direction:column;gap:8px">${t.lignes.map((l, i) => `<button class="ligne-choix" data-a="r-choix" data-i="${i}" aria-pressed="${et.rencontre.choix === i}"><span class="n">${esc(l.de)}</span><span>${inl(l.texte)}</span></button>`).join('')}</div>
+      <div style="display:flex;flex-direction:column;gap:8px">${t.lignes.map((l, i) => `<button class="ligne-choix" data-a="r-choix" data-i="${i}" aria-pressed="${et.rencontre.choix === i}"><span class="n">${esc(l.de)}</span><span>${inlSansLien(l.texte)}</span></button>`).join('')}</div>
       ${sel && sel.groupes.length ? `<button class="b-combat" style="width:100%;margin-top:14px" data-a="r-combat">${I.epee}<span>Ouvrir le combat<span>${esc(sel.groupes.map((g) => g.nombre + ' × ' + g.fiche).join(', '))}</span></span></button>` : ''}`;
   }
 
