@@ -473,6 +473,41 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
   .prec-cote { flex: none; }
 }
 
+/* ---------- Schéma de l'épisode : la carte mentale, par-dessus la route et la scène ---------- */
+.route-haut { display: flex; align-items: center; justify-content: space-between; } .route-tete .route-haut .accueil-lien { align-self: auto; min-height: 46px; }
+.route-haut .btn { min-height: 46px; padding: 0 14px; font-size: 16px; }
+.invisible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.g-s { --c: #7a6236; } .g-p { --c: #6f9fd0; } .g-l { --c: #cf8f5c; } .g-o { --c: #a88be6; } .g-i { --c: #5fbfa8; } .g-a { --c: #a8998a; }
+.sch { grid-row: 1; grid-column: 1 / 3; z-index: 3; min-height: 0; min-width: 0; position: relative; display: grid; grid-template-columns: var(--route) minmax(0, 1fr); background: var(--fond); }
+.sch-cote { grid-column: 1; grid-row: 1; background: var(--panneau); border-right: 1px solid var(--trait2); padding: 12px; display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+.sch-cote > * { flex: none; } .sch-cote h2 { margin: 4px 0 0; font-family: var(--titre); font-size: 21px; line-height: 1.15; color: #f3e6c6; overflow-wrap: anywhere; }
+.sch-cote p { margin: 0; font-size: 17px; line-height: 1.35; } .sch-cote p.petit { font-size: 16px; } .sch-cache { color: #f0a49c; } .sch-cote .btn { min-height: 50px; font-weight: 700; }
+.sch-g { min-height: 50px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 25px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 18%, var(--fond)); font-size: 17px; font-weight: 700; text-align: left; }
+.sch-g span { flex: 1; } .sch-g[aria-pressed="false"], .sch-g:disabled { opacity: .45; border-style: dashed; background: none; }
+.sch svg { flex: none; } .sch-g svg, .sch-n svg, .sch-l svg { color: var(--c); }
+.sch-l { min-height: 48px; width: 100%; display: flex; align-items: center; gap: 9px; padding: 5px 11px; border-radius: 12px; border: 1px solid var(--c); background: var(--carte); font-size: 16px; font-weight: 700; line-height: 1.15; text-align: left; }
+.sch-l small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--doux); } .sch-l .nu { flex: none; width: 22px; text-align: center; color: var(--or); }
+.sch-zoom { display: flex; gap: 6px; } .sch-zoom button { flex: 1; min-width: 48px; min-height: 48px; border-radius: 12px; border: 1px solid #6a5a48; background: var(--bouton); font-size: 20px; font-weight: 700; } .sch-zoom button:last-child { font-size: 16px; }
+.sch-zone { grid-column: 2; grid-row: 1; overflow: auto; scrollbar-width: none; touch-action: pan-x pan-y; overscroll-behavior: contain; } .sch-zone::-webkit-scrollbar { display: none; }
+.sch-toile { position: relative; } .sch-traits { position: absolute; left: 0; top: 0; pointer-events: none; }
+.sch-traits path { fill: none; stroke: var(--c); stroke-width: 2; opacity: .5; } .sch-traits .entre { stroke-dasharray: 6 6; } .sch-traits .rayon { stroke: #4a3f33; stroke-width: 1.5; }
+.sch-traits .route, .sch-traits .branche { stroke: var(--or); stroke-width: 4; opacity: .9; } .sch-traits .branche { stroke-width: 2.5; stroke-dasharray: 10 6; }
+.sch-n { position: absolute; width: max-content; max-width: 158px; min-height: 46px; display: flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 23px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 17%, #14110e); font-size: 16px; font-weight: 700; line-height: 1.1; text-align: left; overflow-wrap: anywhere; }
+.sch-n.g-s { width: 158px; min-height: 56px; padding: 4px 9px; border-radius: 12px; background: #221a10; font-size: 17px; }
+.sch-n .nu { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #3a2f20; color: var(--or-clair); font-size: 15px; }
+.sch-n.fait { color: #a39684; background: #16130f; border-color: #3f362b; } .sch-n.fait .nu { background: #2a241d; color: #8fbf8f; } .sch-n.vu { color: #a39684; }
+.sch-n.ici { background: var(--or-fond); border: 3px solid var(--or); color: var(--or-clair); } .sch-n.ici .nu { background: var(--or); color: #1a140c; }
+.sch-n.sel { outline: 3px solid #fff3d4; outline-offset: 2px; }
+.sch-titre { position: absolute; max-width: 170px; padding: 4px 10px; background: var(--fond); font-family: var(--titre); font-size: 20px; font-weight: 700; line-height: 1.15; text-align: center; color: #f3e6c6; pointer-events: none; }
+.choisi .sch-n:not(.on), .choisi .sch-titre { opacity: .2; } .choisi .sch-traits path { opacity: .06; } .choisi .sch-traits path.on { opacity: 1; stroke-width: 3.5; }
+@media (max-width: 999px) {
+  .sch { grid-column: 1; grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr) 216px; }
+  .sch-haut { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: 0 8px; } .sch-haut .btn { min-height: 48px; padding: 0 12px; font-size: 16px; font-weight: 700; } .sch-haut .sch-zoom { margin-left: auto; }
+  .sch-zone { grid-column: 1; grid-row: 2; } .sch-filtres { grid-row: 2 / 4; grid-column: 1; z-index: 2; background: var(--fond); padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+  .sch-cote { grid-row: 3; margin-right: 212px; border: 0; padding: 10px 8px 12px 12px; } .sch-cote h2 { font-size: 18px; margin: 0; } .sch-cote p { font-size: 16px; line-height: 1.3; margin-top: 6px; }
+  .sch-dit { flex: 1; min-height: 0; } .sch-cote > .btn { padding: 0 6px; font-size: 16px; }
+}
+
 /* ---------- PNJ improvisé (colonne droite) ---------- */
 .pnj-tete { display: flex; gap: 8px; }
 .pnj-tete select { flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1px solid #4a3f33; background: var(--bouton); color: var(--texte); font-size: 17px; padding: 0 12px; }

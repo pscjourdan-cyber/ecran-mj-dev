@@ -12,7 +12,7 @@
   const F = window.Fil;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal;
-  const VERSION = '1.19.0';
+  const VERSION = '1.20.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -426,6 +426,7 @@
     pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     combat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/></svg>',
+    schema: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="5" r="2"/><circle cx="19.5" cy="5" r="2"/><circle cx="5" cy="19.5" r="2"/><path d="M6 6.5L9.8 10M18 6.5L14.2 10M6.5 18l3.4-3.6"/></svg>',
     voyage: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>',
     regles: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.5V18.5C7 18.5 10 19 12 20.5 14 19 17 18.5 20.5 18.5V4.5C17 4.5 14 5 12 6.5zM12 6.5V20.5"/></svg>',
     rencontre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
@@ -517,7 +518,7 @@
       ? `<div class="horloge ${tp.retard ? 'retard' : ''}"><span style="flex:1">${tp.heure} · ${tp.delta >= 1 ? 'retard +' + tp.delta + ' min' : tp.delta <= -1 ? 'avance ' + -tp.delta + ' min' : 'à l\'heure'}</span>${G.repetition ? '<button class="btn" style="min-height:40px;font-size:13px;padding:0 8px" data-a="plus10">+10 min</button>' : ''}</div>`
       : `<button class="debut" data-a="debut">▶ Début de séance<small>lance l'horloge : avance ou retard</small></button>`;
     return `<div class="route-tete">
-        <button class="accueil-lien" data-a="accueil">‹ Accueil</button>
+        <div class="route-haut"><button class="accueil-lien" data-a="accueil">‹ Accueil</button><button class="btn or" data-a="schema" aria-label="Schéma de l'épisode">${I.schema}Schéma</button></div>
         <div class="titre-ep">${esc(G.ep.titre)}</div>
         ${G.repetition ? `<div class="repetition"><span style="flex:1">RÉPÉTITION<br><span style="font-weight:400">rien n'est gardé</span></span><button data-a="fin-repetition">Quitter</button></div>` : ''}
         ${horloge}
@@ -659,7 +660,7 @@
   // ---------- Panneaux du centre ----------
   function rendrePanneau() {
     const p = G.etat.panneau;
-    if (p === 'scene' || p === 'precedemment') return '';
+    if (p === 'scene' || p === 'precedemment' || p === 'schema') return '';
     const onglet = (id, lib) => `<button class="btn" data-a="panneau" data-p="${id}" aria-pressed="${p === id}">${lib}</button>`;
     const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : p === 'experience' || p === 'bilan' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="journal">‹ Journal</button><h2>Fin de séance</h2>${onglet('experience', 'Expérience')}${onglet('bilan', 'Bilan')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
     const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), experience: panneauExperience, bilan: panneauBilan, verifier: panneauVerifier }[p];
@@ -1559,6 +1560,98 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     } catch (e) {} // pas d'Internet : on reprendra à la prochaine ouverture
   }
 
+  // ---------- Schéma de l'épisode : la carte mentale, par-dessus la route et la scène ----------
+  // G.ui.schema : sel = la case touchée, vus = les genres montrés, z = l'agrandissement, x / y = le défilement, carte = le dernier placement.
+  const trait = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const GENRES = {
+    p: ['Personnages', trait('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>')], l: ['Lieux', trait('<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.4"/>')],
+    o: ['Objets', trait('<path d="M6 4h12l4 6-10 11L2 10zM2 10h20"/>')], i: ['Indices', trait('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>')], a: ['Autres fiches', trait('<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>')],
+  };
+  const etroit = () => window.innerWidth < 1000;
+  const schemaNeuf = () => ({ ep: G.ep.id, lu: Schema.lire(G.ep), sel: null, vus: { p: true, l: true, o: true, i: true, a: true }, filtres: false, z: null, x: 0, y: 0, carte: null, cadrer: false });
+  function schemaVisible() {
+    const u = G.ui.schema; const noeuds = u.lu.noeuds.filter((n) => n.genre === 's' || u.vus[n.genre]); const ids = new Set(noeuds.map((n) => n.id));
+    return { noeuds, liens: u.lu.liens.filter((l) => ids.has(l.a) && ids.has(l.b)) };
+  }
+  const voisins = (v, id) => v.liens.filter((l) => l.a === id || l.b === id).map((l) => ({ n: v.noeuds.find((n) => n.id === (l.a === id ? l.b : l.a)), l }));
+  const abreger = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t);
+  function rendreSchema() {
+    if (!G.ui.schema || G.ui.schema.ep !== G.ep.id) G.ui.schema = schemaNeuf();
+    const u = G.ui.schema; const et = G.etat; const v = schemaVisible(); const sel = v.noeuds.find((n) => n.id === u.sel) || null; const vois = sel ? voisins(v, sel.id) : [];
+    const allumes = new Set(vois.map((x) => x.n.id).concat(sel ? sel.id : []));
+    const num = (n) => G.ep.scenes[n.scenes[0]].num;
+    const boutonCase = (n) => {
+      const jouee = n.genre === 's' && et.jouees.includes(n.ref); const ici = n.genre === 's' && n.ref === et.scene; const trouve = n.genre === 'i' && et.indices[n.ref];
+      const cls = ['sch-n', 'g-' + n.genre, jouee ? 'fait' : '', ici ? 'ici' : '', trouve ? 'vu' : '', allumes.has(n.id) ? 'on' : '', sel === n ? 'sel' : ''].join(' ');
+      const nom = n.genre === 'i' ? abreger(n.nom, 34) : n.nom;
+      return `<button class="${cls}" data-a="sch-voir" data-n="${esc(n.id)}" aria-pressed="${sel === n}">${n.genre === 's' ? `<span class="nu">${jouee && !ici ? '✓' : num(n)}</span>` : GENRES[n.genre][1]}<span class="${n.genre !== 's' && n.genre !== 'i' ? clsMort(n.ref) : ''}">${esc(nom)}</span>${ici ? '<span class="invisible"> (en cours)</span>' : jouee ? '<span class="invisible"> (jouée)</span>' : trouve ? '<span class="invisible"> (trouvé)</span>' : ''}</button>`;
+    };
+    const carte = `<div class="sch-zone" data-schema><div class="sch-toile ${sel ? 'choisi' : ''}"><div class="sch-titre" data-n="titre">${esc(titreCourt(G.ep.titre))}</div>${v.noeuds.map(boutonCase).join('')}</div></div>`;
+    const genres = Object.entries(GENRES).map(([g, [nom, ic]]) => { const n = u.lu.noeuds.filter((x) => x.genre === g).length; return n || g !== 'a' ? `<button class="sch-g g-${g}" data-a="sch-genre" data-g="${g}" aria-pressed="${u.vus[g]}" ${n ? '' : 'disabled'}>${ic}<span>${nom}</span>${n}</button>` : ''; }).join('');
+    const zoom = `<div class="sch-zoom" role="group" aria-label="Taille de la carte"><button data-a="sch-zoom" data-d="-1" aria-label="Réduire">−</button><button data-a="sch-zoom" data-d="1" aria-label="Agrandir">+</button><button data-a="sch-zoom" data-d="0">Tout</button></div>`;
+    const retour = '<button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>';
+    let cote;
+    if (!sel) cote = etroit() ? '<h2>Vue d\'ensemble</h2><p>Touche une case : ses liens s\'allument.</p>' : `${retour}<h2>${esc(titreCourt(G.ep.titre))}</h2><p class="petit">Touche une case : ses liens s'allument.</p>${genres}${zoom}`;
+    else {
+      const f = 'ploa'.includes(sel.genre) ? fiche(sel.ref) : null; const sc = sel.genre === 's' ? G.ep.scenes[sel.scenes[0]] : null;
+      const phrase = f ? f.accroche : sc ? sc.but || sc.resume : sel.nom; const cache = f && f.cles.find((c) => c.secret);
+      const aller = f ? `data-a="fiche" data-id="${esc(sel.ref)}">Ouvrir la fiche` : sc ? (sel.ref === et.scene ? 'data-a="panneau" data-p="scene">Revenir à la scène' : `data-a="aller" data-id="${esc(sel.ref)}">Aller à la scène`) : `data-a="passage" data-id="${esc(sel.scene)}" data-k="${esc(sel.ref)}">Aller à l'indice`;
+      const quoi = f ? f.type || GENRES[sel.genre][0] : sc ? 'Scène ' + sc.num + (sel.ref === et.scene ? ' · en cours' : et.jouees.includes(sel.ref) ? ' · jouée' : '') : 'Indice · scène ' + num(sel) + (et.indices[sel.ref] ? ' · trouvé' : '');
+      const sens = (l) => (l.sorte === 'route' ? (l.a === sel.id ? 'Ensuite' : 'Avant') : l.sorte === 'branche' ? (l.a === sel.id ? 'Peut mener là' : 'Peut venir de là') : '');
+      const rangs = vois.map(({ n, l }) => `<button class="sch-l g-${n.genre}" data-a="sch-voir" data-n="${esc(n.id)}">${n.genre === 's' ? `<span class="nu">${num(n)}</span>` : GENRES[n.genre][1]}<span>${esc(n.genre === 'i' ? abreger(n.nom, 60) : n.nom)}${sens(l) ? `<small>${sens(l)}</small>` : ''}</span></button>`).join('');
+      const nom = sel.genre === 'i' ? 'Indice' : sel.nom;
+      const texte = `${phrase ? `<p>${esc(abreger(maj(sansMarques(phrase)), 180))}</p>` : ''}${cache ? `<p class="sch-cache">🔒 ${esc(abreger(maj(sansMarques(cache.valeur)), 140))}</p>` : ''}`;
+      cote = etroit() ? `<div class="sch-dit defile"><h2>${esc(nom)}</h2>${texte}</div><button class="btn or" ${aller}</button>`
+        : `<button class="btn" data-a="sch-tout">‹ Tout le schéma</button><h2>${esc(nom)}</h2><p class="petit">${esc(maj(quoi).replace(/^Pnj$/, 'PNJ'))}</p>${texte}<button class="btn or" ${aller}</button>${rangs}`;
+    }
+    return `<section class="sch" aria-label="Schéma de l'épisode"><div class="sch-cote ${etroit() ? '' : 'defile'}" data-garde="schema:${esc(u.sel || '')}">${cote}</div>
+      ${etroit() ? `<div class="sch-haut">${retour}<button class="btn" data-a="sch-filtres" aria-pressed="${u.filtres}">Filtres</button>${zoom}</div>` : ''}${carte}${etroit() && u.filtres ? `<div class="sch-filtres">${genres}</div>` : ''}</section>`;
+  }
+  const policesSchema = () => ['700 16px "Alegreya Sans"', '700 20px Cinzel'].every((x) => document.fonts.check(x));
+  // Après chaque rendu : mesurer les cases, les placer, tracer les liens, puis remettre la carte où elle était.
+  function poserSchema() {
+    const zone = $('[data-schema]'); if (!zone) return;
+    const u = G.ui.schema; const toile = zone.firstElementChild; const v = schemaVisible();
+    const elems = Array.from(toile.children); const tel = etroit(); const cote = $('.sch-cote');
+    // La colonne d'une fiche ouverte ne redessine pas la carte : elle en cache seulement une partie.
+    const W = tel ? Math.max(680, zone.clientWidth) : window.innerWidth - cote.offsetWidth; const H = tel ? Math.max(1000, zone.clientHeight) : zone.clientHeight;
+    const cle = [W, H, v.noeuds.map((n) => n.id).join('|'), policesSchema()].join('§');
+    const mesurer = () => elems.map((e) => { const n = v.noeuds.find((x) => x.id === e.dataset.n); return { id: e.dataset.n, w: e.offsetWidth, h: e.offsetHeight, anneau: n && n.genre === 's' ? n.scenes[0] : null, scenes: n ? n.scenes : [] }; });
+    if (!u.carte || u.carte.cle !== cle) { u.carte = Object.assign(Schema.placer(mesurer(), { W, H, coin: tel ? 0 : 224 }), { cle }); if (!tel || u.z == null) u.z = null; }
+    const { places: P } = u.carte; toile.style.width = u.carte.W + 'px'; toile.style.height = u.carte.H + 'px';
+    elems.forEach((e) => { const p = P[e.dataset.n]; e.style.left = p.x - p.w + 'px'; e.style.top = p.y - p.h + 'px'; });
+    const c = P.titre; const genre = (id) => v.noeuds.find((n) => n.id === id).genre;
+    const rayons = v.noeuds.filter((n) => n.genre === 's').map((n) => `<path class="rayon" d="M${c.x} ${c.y}L${P[n.id].x} ${P[n.id].y}"/>`);
+    const courbes = v.liens.map((l) => { const a = P[l.a]; const b = P[l.b]; const x = (a.x + b.x) / 2 + (b.y - a.y) * 0.09; const y = (a.y + b.y) / 2 - (b.x - a.x) * 0.09; return `<path class="${l.sorte} g-${genre(l.b)} ${u.sel === l.a || u.sel === l.b ? 'on' : ''}" d="M${a.x} ${a.y}Q${x} ${y} ${b.x} ${b.y}"/>`; });
+    toile.insertAdjacentHTML('afterbegin', `<svg class="sch-traits" width="${u.carte.W}" height="${u.carte.H}" aria-hidden="true">${rayons.concat(courbes).join('')}</svg>`);
+    if (u.z == null) { // première ouverture : tout sur la tablette, la scène en cours sur le téléphone
+      u.z = tel ? 1 : zoomTout(); toile.style.zoom = u.z; centrerSchema(P['s:' + G.etat.scene]);
+    } else { toile.style.zoom = u.z; zone.scrollLeft = u.x; zone.scrollTop = u.y; }
+    if (u.cadrer && P[u.sel]) cadrerSchema(v);
+    u.cadrer = false; garderDefilSchema();
+    zone.addEventListener('scroll', garderDefilSchema, { passive: true });
+    let ecart = 0; let z0 = 1; const doigts = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    zone.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { ecart = doigts(e); z0 = u.z; } }, { passive: true });
+    zone.addEventListener('touchmove', (e) => { if (e.touches.length === 2 && ecart) { e.preventDefault(); zoomerSchema(z0 * doigts(e) / ecart); } }, { passive: false });
+  }
+  function garderDefilSchema() { const z = $('[data-schema]'); if (z) { G.ui.schema.x = z.scrollLeft; G.ui.schema.y = z.scrollTop; } }
+  const zoomTout = () => { const zone = $('[data-schema]'); const { W, H } = G.ui.schema.carte; return Math.min(1, zone.clientWidth / W, zone.clientHeight / H); };
+  function centrerSchema(p) { const zone = $('[data-schema]'); const { z } = G.ui.schema; zone.scrollLeft = p.x * z - zone.clientWidth / 2; zone.scrollTop = p.y * z - zone.clientHeight / 2; }
+  function zoomerSchema(z) {
+    const u = G.ui.schema; const zone = $('[data-schema]'); const p = { x: (zone.scrollLeft + zone.clientWidth / 2) / u.z, y: (zone.scrollTop + zone.clientHeight / 2) / u.z };
+    u.z = Math.max(zoomTout(), Math.min(1.6, z)); zone.firstElementChild.style.zoom = u.z; centrerSchema(p); garderDefilSchema();
+  }
+  // Quand la carte dépasse de l'écran, elle se recadre sur la case touchée et ses liens.
+  function cadrerSchema(v) {
+    const u = G.ui.schema; const zone = $('[data-schema]'); const { W, H, places: P } = u.carte;
+    if (W * u.z <= zone.clientWidth + 1 && H * u.z <= zone.clientHeight + 1) return;
+    const q = [u.sel].concat(voisins(v, u.sel).map((x) => x.n.id)).map((id) => P[id]);
+    const x0 = Math.min(...q.map((p) => p.x - p.w)); const x1 = Math.max(...q.map((p) => p.x + p.w)); const y0 = Math.min(...q.map((p) => p.y - p.h)); const y1 = Math.max(...q.map((p) => p.y + p.h));
+    if (etroit()) { u.z = Math.max(0.72, Math.min(1, (zone.clientWidth - 16) / (x1 - x0), (zone.clientHeight - 16) / (y1 - y0))); zone.firstElementChild.style.zoom = u.z; }
+    const tient = (x1 - x0) * u.z <= zone.clientWidth && (y1 - y0) * u.z <= zone.clientHeight;
+    centrerSchema(tient ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2 } : P[u.sel]);
+  }
+
   // ---------- Bandeau du bas ----------
   function rendreBandeau() {
     const et = G.etat; const mu = G.musique; const cur = mu.courant;
@@ -1616,6 +1709,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       ${G.ui.tiroir ? `<aside class="tiroir" aria-label="Sons">${rendreTiroir()}</aside>` : ''}
       <div class="centre">${rendreScene()}${rendrePanneau()}</div>
       ${et.panneau === 'precedemment' && et.prec ? rendrePrecedemment() : ''}
+      ${et.panneau === 'schema' ? rendreSchema() : ''}
       ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
       <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
       <div data-volet>${rendreVolet()}</div>
@@ -1628,7 +1722,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const cur = app.querySelector('.sc.encours');
     if (cur && nouveau) cur.scrollIntoView({ block: 'nearest' });
     if (focus === 'requete') { const i = $('#cherche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
-    surlignerSommaire(); montrerOnglet();
+    surlignerSommaire(); montrerOnglet(); poserSchema();
   }
   // Sur téléphone, les rubriques de la campagne défilent : celle qui est ouverte reste visible.
   function montrerOnglet() { const o = $('.fil-onglets [aria-pressed="true"]'); if (o) { const c = o.parentElement; c.scrollLeft = o.offsetLeft - c.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; } }
@@ -1788,6 +1882,12 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     },
     'camp-case': (el) => faireCampagne(() => { const h = G.camp.horloges.find((x) => x.id === el.dataset.id); const n = +el.dataset.n; h.k = h.k === n ? n - 1 : n; noterCampagne('Horloge', h.t + (h.fin ? ' : ' + h.fin : ''), 'camp:' + h.id, h.k === h.n); }),
     'camp-suppr': (el) => { const id = el.dataset.id; if (G.ui.camp.supprH !== id) { G.ui.camp.supprH = id; rendre(); return; } G.ui.camp.supprH = null; faireCampagne(() => { G.camp.horloges = G.camp.horloges.filter((x) => x.id !== id); }); },
+    schema: () => { G.ui.voirRoute = false; G.ui.tiroir = false; if (G.ui.schema) { G.ui.schema.sel = null; G.ui.schema.filtres = false; G.ui.schema.z = null; } faire((et) => { et.panneau = 'schema'; et.fiche = null; et.cote = null; }, { hist: false }); },
+    'sch-voir': (el) => { const u = G.ui.schema; const n = el.dataset.n; u.sel = u.sel === n ? null : n; u.cadrer = !!u.sel; if (G.etat.fiche) faire((et) => { et.fiche = null; }, { hist: false }); else rendre(); },
+    'sch-tout': () => { G.ui.schema.sel = null; rendre(); },
+    'sch-genre': (el) => { const u = G.ui.schema; u.vus[el.dataset.g] = !u.vus[el.dataset.g]; u.sel = null; rendre(); },
+    'sch-filtres': () => { G.ui.schema.filtres = !G.ui.schema.filtres; rendre(); },
+    'sch-zoom': (el) => { const d = +el.dataset.d; zoomerSchema(d ? G.ui.schema.z * (d > 0 ? 1.3 : 1 / 1.3) : 0); },
     'fil-onglet': (el) => { G.ui.camp.onglet = el.dataset.v; G.ui.camp.ouvert = false; rendre(); },
     'fil-choisir': (el) => { G.ui.camp.sel[el.dataset.s] = el.dataset.k; G.ui.camp.ouvert = true; rendre(); },
     'fil-liste': () => { G.ui.camp.ouvert = false; rendre(); },
@@ -2082,6 +2182,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   }, true);
   window.addEventListener('pagehide', sauver);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
+  window.addEventListener('resize', () => { if ($('[data-schema]')) { G.ui.schema.z = null; rendre(); } });
   window.addEventListener('online', () => rendre());
   window.addEventListener('offline', () => rendre());
   setInterval(() => { if (G.ecran === 'seance' && G.etat && G.etat.debut) { const r = $('nav.route'); if (r) { const p = r.querySelector('[data-garde]'); const y = p ? p.scrollTop : 0; r.innerHTML = rendreRoute(); const q = r.querySelector('[data-garde]'); if (q) q.scrollTop = y; } } }, 30000);
@@ -2099,5 +2200,6 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   const params = new URLSearchParams(location.search);
   if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
+  document.fonts.addEventListener('loadingdone', () => { const c = $('[data-schema]') && G.ui.schema.carte; if (c && c.cle.endsWith('false') && policesSchema()) rendre(); }); // les cases se mesurent avec les vraies polices
   window.__ecran = G; // pour les tests
 })();
