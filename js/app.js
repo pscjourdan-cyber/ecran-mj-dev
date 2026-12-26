@@ -11,8 +11,8 @@
   const X = window.Experience;
   const F = window.Fil;
   const Rc = window.Recits; const R = window.Regles;
-  const Canal = window.Canal;
-  const VERSION = '1.18.4';
+  const Canal = window.Canal; const Im = window.Images;
+  const VERSION = '1.19.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -24,14 +24,15 @@
 
   // ---------- État global ----------
   const G = {
+    images: {}, imagesDe: null, imagesLues: false,
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
   function etatNeuf(ep) {
     return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
-      branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, panneau: 'scene', requete: '', zoom: 0,
+      branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, image: null, panneau: 'scene', requete: '', zoom: 0,
       nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, exp: {}, maj: Date.now() };
   }
   function sauver() {
@@ -76,15 +77,17 @@
     if (!rep) ouvrirPrecedemment();
     if (rep) sauver();
     localStorage.setItem(K.dernier, id);
-    G.ecran = 'seance';
+    G.ecran = 'seance'; G.ui.image = null;
+    chargerImages();
     if (et.ecranAllume) M.ecranAllume(true);
     S.preparer(B.combat.map(([id]) => id)).catch(() => {}); // les bruits de combat partent sans attendre
     rendre(true);
   }
   function enregistrerPaquet(p) {
     p.id = p.id || A.norm(p.episode || 'episode').replace(/\W+/g, '-');
-    const ep = A.episode(p);
     const ancien = lireJ(K.paquet(p.id), null);
+    if (!p.images && ancien) p.images = ancien.images;
+    const ep = A.episode(p);
     ep.diff = ancien ? changements(ancien.notes, p.notes) : null;
     if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
     const l = listePaquets().filter((x) => x.id !== p.id);
@@ -112,31 +115,34 @@
   // Un seul fichier avec tout ce que l'appli garde sur l'appareil : épisodes, séances, journal, volumes, positions des morceaux.
   const FORMAT_SAUV = 'ecran-mj/sauvegarde-1';
   const aSauver = (k) => k.startsWith(MEM) && k !== K.sauvegarde && !k.endsWith('#repetition');
-  function sauvegarder() {
+  async function sauvegarder() {
     if (G.ecran === 'seance') sauver();
+    let images = []; let sansImages = false;
+    try { images = await Im.exporter(); } catch (e) { sansImages = true; }
     const donnees = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (aSauver(k)) donnees[Canal.neutre + k.slice(MEM.length)] = localStorage.getItem(k); }
     const d = new Date(); const deux = (n) => String(n).padStart(2, '0');
     const nom = `ecran-mj-sauvegarde-${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}-${deux(d.getHours())}h${deux(d.getMinutes())}.json`;
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: FORMAT_SAUV, version: VERSION, date: d.getTime(), donnees })], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: FORMAT_SAUV, version: VERSION, date: d.getTime(), donnees, images })], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     ecrireJ(K.sauvegarde, d.getTime());
-    return nom;
+    return 'Sauvegarde « ' + nom + ' » envoyée dans les téléchargements de l\'appareil. ' + (sansImages ? 'Attention : les images n\'ont pas pu y être mises. ' : '') + 'Copie-la ailleurs, sur ton PC ou ton Drive. Elle contient tes secrets : ne la partage pas.';
   }
   // Lit une sauvegarde sans rien changer : tout est vérifié avant de proposer la restauration.
   function lireSauvegarde(s) {
     const abimee = () => new Error('cette sauvegarde est incomplète ou abîmée. Rien n\'a été changé.');
     if (s.format !== FORMAT_SAUV) throw new Error('cette sauvegarde vient d\'une version plus récente de l\'appli.');
-    const donnees = {}; let episodes;
+    const donnees = {}; let episodes; let images;
     try {
       Object.entries(s.donnees).forEach(([neutre, v]) => { if (!neutre.startsWith(Canal.neutre)) return; const k = MEM + neutre.slice(Canal.neutre.length); if (!aSauver(k)) return; if (k !== K.dernier) JSON.parse(v); donnees[k] = String(v); });
+      images = Im.lireExport(s.images || []);
       episodes = JSON.parse(donnees[K.liste] || '[]');
       episodes.forEach((e) => A.episode(JSON.parse(donnees[K.paquet(e.id)])));
     } catch (e) { throw abimee(); }
     if (!episodes.length) throw new Error('cette sauvegarde ne contient aucun épisode.');
     const recents = episodes.filter((e) => { const et = lireJ(K.etat(e.id), null); return et && et.maj > s.date && et.journal.length; }).map((e) => e.titre);
-    return { type: 'restaurer', donnees, episodes, recents, date: s.date };
+    return { type: 'restaurer', donnees, images, episodes, recents, date: s.date };
   }
   // Les épisodes de la sauvegarde reviennent comme ils étaient ; ceux qui n'y sont pas restent en place.
   function restaurer(m) {
@@ -152,9 +158,9 @@
       avant.forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); });
       throw new Error('mémoire de l\'appareil pleine. Rien n\'a été changé.');
     }
-    try { sessionStorage.setItem(MEM + 'message', 'Sauvegarde du ' + dateHeure(m.date) + ' restaurée : ' + pl(ids.length, 'épisode') + '.'); } catch (e) {}
     G.ep = null; // rien de l'ancienne séance ne doit être réécrit en quittant la page
-    location.replace(location.pathname);
+    const finir = (plus) => { try { sessionStorage.setItem(MEM + 'message', 'Sauvegarde du ' + dateHeure(m.date) + ' restaurée : ' + pl(ids.length, 'épisode') + '.' + plus); } catch (e) {} location.replace(location.pathname); };
+    if (!m.images.length) finir(''); else Im.remettre(m.images).then(() => finir(''), () => finir(' Les images n\'ont pas pu être remises : importe à nouveau le dossier.'));
   }
   const dateHeure = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ' à ' + hhmm(t);
 
@@ -179,7 +185,9 @@
     return out;
   }
   function attente(texte) { G.message = { type: 'attente', texte }; const z = $('[data-message]'); if (z) z.innerHTML = rendreMessage(); else rendre(); }
-  const utile = (chemin) => /\.md$/i.test(chemin) && !/(^|\/)\./.test(chemin); // ni images, ni .obsidian, ni .trash
+  const visible = (chemin) => !/(^|\/)\./.test(chemin); // ni .obsidian, ni .trash
+  const utile = (chemin) => /\.md$/i.test(chemin) && visible(chemin);
+  const estImage = (chemin) => A.estImage(chemin) && visible(chemin); // repérées ici, lues seulement si l'épisode les cite
 
   // Android ouvre un dossier entier avec Chrome 132 ou plus ; sinon, l'ancienne méthode, puis le choix de fichiers.
   async function choisirDossier(cible) {
@@ -191,15 +199,15 @@
     }
     await tenter(async () => {
       attente('Ouverture du dossier « ' + d.name + ' »…');
-      const fichiers = [];
+      const fichiers = []; const images = [];
       const parcourir = async (dir, chemin) => {
         for await (const [nom, h] of dir.entries()) {
           const c = chemin + '/' + nom;
-          if (h.kind === 'directory') { if (!nom.startsWith('.')) await parcourir(h, c); } else if (utile(c)) fichiers.push({ chemin: c, ouvrir: () => h.getFile() });
+          if (h.kind === 'directory') { if (!nom.startsWith('.')) await parcourir(h, c); } else if (utile(c)) fichiers.push({ chemin: c, ouvrir: () => h.getFile() }); else if (estImage(c)) images.push({ chemin: c, ouvrir: () => h.getFile() });
         }
       };
       await parcourir(d, d.name);
-      await importerNotes(await lireFichiers(fichiers), { dossier: true, cible });
+      await importerNotes(await lireFichiers(fichiers), { dossier: true, cible, images });
     });
   }
   // Un zip se lit comme un dossier du même nom, d'où viendraient ses notes.
@@ -208,13 +216,14 @@
     const dedans = await Zip.ouvrir(f);
     const entrees = (l) => l.map((x) => ({ chemin: x.chemin, ouvrir: () => ({ text: x.texte }) }));
     const md = dedans.filter((x) => utile(x.chemin));
-    if (!md.length) return lireFichiers(entrees(dedans.filter((x) => /\.json$/i.test(x.chemin) && !/(^|\/)\./.test(x.chemin)))); // un paquet d'épisode zippé
+    const images = (prefixe) => dedans.filter((x) => estImage(x.chemin)).map((x) => ({ chemin: prefixe + x.chemin, ouvrir: x.blob }));
+    if (!md.length) return { notes: await lireFichiers(entrees(dedans.filter((x) => /\.json$/i.test(x.chemin) && visible(x.chemin)))), images: images('') }; // un paquet d'épisode zippé, ou des images seules
     const notes = await lireFichiers(entrees(md));
     // Notes zippées sans leur dossier : le titre de la fiche de route donne l'épisode, plus sûr que « Archive (1).zip »
     const route = notes.find((n) => !n.chemin.includes('/') && A.estRoute(n));
     const titre = route ? A.route(route.texte).titre.split('—')[0].replace(/\//g, '-').trim() : '';
     const nom = titre || f.name.replace(/\.zip$/i, '') || 'zip';
-    return notes.map((n) => ({ chemin: nom + '/' + n.chemin, texte: n.texte }));
+    return { notes: notes.map((n) => ({ chemin: nom + '/' + n.chemin, texte: n.texte })), images: images(nom + '/') };
   }
   async function tenter(fn) {
     try { await fn(); } catch (e) { G.message = { type: 'alerte', texte: 'Import impossible : ' + e.message }; }
@@ -224,11 +233,11 @@
     const fichiers = Array.from(liste).map((f) => ({ chemin: f.webkitRelativePath || f.name, ouvrir: () => f }));
     const parDossier = fichiers.some((f) => f.chemin.includes('/'));
     return tenter(async () => {
-      const simples = []; const zips = [];
+      const simples = []; const zips = []; const images = fichiers.filter((f) => estImage(f.chemin));
       if (parDossier) simples.push(...fichiers.filter((f) => utile(f.chemin)));
-      else for (const f of fichiers) (!/\.(md|json)$/i.test(f.chemin) && (/\.zip$/i.test(f.chemin) || await Zip.est(f.ouvrir())) ? zips : simples).push(f);
+      else for (const f of fichiers) if (!images.includes(f)) (!/\.(md|json)$/i.test(f.chemin) && (/\.zip$/i.test(f.chemin) || await Zip.est(f.ouvrir())) ? zips : simples).push(f);
       const lus = await lireFichiers(simples);
-      for (const z of zips) lus.push(...await lireZip(z.ouvrir()));
+      for (const z of zips) { const x = await lireZip(z.ouvrir()); lus.push(...x.notes); images.push(...x.images); }
       const dossier = parDossier || zips.length > 0;
       const json = lus.filter((f) => !/\.md$/i.test(f.chemin) && (/\.json$/i.test(f.chemin) || /^\s*\{/.test(f.texte)));
       const paquets = json.map((f) => {
@@ -240,14 +249,15 @@
       });
       const sauvegarde = paquets.find((p) => p.donnees);
       if (sauvegarde) { G.message = lireSauvegarde(sauvegarde); return; }
-      paquets.forEach((p) => annoncer(p, enregistrerPaquet(p)));
+      paquets.forEach((p) => { delete p.images; annoncer(p, enregistrerPaquet(p)); }); // seul l'appareil sait quelles images il a
       const md = lus.filter((f) => /\.md$/i.test(f.chemin));
-      if (md.length || !json.length) await importerNotes(md, { dossier, cible, zip: zips.length > 0 });
+      if (md.length || !json.length || images.length) await importerNotes(md, { dossier, cible: cible || (!md.length && paquets.length ? paquets[0].id : ''), zip: zips.length > 0, images });
     });
   }
 
   // cible : l'épisode à compléter. Sans cible, la fiche de route trouvée dit quel épisode importer.
   function importerNotes(notes, o) {
+    if (!notes.length && o.images.length && lireJ(K.paquet(o.cible || dernierPaquet()), null)) return completer([], [], o); // des images seules
     if (!notes.length) throw new Error(o.zip ? 'ce zip ne contient ni note .md ni paquet .json.' : o.dossier ? 'ce dossier ne contient aucune note .md.' : 'aucune note .md ni paquet .json dans ce choix.');
     const routes = notes.filter(A.estRoute);
     if (o.cible) return completer(notes, routes, o);
@@ -301,8 +311,9 @@
     const pris = new Set(episode);
     const reste = candidates(notes.filter((n) => !pris.has(n)), autres);
     const pj = (ancien || lireJ(K.paquet(dernierPaquet()), null) || {}).pj || []; // le groupe est le même d'un épisode à l'autre
+    const images = ancien ? ancien.images : undefined;
     const deja = (ancien ? ancien.notes : []).filter((n) => !A.estProvisoire(n)); // une vraie fiche de route remplace la provisoire
-    ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, notes: deja }, episode, episode, reste, autres, o);
+    return ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, images, notes: deja }, episode, episode, reste, autres, o);
   }
   function completer(notes, routes, o) {
     const p = lireJ(K.paquet(o.cible || dernierPaquet()), null);
@@ -317,10 +328,10 @@
     // Une note déjà dans l'épisode est mise à jour, sauf si elle vient du dossier d'un autre épisode
     const maj = notes.filter((n) => !routes.some((r) => r === n || dansDossier(n, dossierDe(r))) && p.notes.some((x) => memeNote(x, n)));
     const semences = p.notes.filter((n) => !ep.fiches[A.base(n.chemin)]).map((n) => maj.find((x) => memeNote(x, n)) || n);
-    ranger(p, maj, semences, reste, routes, o);
+    return ranger(p, maj, semences, reste, routes, o);
   }
   // Garde les notes voulues, les fiches citées, les tables de rencontres et la boîte aux lettres ; le reste du coffre n'encombre pas la tablette.
-  function ranger(p, voulues, semences, reste, routes, o) {
+  async function ranger(p, voulues, semences, reste, routes, o) {
     const connues = p.notes.filter((n) => !voulues.some((x) => memeNote(x, n)));
     const libres = reste.filter((n) => !voulues.includes(n));
     const ailleurs = (n) => routes.some((r) => dansDossier(n, dossierDe(r))); // rangée dans le dossier d'un autre épisode
@@ -333,24 +344,70 @@
     p.notes = connues.filter((n) => !prises.some((x) => memeNote(x, n))).concat(prises);
     p.cree = new Date().toISOString();
     const laissees = libres.filter((n) => !prises.some((x) => memeNote(x, n)));
-    annoncer(p, enregistrerPaquet(p), { laissees: laissees.length, aGarder: o.dossier ? null : laissees, complement: semences !== voulues, ajoutees: prises.length });
+    const im = await prendreImages(p, o.images || []);
+    const ep = enregistrerPaquet(p);
+    await rangerImages(ep);
+    annoncer(p, ep, { laissees: laissees.length, aGarder: o.dossier ? null : laissees, images: o.images, complement: semences !== voulues, ajoutees: prises.length, im });
   }
+  // Parmi les images du dossier, ne lit que celles que l'épisode cite, les allège et les garde sur l'appareil.
+  async function prendreImages(p, candidates) {
+    const parNom = new Map();
+    candidates.forEach((c) => { const cle = A.cleImage(c.chemin); const n = cle.split('/').pop(); parNom.set(n, (parNom.get(n) || []).concat({ cle, c })); });
+    const res = { ajoutees: 0, illisibles: [], perdues: false };
+    const trouvees = A.episode(p).images.map((x) => {
+      const l = parNom.get(x.cle.split('/').pop()) || [];
+      const chemin = (y) => y.cle === x.cle || y.cle.endsWith('/' + x.cle);
+      const pres = (y) => y.c.chemin.startsWith(p.episode + '/') || y.c.chemin.includes('/' + p.episode + '/'); // deux « plan.png » : celui de l'épisode d'abord
+      const y = l.find((z) => chemin(z) && pres(z)) || l.find(chemin) || l[0];
+      return y && { x, c: y.c };
+    }).filter(Boolean);
+    for (const { x, c } of trouvees) {
+      attente('Lecture des images… ' + (res.ajoutees + res.illisibles.length + 1) + ' sur ' + trouvees.length);
+      let im;
+      try { im = await Im.preparer(await c.ouvrir(), x.nom); } catch (e) { res.illisibles.push(x.nom); continue; }
+      try { await Im.garder(p.id, [Object.assign({ cle: x.cle, nom: x.nom }, im)]); } catch (e) { res.perdues = true; break; }
+      p.images = (p.images || []).filter((k) => k !== x.cle).concat(x.cle); res.ajoutees++;
+    }
+    return res;
+  }
+  // Oublie les images que l'épisode ne cite plus, et montre tout de suite les nouvelles si l'épisode est ouvert.
+  async function rangerImages(ep) {
+    try { await Im.oter(ep.id, new Set(ep.images.map((x) => x.cle))); } catch (e) {}
+    if (G.ep && G.ep.id === ep.id) await chargerImages();
+  }
+  // Les images de l'épisode ouvert : G.images dit où les afficher. Si l'appareil en a perdu, le paquet est corrigé.
+  async function chargerImages() {
+    const id = G.ep.id; let l;
+    if (G.imagesDe !== id) { oublierImages(); G.imagesDe = id; }
+    try { l = await Im.lister(id); } catch (e) { return; }
+    if (!G.ep || G.ep.id !== id) return;
+    oublierImages(); G.imagesDe = id; G.imagesLues = true;
+    l.forEach((x) => { G.images[x.cle] = { src: URL.createObjectURL(x.blob), mini: URL.createObjectURL(x.mini), l: x.l, h: x.h }; });
+    const p = lireJ(K.paquet(id), null); const la = l.map((x) => x.cle).sort();
+    if (p && la.join('|') !== (p.images || []).slice().sort().join('|')) { p.images = la; if (ecrireJ(K.paquet(id), p)) { G.paquet = p; G.ep = A.episode(p); } }
+    if (G.ecran === 'seance' && G.ep.images.length) rendre();
+  }
+  function oublierImages() { Object.values(G.images || {}).forEach((x) => { URL.revokeObjectURL(x.src); URL.revokeObjectURL(x.mini); }); G.images = {}; G.imagesDe = null; G.imagesLues = false; }
   function annoncer(p, ep, d) {
-    d = d || {};
+    d = d || {}; const im = d.im || { ajoutees: 0, illisibles: [] };
     if (G.ep && G.ep.id === ep.id) { G.ep = ep; G.paquet = p; } // l'épisode ouvert profite tout de suite des notes reçues
     const n = ep.manquantes.length; const autres = ep.avertissements.length - n;
-    let texte = d.complement ? `« ${ep.titre} » : ${d.ajoutees ? pl(d.ajoutees, 'note') + (d.ajoutees > 1 ? ' ajoutées ou mises à jour' : ' ajoutée ou mise à jour') : 'aucune fiche citée par l\'épisode dans ce choix'}.` : `« ${ep.titre} » est importé : ${pl(ep.scenes.length, 'scène')}, ${pl(Object.keys(ep.fiches).length, 'fiche')}.`;
+    let texte = d.complement ? `« ${ep.titre} » : ${[d.ajoutees ? pl(d.ajoutees, 'note') + (d.ajoutees > 1 ? ' ajoutées ou mises à jour' : ' ajoutée ou mise à jour') : '', im.ajoutees ? pl(im.ajoutees, 'image') + (im.ajoutees > 1 ? ' ajoutées' : ' ajoutée') : ''].filter(Boolean).join(', ') || 'aucune fiche ni image citée par l\'épisode dans ce choix'}.` : `« ${ep.titre} » est importé : ${pl(ep.scenes.length, 'scène')}, ${pl(Object.keys(ep.fiches).length, 'fiche')}${ep.images.length ? ', ' + pl(ep.images.length - ep.manquantes.filter((m) => m.image).length, 'image') : ''}.`;
+    if (im.illisibles.length) texte += ` Illisible : ${im.illisibles.map((n) => '« ' + n + ' »').join(', ')}.`;
+    if (im.perdues) texte += ' Les images n\'ont pas toutes pu être gardées : la mémoire de l\'appareil est peut-être pleine.';
     if (ep.diff && !d.complement) texte += resumeDiff(ep.diff) ? ` Depuis le dernier import : ${resumeDiff(ep.diff)}.` : ' Rien n\'a changé depuis le dernier import.';
-    if (!n) texte += ' Aucune fiche ne manque.';
+    if (!n) texte += ep.images.length ? ' Aucune fiche ni image ne manque.' : ' Aucune fiche ne manque.';
     if (autres) texte += ` ${pl(autres, 'point')} à voir dans « Vérifier l'épisode ».`;
     if (d.laissees) texte += d.laissees > 1 ? ` ${d.laissees} autres notes laissées de côté : l'épisode ne les cite pas.` : ' Une autre note laissée de côté : l\'épisode ne la cite pas.';
-    G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, diff: ep.diff, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null };
+    G.message = { type: n ? 'alerte' : 'ok', texte, id: ep.id, diff: ep.diff, manquantes: ep.manquantes, aGarder: d.aGarder && d.aGarder.length ? d.aGarder : null, images: d.images };
   }
-  const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept="${/zip$/.test(a) ? '' : '.json,.md,application/json,text/markdown,text/plain,'}.zip,application/zip,application/x-zip-compressed" multiple>`;
+  const inputFichiers = (a, cible) => `<input type="file" class="cache" data-a="${a}" ${cible ? `data-cible="${esc(cible)}"` : ''} accept="${/zip$/.test(a) ? '' : '.json,.md,application/json,text/markdown,text/plain,' + (/sauvegarde$/.test(a) ? '' : '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,')}.zip,application/zip,application/x-zip-compressed" multiple>`;
   // Le même encadré après un import et dans « Vérifier l'épisode »
   function blocManquantes(id, l) {
-    return `<p><b>${l.length > 1 ? 'Il manque ' + l.length + ' fiches citées' : 'Il manque une fiche citée'} par l'épisode.</b> Choisis le dossier où elles sont rangées, ou tout ton coffre : l'appli ne prend que celles-là.</p>
-      <div class="duo"><button class="btn or" data-a="dossier" data-cible="${esc(id)}">Ajouter les fiches depuis un dossier</button><label class="btn">Choisir un zip ou des fichiers${inputFichiers('importer-fiches', id)}</label></div>
+    const ni = l.filter((m) => m.image).length; const nf = l.length - ni;
+    const quoi = ni && nf ? pl(nf, 'fiche') + ' et ' + pl(ni, 'image') + ' citées' : l.length > 1 ? l.length + (ni ? ' images citées' : ' fiches citées') : ni ? 'une image citée' : 'une fiche citée';
+    return `<p><b>Il manque ${quoi} par l'épisode.</b> Choisis le dossier où ${l.length > 1 ? 'elles sont rangées' : 'elle est rangée'}, ou tout ton coffre : l'appli ne prend que ${l.length > 1 ? 'celles-là' : 'celle-là'}.</p>
+      <div class="duo"><button class="btn or" data-a="dossier" data-cible="${esc(id)}">Ajouter ${ni && nf ? 'ce qui manque' : ni ? 'les images' : 'les fiches'} depuis un dossier</button><label class="btn">Choisir un zip ou des fichiers${inputFichiers('importer-fiches', id)}</label></div>
       <details><summary>Voir ${l.length > 1 ? 'les ' + l.length + ' noms' : 'le nom'}</summary><ul>${l.map((m) => `<li><b>${esc(m.nom)}</b> · ${esc(m.ou)}</li>`).join('')}</ul></details>`;
   }
   function rendreMessage() {
@@ -381,7 +438,8 @@
   const COMPETENCES = 'Artisanat|Endurance|Mêlée|Vigueur|Dextérité|Furtivité|Souplesse|Tir|Érudition|Intuition|Perception|Survie|Dressage|Manipulation|Représentation|Soins';
   const RE_DE = new RegExp("(⚪\\s?\\d+(?:\\s?🟤\\s?\\d+)?(?:\\s?⚫\\s?\\d+)?|[+−-]\\d+\\s?dés?\\b|\\b\\d+\\s?dés?\\b|dé d'artefact D\\d+|\\bD\\d{1,2}\\b|\\b(?:" + COMPETENCES + ")\\b)", 'g');
   function inl(txt) {
-    let s = esc(txt);
+    const images = [];
+    let s = esc(A.remplacerImages(txt, (x) => { images.push(x); return '\u0001' + (images.length - 1) + '\u0001'; }));
     s = s.replace(/!?\[\[([^\]|]+?)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, cible, lib) => {
       const brut = cible.replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim();
       const texte = lib || cible;
@@ -396,7 +454,7 @@
     s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?=[^*\w]|$)/g, '$1<em class="it">$2</em>');
     // Dés et compétences en doré, hors des balises
     s = s.split(/(<[^>]+>)/).map((p, i) => (i % 2 ? p : p.replace(RE_DE, '<span class="de">$1</span>'))).join('');
-    return s;
+    return s.replace(/\u0001(\d+)\u0001/g, (_, i) => `<button class="lien" data-a="image" data-k="${esc(images[i].cle)}">${esc(images[i].titre)}</button>`);
   }
 
   // Dans un bouton, un nom lié reste du texte : un bouton dans un bouton casse le cadre et répand la suite du texte dehors.
@@ -422,6 +480,12 @@
     croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
     persos: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
+    image: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L6 20"/></svg>',
+    agrandir: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ag"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>',
+    plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    moins: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+    entier: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 9h8v6H8z"/></svg>',
+    cote: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14"/></svg>',
     refaire: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5"/><path d="M3.5 4v5.5H9"/><path d="M4 13a8 8 0 0 0 14.3 4l2.2-2.5"/><path d="M20.5 20v-5.5H15"/></svg>',
     pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
@@ -543,6 +607,8 @@
     return but || presents ? `<div class="scene-but">${but}${presents}</div>` : '';
   }
 
+  // Toujours sous le doigt en haut du texte : rouvre la dernière image vue dans la scène
+  function boutonImages() { const n = imagesScene().length; return n ? `<button class="puce-som images" data-a="images">${I.image}${n > 1 ? 'Images · ' + n : 'Image'}</button>` : ''; }
   function rendreScene() {
     const et = G.etat; const sc = scene();
     const jouee = et.jouees.includes(sc.id);
@@ -559,7 +625,7 @@
       <div class="barre" data-barre>
         <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
         <div class="sep"></div>
-        <button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
+        ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
       ${rendreRappel(sc)}<div class="blocs">${corps}</div>
@@ -590,6 +656,7 @@
       case 'note':
         if (b.consigne) return `<p class="b-note consigne"><span class="oeil" role="img" aria-label="Consigne pour le MJ" title="Consigne pour le MJ">${I.oeil}</span>${inl(b.texte.replace(/^\(\s*/, '').replace(/\s*\)$/, ''))}</p>`;
         return `<p class="b-note">${inl(b.texte)}</p>`;
+      case 'image': return rendreImage(b);
       case 'puces':
         return `<ul class="b-puces">${b.items.map((x) => `<li class="n${x.niveau || 0}">${inl(x.texte)}</li>`).join('')}</ul>`;
       case 'secret': {
@@ -637,6 +704,84 @@
       default: return '';
     }
   }
+
+  // ---------- Images et plans ----------
+  const MJ_SEUL = `<small class="mj">${I.cadenas}MJ seulement</small>`;
+  function rendreImage(b) {
+    const im = G.images[b.cle];
+    if (!im && G.imagesLues) return `<div class="im absente"><span class="vide">${I.image}</span><span class="nom">${esc(b.titre)}<small>Cette image n'est pas sur l'appareil</small></span></div>`;
+    return `<button class="im" data-a="image" data-k="${esc(b.cle)}" aria-label="Agrandir : ${esc(b.titre)}${b.mj ? ', MJ seulement' : ''}">${im ? `<img src="${im.mini}" alt="" decoding="sync" draggable="false">` : '<span class="vide"></span>'}<span class="nom">${esc(b.titre)}${b.mj ? MJ_SEUL : ''}</span>${I.agrandir}</button>`;
+  }
+  // Le portrait d'un personnage : la première image de sa fiche, si elle n'est pas réservée au MJ
+  const portraitDe = (f) => { const b = estPerso(f) && f.blocs.find((x) => x.t === 'image'); return b && !b.mj && G.images[b.cle] ? b : null; };
+  const imagesScene = () => A.imagesDe(scene().blocs).filter((x) => G.images[x.cle]);
+  // Les images à parcourir autour de celle qui est ouverte : celles de la scène, sinon celles de la fiche ouverte
+  function autour(cle) {
+    const f = G.etat.fiche && fiche(G.etat.fiche); const la = (l) => l.some((x) => x.cle === cle);
+    const deFiche = f ? A.imagesDe(f.blocs).filter((x) => G.images[x.cle]) : [];
+    const l = [G.ui.imageFiche ? deFiche : [], imagesScene(), deFiche].find(la);
+    if (l) return l;
+    for (const x of G.ep.scenes.concat(Object.values(G.ep.fiches))) { const y = A.imagesDe(x.blocs).find((z) => z.cle === cle); if (y) return [y]; }
+    return [{ cle, titre: 'Image' }];
+  }
+  const infoImage = (cle) => autour(cle).find((x) => x.cle === cle);
+  const vue = (cle, ou) => `<div class="visu" data-vue="${ou}" data-k="${esc(cle)}"><img src="${G.images[cle].src}" alt="${esc(infoImage(cle).titre)}" draggable="false"></div>`;
+  // En grand : tout l'écran sauf le bandeau et le lecteur. Rien de la route ni du texte ne dépasse : l'écran peut se montrer aux joueurs.
+  function rendreGrand() {
+    const cle = G.ui.image;
+    if (!cle || !G.images[cle]) return '';
+    const l = autour(cle); const x = infoImage(cle);
+    const b = (a, ic, lib, plus) => `<button class="btn" data-a="${a}" ${plus || ''}>${ic}<span>${lib}</span></button>`;
+    return `<section class="gd" aria-label="Image agrandie">
+      <div class="gd-tete">${l.map((y) => `<button class="btn" data-a="image" data-k="${esc(y.cle)}" aria-pressed="${y.cle === cle}">${esc(y.titre)}</button>`).join('')}${x.mj ? MJ_SEUL : ''}</div>
+      <div class="gd-cm">${b('image-fermer', I.croix, 'Fermer')}${b('image-zoom', I.plus, 'Zoom', 'data-f="1.5"')}${b('image-zoom', I.moins, 'Recul', 'data-f="0.667"')}${b('image-zoom', I.entier, 'Entier', 'data-f="0"')}${b('image-cote', I.cote, 'À côté du texte')}</div>
+      ${vue(cle, 'grand')}</section>`;
+  }
+  function rendreImageCote(cle) {
+    return `<div class="im-cote">${infoImage(cle).mj ? MJ_SEUL : ''}${vue(cle, 'cote')}<button class="btn" data-a="image" data-k="${esc(cle)}">Agrandir</button></div>`;
+  }
+  // Un doigt déplace, deux doigts zooment, deux touchers rapprochés zooment ou reviennent. Chaque image garde sa position tant que l'appli est ouverte.
+  const vues = {};
+  function brancherVue(vu) {
+    const cle = vu.dataset.k; const im = G.images[cle]; const img = vu.firstElementChild; const r = im.l / im.h;
+    const W = vu.clientWidth; const H = vu.clientHeight;
+    const grand = vu.dataset.vue === 'grand';
+    const lecteur = $('#lecteur').getBoundingClientRect(); const cadre = vu.getBoundingClientRect();
+    const res = grand && lecteur.left < cadre.right && lecteur.top < cadre.bottom ? cadre.right - lecteur.left + 4 : 0; // place du lecteur
+    const lw = W - res - 16; const lh = H - 16; const w0 = Math.min(lw, lh * r); const cx = (W - res) / 2; const cy = H / 2;
+    const MAX = 6;
+    const e = vues[vu.dataset.vue + cle] = vues[vu.dataset.vue + cle] || { s: 1, x: 0, y: 0 }; // x, y : décalage du centre, en part de la largeur de départ
+    const poser = () => {
+      const w = w0 * e.s; const h = w / r; const mx = Math.max(0, (w - lw) / 2); const my = Math.max(0, (h - lh) / 2);
+      e.x = Math.max(-(mx + (mx ? res : 0)) / w0, Math.min(mx / w0, e.x)); e.y = Math.max(-my / w0, Math.min(my / w0, e.y));
+      img.style.width = w + 'px'; img.style.left = cx + e.x * w0 - w / 2 + 'px'; img.style.top = cy + e.y * w0 - h / 2 + 'px';
+      if (grand) document.querySelectorAll('.gd [data-f]').forEach((b) => { b.disabled = +b.dataset.f > 1 ? e.s >= MAX : e.s <= 1; });
+    };
+    const vers = (f, px, py) => { const s = Math.max(1, Math.min(MAX, e.s * f)); const q = s / e.s; const dx = (px - cx) / w0; const dy = (py - cy) / w0; e.x = dx + (e.x - dx) * q; e.y = dy + (e.y - dy) * q; e.s = s; poser(); };
+    vu.zoomer = (f) => { if (f) vers(f, cx, cy); else { e.s = 1; e.x = e.y = 0; poser(); } };
+    const doigts = new Map(); let bouge = 0; let dernier = 0;
+    const ici = (ev) => { const b = vu.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+    vu.onpointerdown = (ev) => { try { vu.setPointerCapture(ev.pointerId); } catch (x) {} bouge = doigts.size ? 99 : 0; doigts.set(ev.pointerId, ici(ev)); };
+    vu.onpointermove = (ev) => {
+      if (!doigts.has(ev.pointerId)) return;
+      const a = doigts.get(ev.pointerId); const b = ici(ev); const autre = [...doigts].find(([i]) => i !== ev.pointerId);
+      bouge += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (autre) {
+        const c = autre[1]; const d = (p) => Math.hypot(p[0] - c[0], p[1] - c[1]) || 1;
+        e.x += (b[0] - a[0]) / 2 / w0; e.y += (b[1] - a[1]) / 2 / w0; vers(d(b) / d(a), (b[0] + c[0]) / 2, (b[1] + c[1]) / 2);
+      } else { e.x += (b[0] - a[0]) / w0; e.y += (b[1] - a[1]) / w0; poser(); }
+      doigts.set(ev.pointerId, b);
+    };
+    vu.onpointerup = vu.onpointercancel = (ev) => {
+      doigts.delete(ev.pointerId);
+      if (doigts.size || bouge > 10 || ev.type === 'pointercancel') return;
+      const p = ici(ev); const t = Date.now();
+      if (t - dernier < 350) { dernier = 0; if (e.s > 1.05) vu.zoomer(0); else vers(2.5, p[0], p[1]); } else dernier = t;
+    };
+    vu.onwheel = (ev) => { ev.preventDefault(); const p = ici(ev); vers(ev.deltaY < 0 ? 1.2 : 1 / 1.2, p[0], p[1]); };
+    poser();
+  }
+  const brancherVues = () => document.querySelectorAll('.visu').forEach(brancherVue);
 
   function tableau(b, cle) {
     const et = G.etat;
@@ -1315,6 +1460,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   function rendreFiche() {
     const et = G.etat;
     const tabs = et.recents.filter((id) => fiche(id)).map((id) => `<button role="tab" data-a="fiche" data-id="${esc(id)}" aria-selected="${et.fiche === id}">${esc(fiche(id).nom)}</button>`).join('');
+    const cote = et.cote === 'image' && G.images[et.image] ? `<button role="tab" data-a="image-cote" data-k="${esc(et.image)}" aria-selected="${!et.fiche}">${esc(infoImage(et.image).titre)}</button>` : '';
     let corps = '';
     if (!et.fiche && et.cote === 'regles') return colonneRegles();
     if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
@@ -1322,13 +1468,15 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const f = fiche(et.fiche);
       const stats = [];
       if (f.combat.types.length && f.combat.force != null) stats.push(f.combat.types.map((t) => (t.nom ? t.nom + ' ' : '') + 'Force ' + t.force + (t.nombre > 1 ? ' (' + t.nombre + ')' : '')).join(' · ') + (f.combat.protection != null ? ' · protection ' + f.combat.protection : ''));
-      corps = `<div class="lbl">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
-        <h2 class="${clsMort(f.id)}">${esc(f.nom)}</h2>
+      const po = portraitDe(f);
+      const titre = `<div class="lbl">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
+        <h2 class="${clsMort(f.id)}">${esc(f.nom)}</h2>`;
+      corps = `${po ? `<div class="fiche-tete"><button class="portrait" data-a="image" data-k="${esc(po.cle)}" data-fiche="1" aria-label="Agrandir le portrait"><img src="${G.images[po.cle].mini}" alt="" decoding="sync" draggable="false"></button><div>${titre}</div></div>` : titre}
         ${estPerso(f) ? choixEtat(f.nom, f) : ''}
         ${f.accroche ? `<p class="accroche">${inl(f.accroche)}</p>` : ''}
         ${f.cles.map((k) => `<div class="cle ${k.secret ? 'secret' : ''}"><div class="lbl">${esc(k.label)}</div><div>${inl(k.valeur)}</div></div>`).join('')}
         ${stats.length ? `<div class="cle"><div class="lbl">Combat</div><div>${esc(stats.join(' '))}</div></div>` : ''}
-        <div class="blocs">${f.blocs.map((b, i) => bloc(b, 'f:' + f.id + ':' + i, { sc: null, n: 1000, som: [] })).join('')}</div>`;
+        <div class="blocs">${f.blocs.map((b, i) => b === po ? '' : bloc(b, 'f:' + f.id + ':' + i, { sc: null, n: 1000, som: [] })).join('')}</div>`;
     } else {
       const mode = et.cote;
       const titre = mode === 'persos' ? 'Fiches de la scène' : 'Dans cette scène';
@@ -1338,8 +1486,10 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <div data-resultats>${mode === 'chercher' ? chercher(et.requete) : resultats(scene().fiches)}</div>
         ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
-    return `${tabs ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}</div>` : ''}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>
-      <div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
+    const pied = `<div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
+    const onglets = tabs || cote ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
+    if (cote && !et.fiche) return onglets + rendreImageCote(et.image) + pied;
+    return `${onglets}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>${pied}`;
   }
   // ---------- Aide-mémoire : les règles, dans la colonne de « Chercher », pour garder la scène ou le combat sous les yeux ----------
   const ongletsChercher = (regles) => `<div class="ru-onglets" role="group" aria-label="Où chercher"><button data-a="chercher-episode" aria-pressed="${!regles}">Épisode</button><button data-a="regles" aria-pressed="${regles}">Règles</button></div>`;
@@ -1393,7 +1543,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   }
   // Sans accents ni majuscules, lettre pour lettre : les positions restent celles du texte affiché.
   const plat = (t) => Array.from(t, (c) => (c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() + c).slice(0, c.length)).join('').replace(/’/g, '\'');
-  const nu = (t) => String(t).normalize('NFC').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+  const nu = (t) => A.remplacerImages(t, (x) => x.titre).normalize('NFC').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
   function passages() {
     if (G.ep.passages) return G.ep.passages;
     const out = [];
@@ -1560,7 +1710,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     lect.classList.remove('cache-accueil');
     lect.style.bottom = '';
     const et = G.etat;
-    const aside = !!(et.fiche || et.cote);
+    if (et.cote === 'image' && !et.fiche && G.imagesLues && !G.images[et.image]) et.cote = null;
+    const aside = !!(et.fiche || (et.cote && (et.cote !== 'image' || G.images[et.image])));
     app.className = et.nuit ? 'nuit' : '';
     app.innerHTML = `<div class="seance ${aside ? 'avec-fiche' : ''} ${G.ui.voirRoute ? 'voir-route' : ''}">
       <nav class="route" aria-label="Route de l'épisode">${rendreRoute()}</nav>
@@ -1568,6 +1719,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       <div class="centre">${rendreScene()}${rendrePanneau()}</div>
       ${et.panneau === 'precedemment' && et.prec ? rendrePrecedemment() : ''}
       ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
+      ${rendreGrand()}
       <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
       <div data-volet>${rendreVolet()}</div>
     </div>`;
@@ -1579,7 +1731,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const cur = app.querySelector('.sc.encours');
     if (cur && nouveau) cur.scrollIntoView({ block: 'nearest' });
     if (focus === 'requete') { const i = $('#cherche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
-    surlignerSommaire(); montrerOnglet();
+    surlignerSommaire(); montrerOnglet(); brancherVues();
   }
   // Sur téléphone, les rubriques de la campagne défilent : celle qui est ouverte reste visible.
   function montrerOnglet() { const o = $('.fil-onglets [aria-pressed="true"]'); if (o) { const c = o.parentElement; c.scrollLeft = o.offsetLeft - c.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; } }
@@ -1667,13 +1819,14 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       localStorage.removeItem(K.paquet(id)); localStorage.removeItem(K.etat(id)); localStorage.removeItem(K.etat(id, true));
       ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
       if (localStorage.getItem(K.dernier) === id) localStorage.removeItem(K.dernier);
+      Im.oter(id).catch(() => {}); if (G.imagesDe === id) oublierImages();
       lireFil(); G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
     },
     dossier: (el) => { choisirDossier(el.dataset.cible); },
     'choisir-episode': (el) => { const m = G.message; tenter(async () => importerEpisode(m.notes, m.routes, m.routes[+el.dataset.i], m.o)); },
-    'garder-laissees': () => { const { id, aGarder } = G.message; tenter(async () => { const p = lireJ(K.paquet(id), null); p.notes = p.notes.concat(aGarder); annoncer(p, enregistrerPaquet(p), { complement: true, ajoutees: aGarder.length }); }); },
-    sauvegarder: () => {
-      const texte = 'Sauvegarde « ' + sauvegarder() + ' » envoyée dans les téléchargements de l\'appareil. Copie-la ailleurs, sur ton PC ou ton Drive. Elle contient tes secrets : ne la partage pas.';
+    'garder-laissees': () => { const { id, aGarder, images } = G.message; tenter(async () => { const p = lireJ(K.paquet(id), null); p.notes = p.notes.concat(aGarder); const im = await prendreImages(p, images || []); const ep = enregistrerPaquet(p); await rangerImages(ep); annoncer(p, ep, { complement: true, ajoutees: aGarder.length, im }); }); },
+    sauvegarder: async () => {
+      const texte = await sauvegarder();
       if (G.ecran === 'accueil') G.message = { type: 'ok', texte }; else G.ui.sauve = texte;
       rendre();
     },
@@ -1717,8 +1870,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         cles.forEach((k) => localStorage.removeItem(MEM + k.slice(Canal.neutre.length)));
         G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine. Rien n\'a été copié.' }; rendre(); return;
       }
-      try { sessionStorage.setItem(MEM + 'message', 'Données du site de dev copiées ici.'); } catch (e) {}
-      location.replace(location.pathname);
+      const finir = (plus) => { try { sessionStorage.setItem(MEM + 'message', 'Données du site de dev copiées ici.' + plus); } catch (e) {} location.replace(location.pathname); };
+      Im.copier(Canal.neutre, MEM).then(() => finir(''), () => finir(' Les images n\'ont pas pu être copiées : importe à nouveau le dossier.'));
     },
     campagne: () => { G.ecran = 'campagne'; G.message = null; G.suppr = null; rendre(); },
     'camp-indice': (el) => faire((et) => { basculerIndice(et, el.dataset.k); basculerRegle(el.dataset.k); }),
@@ -1822,6 +1975,18 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }),
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
     panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; if (et.panneau === 'experience') { et.fiche = null; et.cote = null; } if (et.panneau === 'bilan') reponsesExp(et); }, { hist: false }); },
+    image: (el) => {
+      const cle = el.dataset.k;
+      if (!G.images[cle]) return;
+      if (!G.ui.image) G.ui.imageFiche = !!el.closest('.fiche-corps');
+      G.ui.image = cle; G.ui.tiroir = false; G.ui.voirRoute = false;
+      if (!G.ui.imageFiche) (G.ui.vuesDe = G.ui.vuesDe || {})[scene().id] = cle;
+      rendre();
+    },
+    images: () => { const l = imagesScene(); const der = (G.ui.vuesDe || {})[scene().id]; ACT.image({ dataset: { k: l.some((x) => x.cle === der) ? der : l[0].cle }, closest: () => null }); },
+    'image-fermer': () => { G.ui.image = null; rendre(); },
+    'image-zoom': (el) => { const v = $('.gd .visu'); if (v) v.zoomer(+el.dataset.f); },
+    'image-cote': (el) => { const cle = el.dataset.k || G.ui.image; G.ui.image = null; faire((et) => { et.fiche = null; et.cote = 'image'; et.image = cle; }, { hist: false }); },
     fiche: (el) => ouvrirFiche(el.dataset.id),
     // Sans section demandée, on retrouve la dernière. Depuis le combat, le même bouton referme.
     regles: (el) => {
@@ -1970,6 +2135,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'file')) return;
     if (el.tagName === 'INPUT' && el.type === 'file') return;
     const f = ACT[el.dataset.a];
+    // Sous une image agrandie, un outil du bandeau referme d'abord l'image ; la musique et les ambiances la laissent.
+    if (G.ui.image && /^(outil|tiroir)$/.test(el.dataset.a)) { G.ui.image = null; if (el.getAttribute('aria-pressed') === 'true') { rendre(); return; } }
     if (f) { if (el.tagName === 'LABEL') return; f(el, ev); }
   });
   document.addEventListener('pointerdown', (ev) => {
@@ -2004,7 +2171,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }
   });
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && G.ui.volet) ouvrirVolet(false);
+    if (ev.key === 'Escape' && G.ui.volet) ouvrirVolet(false); else if (ev.key === 'Escape' && G.ui.image) ACT['image-fermer']();
     if (ev.key !== 'Enter' || !ev.target.dataset) return;
     const a = ev.target.dataset.a;
     if (a === 'pnj-qui') ev.target.blur();
@@ -2023,6 +2190,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     clearTimeout(minuterieDefil);
     minuterieDefil = setTimeout(() => { if (G.etat) { G.etat.defil[scene().id] = Math.round(el.scrollTop); sauver(); } }, 400);
   }, true);
+  window.addEventListener('resize', brancherVues);
   window.addEventListener('pagehide', sauver);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
   window.addEventListener('online', () => rendre());
