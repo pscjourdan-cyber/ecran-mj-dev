@@ -256,9 +256,6 @@ em.it { font-style: italic; }
 .ajout { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ajout select, .ajout input, .champ { min-height: 56px; border-radius: 12px; border: 1px solid #4a3f33; background: var(--bouton); color: var(--texte); font-size: 18px; padding: 0 12px; }
 .champ { width: 100%; }
-.ligne-choix { min-height: 60px; width: 100%; border-radius: 12px; display: flex; align-items: center; gap: 12px; padding: 6px 10px; text-align: left; border: 1px solid var(--trait); background: var(--carte); font-size: 18px; }
-.ligne-choix .n { width: 44px; height: 44px; flex: none; border-radius: 10px; background: var(--trait2); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; }
-.ligne-choix[aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond2); color: var(--or-clair); }
 .journal { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
 .jl { display: grid; grid-template-columns: 56px 120px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 10px 12px; border-radius: 10px; font-size: 17px; background: var(--carte); border: 1px solid var(--trait); }
 .jl.Note { background: var(--bleu-fond); border-color: var(--bleu-trait); } .jl.Mort { background: var(--rouge-fond); border-color: #6a3030; }
@@ -531,6 +528,35 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
   .vo-cote { display: none; } .vo-cote.ouvert { display: block; grid-column: 1; grid-row: 1; z-index: 4; margin: 0 !important; background: var(--fond); } .vo-nom .btn.tel { display: inline-flex; } .vo-nom .btn { min-width: 44px; padding: 0 9px; }
   .vo-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vo-grille .btn { font-size: 15px; } .vo-etats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vo-res { grid-template-columns: repeat(5, minmax(0, 1fr)); } .vo-res span { grid-column: 1 / -1; }
   .vo-fin { max-width: none; grid-template-rows: minmax(0, 1fr) 218px; } .vo-table { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vo-table > span { display: none; } .vo-table .n { grid-column: 1 / -1; margin-top: 6px; } .vo-table .c { flex-direction: column; align-items: stretch; text-align: center; padding: 6px; }
+}
+
+/* ---------- Rencontres : toute la table, puis la rencontre à sa place, au-dessus du lecteur YouTube ---------- */
+.panneau.rencontre { padding: 0 12px; display: flex; flex-direction: column; }
+.re-tete { flex: none; min-height: 64px; display: flex; align-items: center; gap: 8px; } .re-tete .btn, .re-tete .champ { flex: none; width: auto; min-height: 48px; font-size: 17px; font-weight: 700; white-space: nowrap; } .re-tete h2 { flex: 1; min-width: 0; margin: 0; font-size: 21px; text-align: center; }
+.re-tete .champ { max-width: 260px; text-overflow: ellipsis; } .re-tete .on { border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
+.re-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 212px; gap: 0 10px; padding-top: 4px; }
+.re-table > .defile { display: flex; flex-direction: column; gap: 5px; min-height: 0; } .re-table > :first-child { grid-row: 1 / 3; padding-bottom: 10px; }
+.re-ligne { flex: none; min-height: 47px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 3px 10px 3px 4px; border-radius: 10px; border: 1px solid var(--trait); background: var(--carte); font-size: 19px; font-weight: 700; text-align: left; }
+.re-ligne .n { flex: none; min-width: 40px; height: 38px; padding: 0 6px; border-radius: 8px; background: var(--trait2); color: var(--or-clair); font-size: 20px; display: flex; align-items: center; justify-content: center; } .re-ligne .t { flex: 1; min-width: 0; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .re-ligne small { flex: none; font-size: 15px; font-weight: 400; }
+.re-ligne svg, .re-aide svg { width: 20px; height: 20px; flex: none; color: #e58a80; vertical-align: -4px; } .re-ligne.tiree { background: transparent; border-style: dashed; } .tiree .t { color: var(--doux); font-weight: 400; } .tiree small { color: #ffd9ad; }
+.re-aide { grid-column: 2; grid-row: 2; align-self: end; width: calc(100% - 212px); padding-bottom: 14px; } .panneau .re-aide p { margin: 3px 0 0; font-size: 16px; line-height: 1.3; color: var(--doux); }
+.re-carte { grid-template-columns: 410px minmax(0, 1fr); gap: 0 14px; }
+.re-texte { grid-column: 1 / -1; grid-row: 1; border: 1px solid var(--trait); border-radius: 14px; background: var(--panneau); padding: 12px 16px; } .panneau .re-texte h3 { margin: 0 0 8px; font-size: 25px; line-height: 1.12; color: #f3e6c6; } .re-texte h3 span:first-child { color: var(--or); margin-right: 6px; } .panneau .re-texte p { margin: 0 0 10px; font-size: 19px; line-height: 1.38; } .re-texte p b { color: var(--or-clair); }
+.panneau .re-texte .lire { font-family: var(--lire); font-style: italic; font-size: 22px; color: #f0e4c8; border: 1px solid #6b5a34; border-radius: 10px; background: var(--or-fond2); padding: 9px 14px; } .panneau .re-texte .petit { font-size: 16px; }
+.re-texte.vide { display: flex; flex-direction: column; justify-content: center; text-align: center; } .re-texte.vide p { color: var(--doux); }
+.re-deja { border-radius: 12px; background: var(--orange-fond); border: 1px solid var(--orange); color: #ffd9ad; padding: 9px 12px; margin-bottom: 10px; font-size: 18px; } .re-deja > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; } .re-deja .btn { flex-direction: column; gap: 0; min-height: 58px; padding: 3px 4px; font-weight: 700; line-height: 1.15; } .re-deja small { font-size: 14px; font-weight: 400; }
+.re-fait { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 14px; border-radius: 12px; background: #16201a; border: 1px solid #3e5636; color: #cfe8c4; } .re-fait span { flex: 1; } .re-fait .btn { min-height: 46px; }
+.re-garde { grid-column: 2; grid-row: 2; width: calc(100% - 212px); margin: 10px 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--bleu-trait); background: var(--bleu-fond); color: var(--bleu-clair); overflow-y: auto; } .panneau .re-garde p { margin: 2px 0 10px; line-height: 1.3; } .re-garde .duo { gap: 8px; flex-wrap: nowrap; } .re-garde .duo .btn { flex: 1; min-width: 0; padding: 0; } .re-garde .btn { min-height: 52px; font-weight: 700; }
+.re-bas { grid-column: 1; grid-row: 2; align-self: end; display: flex; gap: 8px; padding-bottom: 12px; } .re-bas .btn { flex: 1; min-width: 0; min-height: 66px; padding: 4px 10px; font-size: 19px; font-weight: 700; line-height: 1.15; } .re-bas .sec { flex: 0 0 126px; font-size: 17px; } .re-bas small { display: block; font-size: 15px; font-weight: 400; }
+/* Fiche ouverte : le lecteur est sur elle, la rencontre prend toute la hauteur. */
+.avec-fiche .re-carte { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .avec-fiche .re-garde, .avec-fiche .re-aide { width: auto; } .avec-fiche .re-tete h2 { font-size: 17px; } .avec-fiche .re-bas { flex-direction: column-reverse; } .avec-fiche .re-bas .sec { flex: 1; }
+@media (max-width: 1100px) and (min-width: 1000px) { .re-carte { grid-template-columns: 300px minmax(0, 1fr); } .re-garde { padding: 8px 12px; } .panneau .re-garde p { font-size: 16px; margin-bottom: 6px; } .re-garde .btn { min-height: 46px; } .re-bas .sec { flex-basis: 104px; font-size: 16px; } }
+/* Téléphone : une seule colonne, les boutons à gauche du lecteur, la garde avant le texte. */
+@media (max-width: 999px) {
+  .re-tete { flex-wrap: wrap; padding: 6px 0; } .re-tete h2 { font-size: 17px; } .re-tete .champ { flex: 1 1 100%; max-width: none; }
+  .re-corps, .avec-fiche .re-carte { grid-template-columns: minmax(0, 1fr); }
+  .re-table { display: block; overflow-y: auto; margin-bottom: 218px; } .re-table > .defile { overflow: visible; } .re-table > :first-child { padding-bottom: 5px; } .re-aide { width: auto; }
+  .re-carte { grid-template-rows: auto minmax(0, 1fr) 218px; } .re-garde, .avec-fiche .re-garde { grid-column: 1; grid-row: 1; width: auto; margin: 0 0 8px; } .re-texte { grid-row: 2; } .re-bas { grid-row: 3; flex-direction: column-reverse; width: calc(100% - 208px); } .re-bas .btn, .re-bas .sec { flex: none; min-height: 60px; font-size: 17px; }
 }
 
 /* ---------- Aide-mémoire, dans la colonne de droite ---------- */
