@@ -395,7 +395,7 @@
   };
 
   // ---------- Une fiche (PNJ, créature, groupe, lieu, objet) ----------
-  const CLES = ['Voix', 'Veut', 'Cache', 'Levier', 'Sait', 'Ignore', 'Craint', 'Aime'];
+  const CLES = ['Voix', 'Veut', 'Cache', 'Levier', 'Sait', 'Ignore', 'Craint', 'Aime', 'Visages', 'En vrai', 'Signe', 'Prochain geste', 'Horloge'];
   A.fiche = function (chemin, texte) {
     const { meta, corps } = A.entete(texte);
     const lignes = corps.split('\n');
@@ -415,7 +415,7 @@
         if (pm && !CLES.some((c) => norm(c) === norm(pm[1]))) { prefixe = pm[1].trim(); reste = t.slice(pm[0].length); }
         reste.split(/\s·\s(?=\*\*)/).forEach((morceau) => {
           const mm = morceau.match(/^\*\*([^*]+)\*\*\s*:\s*(.*)$/);
-          if (mm) cles.push({ label: (prefixe ? prefixe + ' · ' : '') + mm[1].trim(), cle: norm(mm[1]), valeur: mm[2].trim().replace(/\.$/, ''), secret: /cache/i.test(mm[1]) || undefined });
+          if (mm) cles.push({ label: (prefixe ? prefixe + ' · ' : '') + mm[1].trim(), cle: norm(mm[1]), valeur: mm[2].trim().replace(/\.$/, ''), secret: /cache|en vrai/i.test(mm[1]) || undefined });
         });
         return;
       }
