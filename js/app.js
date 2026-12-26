@@ -12,7 +12,7 @@
   const F = window.Fil;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.19.0';
+  const VERSION = '1.20.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -292,7 +292,7 @@
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
   // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => F.concerne(n) || A.estIncidents(n.chemin, A.typeNote(n)) || /rencontre|boite aux lettres/.test(A.typeNote(n)) || /^rencontres?\b|table de rencontres/i.test(A.base(n.chemin));
+  const sansCitation = (n) => F.concerne(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = idEpisode(nom);
@@ -336,7 +336,7 @@
     const libres = reste.filter((n) => !voulues.includes(n));
     const ailleurs = (n) => routes.some((r) => dansDossier(n, dossierDe(r))); // rangée dans le dossier d'un autre épisode
     const toujours = libres.filter((n) => sansCitation(n) && !ailleurs(n));
-    const citees = A.citees(semences, libres);
+    const citees = A.citees(semences.concat(toujours.filter((n) => A.estRencontres(n.chemin, A.typeNote(n)))), libres); // les adversaires des tables viennent avec elles
     const prises = [];
     const prendre = (n) => { if (!prises.some((x) => memeNote(x, n))) prises.push(n); };
     voulues.forEach(prendre);
@@ -809,6 +809,7 @@
     const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : p === 'experience' || p === 'bilan' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="journal">‹ Journal</button><h2>Fin de séance</h2>${onglet('experience', 'Expérience')}${onglet('bilan', 'Bilan')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
     const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), experience: panneauExperience, bilan: panneauBilan, verifier: panneauVerifier }[p];
     if (p === 'voyage') return `<section class="panneau voyage">${ecranVoyage()}</section>`;
+    if (p === 'rencontre' && G.ep.tables.length) return `<section class="panneau rencontre">${ecranRencontre()}</section>`;
     if (p === 'combat' && G.etat.combat) return `<section class="panneau combat">${ecranCombat()}</section>`;
     return `<section class="panneau defile p-${p}" data-garde="panneau:${p}">${corps ? corps(retour) : retour}</section>`;
   }
@@ -968,19 +969,67 @@
     const ep = tables.filter((t) => t.episode && A.norm(t.episode).includes(A.norm(G.ep.episode).replace(/^episode\s*/, '')));
     return { ep, terrain: tables.filter((t) => !ep.includes(t)) };
   }
+  // La table de l'épisode d'abord, sinon celle du terrain où marche le groupe, sinon la première ; null : ce terrain n'a pas de table.
+  function tableRencontre() {
+    const r = G.etat.rencontre; const { ep, terrain } = tablesRencontre(); const toutes = ep.concat(terrain);
+    const choisie = toutes.find((t) => t.id === r.table); if (choisie) return choisie;
+    if (ep.length) return ep[0];
+    const ici = terrain.find((t) => V.terrainDe(t.terrain) === G.camp.voyage.terrain);
+    return ici || (r.voyage ? null : terrain[0] || null);
+  }
+  const cleRencontre = (l) => A.norm(sansMarques(l.titre));
+  const dejaTiree = (l) => (l.rien ? null : G.camp.rencontres[cleRencontre(l)]);
   function panneauRencontre(retour) {
-    const et = G.etat;
-    const { ep, terrain } = tablesRencontre();
-    const dispo = ep.concat(terrain);
-    if (!dispo.length) return retour + `<h2>Rencontre aléatoire</h2><p>Cet épisode n'a pas de table de rencontres, ni de table de terrain dans le paquet.</p><p class="petit">Pour en avoir une : une note avec un tableau d6 (colonne 1 = le dé) et, pour un combat, « 2 × [[Fiche]] » dans la ligne.</p><div class="encadre">${choixAdversaires('combat-creer')}</div>`;
-    const tid = et.rencontre.table && dispo.some((t) => t.id === et.rencontre.table) ? et.rencontre.table : dispo[0].id;
-    const t = dispo.find((x) => x.id === tid);
-    const sel = et.rencontre.choix != null ? t.lignes[et.rencontre.choix] : null;
-    return retour + `<h2>Rencontre aléatoire</h2>
-      <div class="onglets">${dispo.map((x) => `<button data-a="r-table" data-id="${esc(x.id)}" aria-pressed="${x.id === tid}">${ep.includes(x) ? 'Épisode · ' : 'Terrain · '}${esc(x.nom)}</button>`).join('')}</div>
-      <div class="petit" style="margin-bottom:8px">Lance le dé, puis touche le résultat.</div>
-      <div style="display:flex;flex-direction:column;gap:8px">${t.lignes.map((l, i) => `<button class="ligne-choix" data-a="r-choix" data-i="${i}" aria-pressed="${et.rencontre.choix === i}"><span class="n">${esc(l.de)}</span><span>${inlSansLien(l.texte)}</span></button>`).join('')}</div>
-      ${sel && sel.groupes.length ? `<button class="b-combat" style="width:100%;margin-top:14px" data-a="r-combat">${I.epee}<span>Ouvrir le combat<span>${esc(sel.groupes.map((g) => g.nombre + ' × ' + g.fiche).join(', '))}</span></span></button>` : ''}`;
+    return retour + `<h2>Rencontre aléatoire</h2><p>Cet épisode n'a pas de table de rencontres, ni de table de terrain.</p><p class="petit">Pour en avoir : une note « Rencontres par terrain » avec un titre par terrain, et dessous un tableau (D66, Rencontre, À lire, Pour toi, Combat). Range-la dans ton coffre et réimporte l'épisode.</p><div class="encadre">${choixAdversaires('combat-creer')}</div>`;
+  }
+  // Toute la table à l'écran, puis la rencontre touchée à sa place, au-dessus du lecteur YouTube.
+  function ecranRencontre() {
+    const r = G.etat.rencontre; const { ep, terrain } = tablesRencontre(); const t = tableRencontre();
+    const l = t && r.choix != null ? t.lignes[r.choix] : null;
+    const option = (x) => `<option value="${esc(x.id)}" ${x === t ? 'selected' : ''}>${esc(x.nom)}</option>`;
+    const tete = `<div class="re-tete">${l ? '<button class="btn" data-a="r-table-voir">‹ Table</button>' : r.voyage ? '<button class="btn" data-a="panneau" data-p="voyage">‹ Voyage</button>' : '<button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>'}
+      <h2>${r.voyage ? 'Jour ' + G.camp.voyage.jour + ', ' + V.QUARTS[G.camp.voyage.q].toLowerCase() : 'Rencontre'}</h2>
+      ${ep.length ? `<button class="btn" data-a="r-episode" aria-pressed="${ep.includes(t)}">Épisode</button>` : ''}
+      ${terrain.length || ep.length > 1 ? `<select class="champ ${t && !ep.includes(t) ? 'on' : ''}" data-a="r-table" aria-label="Table de rencontres">${!t || ep.includes(t) ? '<option value="">Terrain…</option>' : ''}${terrain.map(option).join('')}${ep.length > 1 ? `<optgroup label="Épisode">${ep.map(option).join('')}</optgroup>` : ''}</select>` : ''}</div>`;
+    if (!t) return tete + `<div class="encadre"><p>Pas de table pour ce terrain : ${esc(V.TERRAINS[G.camp.voyage.terrain][0])}.</p><p class="petit">Choisis-en une autre en haut, ou complète ta note « Rencontres par terrain » et réimporte l'épisode.</p></div>`;
+    return tete + (l ? carteRencontre(l) : listeRencontres(t));
+  }
+  function listeRencontres(t) {
+    const rang = (l, i) => { const d = dejaTiree(l); return `<button class="re-ligne ${d ? 'tiree' : ''}" data-a="r-choix" data-i="${i}"><span class="n">${esc(l.de)}</span><span class="t">${esc(sansMarques(l.titre))}</span>${d ? `<small>${esc(d.q)} ✓</small>` : ''}${l.groupes.length ? I.epee : ''}</button>`; };
+    const rangs = t.lignes.map(rang); const m = rangs.length > 8 ? Math.ceil((rangs.length + 3) / 2) : rangs.length;
+    const max = Math.max(...(t.lignes.flatMap((l) => l.de.match(/\d+/g) || []).map(Number)));
+    return `<div class="re-corps re-table"><div class="defile" data-garde="re-gauche">${rangs.slice(0, m).join('')}</div><div class="defile" data-garde="re-droite">${rangs.slice(m).join('')}</div>
+      <div class="re-aide"><p>Lance un D${max}, puis touche la ligne.</p><p>Pointillés et ✓ : déjà tirée.</p>${t.lignes.some((l) => l.groupes.length) ? `<p>${I.epee} Combat possible.</p>` : ''}${t.vides ? `<p>${pl(t.vides, 'ligne')} encore ${t.vides > 1 ? 'vides' : 'vide'} dans ta note.</p>` : ''}</div></div>`;
+  }
+  const nomGroupe = (g) => { const f = G.ep.index[A.norm(g.fiche)]; return g.nombre + ' × ' + (f ? fiche(f).nom : g.fiche); };
+  function carteRencontre(l) {
+    const r = G.etat.rencontre; const deja = !r.note && dejaTiree(l); const retour = r.voyage ? ['voyage', 'Retour au voyage'] : ['scene', 'Retour à la scène'];
+    const sortir = `<button class="btn or" data-a="panneau" data-p="${retour[0]}">${retour[1]} ›</button>`;
+    if (l.rien) return `<div class="re-corps re-carte"><div class="re-texte vide"><h3>${esc(sansMarques(l.titre))}</h3>${l.lire || l.note ? `<p>${inl(l.lire || l.note)}</p>` : '<p>Le temps passe sans rencontre.</p>'}</div><div class="re-bas">${sortir}</div></div>`;
+    const absents = l.groupes.filter((g) => !G.ep.index[A.norm(g.fiche)]);
+    const bloque = deja && !r.suite ? 'disabled' : '';
+    const g = r.voyage ? V.qui(G.camp.voyage, G.etat.pj, 'garder')[0] : null;
+    const garde = !l.groupes.length ? '' : `<div class="re-garde">${r.garde ? `<b>${r.garde === 'ok' ? 'Danger vu à temps.' : 'Personne n\'a rien vu.'}</b><p>${esc(r.garde === 'ok' ? V.REUSSI.garder.replace(/^[^:]*: l/, 'L') : V.RATE.garder)}</p><button class="btn" data-a="r-garde" data-v="">Changer</button>`
+      : r.voyage && !g ? `<b>Personne ne monte la garde</b><p>${esc(V.RATE.garder)}</p>`
+        : `<b>${g ? esc(g) + ' monte la garde' : 'Quelqu\'un monte la garde ?'}</b><p>Perception, avant de lire le texte.</p><div class="duo"><button class="btn vert" data-a="r-garde" data-v="ok">Réussi</button><button class="btn rouge" data-a="r-garde" data-v="non">Raté</button></div>`}</div>`;
+    const choix = [['suite', 'La suite', 'les mêmes reviennent'], ['variante', 'Une variante', 'même idée, autre visage']].map(([k, a, b]) => `<button class="btn" data-a="r-suite" data-v="${k}" aria-pressed="${r.suite === k}">${a}<small>${b}</small></button>`).join('');
+    const combat = !l.groupes.length || absents.length === l.groupes.length ? '' : G.etat.combat
+      ? '<button class="btn rouge" data-a="panneau" data-p="combat"><span>Combat en cours<small>finis-le d\'abord</small></span></button>'
+      : `<button class="btn rouge" data-a="r-combat" ${bloque}><span>Ouvrir le combat<small>${esc(l.groupes.filter((x) => !absents.includes(x)).map(nomGroupe).join(', '))}</small></span></button>`;
+    return `<div class="re-corps re-carte">${garde}<div class="re-texte defile" data-garde="re-texte">
+      ${r.note ? `<div class="re-fait"><span>${esc(r.note.t)}</span><button class="btn" data-a="r-annuler">Annuler</button></div>` : deja ? `<div class="re-deja"><b>Déjà tirée</b> : ${esc(deja.q + ', ' + deja.o)}.<div>${choix}<button class="btn" data-a="r-table-voir">Relancer<small>on oublie ce jet</small></button></div></div>` : ''}
+      <h3><span>${esc(l.de)}</span> ${inl(l.titre)}</h3>${l.lire ? `<p class="lire">${inl(l.lire)}</p>` : ''}${l.note ? `<p><b>Pour toi</b> : ${inl(l.note)}</p>` : ''}${absents.length ? `<p class="petit">Fiche absente de l'épisode : ${esc(absents.map((x) => x.fiche).join(', '))}.</p>` : ''}</div>
+      <div class="re-bas">${r.note ? sortir : (combat ? `<button class="btn sec" data-a="r-jouer" ${bloque}>On la joue sans combat</button>${combat}` : `<button class="btn or" data-a="r-jouer" ${bloque}>On la joue ›</button>`)}</div></div>`;
+  }
+  // Jouée : marquée tirée pour toute la campagne, et notée au journal. « Relancer » ne marque rien.
+  function jouerRencontre(et, combat) {
+    const r = et.rencontre; const t = tableRencontre(); const l = t.lignes[r.choix]; const k = cleRencontre(l); const avant = G.camp.rencontres[k] || null;
+    if (avant && !r.suite) return false;
+    const cle = 'rencontre:' + Date.now(); const jour = new Date();
+    G.camp.rencontres[k] = { q: r.voyage ? 'jour ' + G.camp.voyage.jour : jour.getDate() + '/' + String(jour.getMonth() + 1).padStart(2, '0'), o: t.nom };
+    noter('Rencontre', t.nom + ' · ' + sansMarques(l.titre) + (avant ? ' (' + (r.suite === 'suite' ? 'la suite' : 'variante') + ')' : '') + (combat ? ' · combat' : ''), cle);
+    r.note = { k, cle, avant, t: combat ? 'Combat ouvert, rencontre notée au journal.' : 'Notée au journal.' };
+    return l;
   }
 
   // ---------- Voyage : à gauche le groupe et « Quart suivant », à droite le PJ choisi, au-dessus du lecteur YouTube ----------
@@ -1132,7 +1181,7 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], groupe: [] }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [] }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1955,7 +2004,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         if (p === 'persos' || p === 'chercher') { const ouvert = !et.fiche && (et.cote === p || (p === 'chercher' && et.cote === 'regles')); et.fiche = null; et.cote = ouvert ? null : p; return; }
         if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) { et.combat = nouveauCombat(b.groupes, b.consignes); donnerCartes(et); } }
         et.panneau = et.panneau === p || (p === 'journal' && et.panneau === 'campagne') ? 'scene' : p;
-        if (p === 'rencontre') et.rencontre.voyage = false;
+        if (p === 'rencontre') et.rencontre = et.rencontre.note ? { table: et.rencontre.table, choix: null } : Object.assign({}, et.rencontre, { voyage: false }); // la dernière est jouée : on repart de la table
         if (et.panneau === 'combat' || et.panneau === 'voyage') { et.fiche = null; et.cote = null; }
         if (et.panneau === 'voyage') G.ui.voy.ouvert = false;
         if (window.innerWidth < 1000) { et.fiche = null; et.cote = null; }
@@ -2083,15 +2132,22 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'vo-jour-suivant': () => faireVoyage((v, noms) => { V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); }),
     'vo-rencontre': () => faire((et) => {
       const v = G.camp.voyage; if (!v.tirages.includes(v.q)) v.tirages.push(v.q);
-      const { ep, terrain } = tablesRencontre(); const t = !ep.length && terrain.find((x) => A.norm(x.terrain || x.nom).includes(A.norm(V.TERRAINS[v.terrain][0])));
-      et.panneau = 'rencontre'; et.rencontre = { table: t ? t.id : et.rencontre.table, choix: null, voyage: true };
+      et.panneau = 'rencontre'; et.fiche = null; et.cote = null; et.rencontre = { table: null, choix: null, voyage: true };
     }),
-    'r-table': (el) => faire((et) => { et.rencontre = { table: el.dataset.id, choix: null, voyage: et.rencontre.voyage }; }, { hist: false }),
-    'r-choix': (el) => faire((et) => { et.rencontre.choix = +el.dataset.i; }, { hist: false }),
+    'r-choix': (el) => faire((et) => { et.rencontre = { table: tableRencontre().id, choix: +el.dataset.i, voyage: et.rencontre.voyage }; }, { hist: false }),
+    'r-table-voir': () => faire((et) => { et.rencontre = { table: et.rencontre.table, choix: null, voyage: et.rencontre.voyage }; }, { hist: false }),
+    'r-episode': () => faire((et) => { et.rencontre = { table: tablesRencontre().ep[0].id, choix: null, voyage: et.rencontre.voyage }; }, { hist: false }),
+    'r-garde': (el) => faire((et) => { et.rencontre.garde = el.dataset.v || null; }, { hist: false }),
+    'r-suite': (el) => faire((et) => { et.rencontre.suite = el.dataset.v; }, { hist: false }),
+    'r-jouer': () => faire((et) => { jouerRencontre(et); }),
+    'r-annuler': () => faire((et) => {
+      const { k, cle, avant } = et.rencontre.note; et.rencontre.note = null; et.journal = et.journal.filter((l) => l.cle !== cle);
+      if (avant) G.camp.rencontres[k] = avant; else delete G.camp.rencontres[k];
+    }),
     'r-combat': () => faire((et) => {
-      const tables = G.ep.tables; const t = tables.find((x) => x.id === et.rencontre.table) || tables[0]; const l = t.lignes[et.rencontre.choix];
+      const l = jouerRencontre(et, true); if (!l) return;
       const groupes = l.groupes.map((g) => ({ fiche: G.ep.index[A.norm(g.fiche)], nombre: g.nombre })).filter((g) => g.fiche);
-      ouvrirCombat(et, nouveauCombat(groupes)); noter('Rencontre', t.nom + ' · ' + l.texte);
+      ouvrirCombat(et, nouveauCombat(groupes));
     }),
     'ajouter-note': () => { const i = $('#note-rapide'); const v = i && i.value.trim(); if (!v) return; faire(() => noter('Note', v)); const j = $('#note-rapide'); if (j) j.focus(); },
     xp: (el) => faire((et) => { X.basculer(reponsesExp(et), journalExp(seanceExp()), el.dataset.q, el.dataset.n); }),
@@ -2148,6 +2204,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (!el.dataset) return;
     if (/^importer/.test(el.dataset.a || '') && el.files && el.files.length) { importer(el.files, el.dataset.cible); el.value = ''; }
     if (el.dataset.a === 'vo-saison') faireVoyage((v) => { v.saison = +el.value; });
+    if (el.dataset.a === 'r-table' && el.value) faire((et) => { et.rencontre = { table: el.value, choix: null, voyage: et.rencontre.voyage }; }, { hist: false });
     if (el.dataset.a === 'vo-terrain') faireVoyage((v) => { v.terrain = el.value; });
     if (el.dataset.a === 'vo-jour') faireVoyage((v) => { v.jour = Math.max(1, Math.min(9999, parseInt(el.value, 10) || v.jour)); });
     if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); }, { hist: false });

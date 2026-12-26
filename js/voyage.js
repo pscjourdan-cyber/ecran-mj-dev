@@ -136,10 +136,17 @@
   }
   function regler(p, k, d) { p[k] = d; if (d) etat(p, k === 'no' ? 'Affamé' : 'Assoiffé', false); }
 
+  // Le terrain nommé dans un texte (« Rencontres en forêt dense » : dense) ; le nom le plus long gagne. null : aucun.
+  const simple = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function terrainDe(texte) {
+    const noms = Object.keys(TERRAINS).flatMap((k) => simple(TERRAINS[k][0]).split(', ').map((n) => [k, n.replace(/s$/, '')])).sort((a, b) => b[1].length - a[1].length);
+    const t = noms.find(([, n]) => simple(texte).includes(n)); return t ? t[0] : null;
+  }
+
   // Une ligne de table pour un résultat : « 11-13 », « 11 à 13 » ou « 4 ».
   function ligne(table, d) {
     return table.lignes.find((l) => { const n = (String(l.de).match(/\d+/g) || []).map(Number); return n.length && d >= n[0] && d <= (n[1] || n[0]); }) || null;
   }
 
-  racine.Voyage = { QUARTS, SAISONS, TERRAINS, ACTIVITES, TOUS, TABLES, DES, ETATS, PAR_JOUR, REUSSI, RATE, neuf, completer, clair, surEau, avance, hexagones, jet, pourquoiPasDeJet, bilan, nomActivite, campeur, qui, enMarche, signe, choisir, tous, etat, suivant, baisse, nouveauJour, regler, ligne };
+  racine.Voyage = { QUARTS, SAISONS, TERRAINS, ACTIVITES, TOUS, TABLES, DES, ETATS, PAR_JOUR, REUSSI, RATE, neuf, completer, clair, surEau, avance, hexagones, jet, pourquoiPasDeJet, bilan, nomActivite, campeur, qui, enMarche, signe, choisir, tous, etat, suivant, baisse, nouveauJour, regler, terrainDe, ligne };
 })(typeof window === 'undefined' ? globalThis : window);

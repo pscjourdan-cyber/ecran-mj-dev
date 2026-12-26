@@ -87,8 +87,8 @@ async function essai(nom, vue) {
   await fermer(); dire(/Incident en route/.test(await texte('.vo-info')), 'le tableau rappelle l\'incident');
   // Rencontre, puis retour
   await p.click('[data-a="vo-rencontre"]');
-  dire(await p.$eval('.onglets [aria-pressed="true"]', (e) => /forêt/i.test(e.textContent)), 'la rencontre s\'ouvre sur la table du terrain');
-  await p.click('.retour'); dire(/déjà tirée/.test(await texte('.vo-bas')), 'retour au voyage, rencontre marquée tirée');
+  dire(await p.$eval('select[data-a="r-table"]', (e) => /forêt/i.test(e.selectedOptions[0].textContent)), 'la rencontre s\'ouvre sur la table du terrain');
+  await p.click('.re-tete [data-p="voyage"]'); dire(/déjà tirée/.test(await texte('.vo-bas')), 'retour au voyage, rencontre marquée tirée');
   await p.click('[data-a="vo-suivant"]');
   let v = await voy(); dire(v.q === 1 && v.pj.Aldric.a === 'guider' && !v.pj.Aldric.r, 'Quart suivant : mêmes rôles, jets remis à zéro');
   await p.$eval('[data-a="annuler"]', (e) => e.click()); v = await voy(); dire(v.q === 0 && v.pj.Aldric.inc === 25, 'Annuler revient au Quart d\'avant');
