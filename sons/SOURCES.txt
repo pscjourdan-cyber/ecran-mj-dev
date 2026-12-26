@@ -1,5 +1,5 @@
 Sources des sons de l'Écran du MJ
-Enregistrements trouvés sur OpenGameArt.org et dans une collection CC0, découpés, mélangés et traités.
+Enregistrements trouvés sur OpenGameArt.org, sur le site du National Park Service (nps.gov) et dans une collection CC0, découpés, mélangés et traités.
 CC0 : domaine public. CC-BY : l'auteur doit être cité ; ces sons ont été modifiés.
 CC-BY 3.0 : https://creativecommons.org/licenses/by/3.0/
 CC-BY 4.0 : https://creativecommons.org/licenses/by/4.0/
@@ -39,3 +39,4 @@ taverne : Crowd shouting/speaking ambience, StarNinjas, CC0 ; Fireplace sound lo
 forge : Blacksmith hammer, VishwaJai, CC0 ; Fireplace sound loop, StarNinjas / Bobjt, CC0
 grotte : Water drops, garsipal (Red Eclipse), CC0
 crypte : Loopable dungeon ambience, IgnasD, CC0
+loup : Loups, NPS & MSU Acoustic Atlas / Jennifer Jerrett (parc de Yellowstone), domaine public, modifié ; Loups, National Park Service (parc de Denali), domaine public, modifié
