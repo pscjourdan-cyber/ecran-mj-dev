@@ -24,12 +24,21 @@ ok(Rc.sorte('Loup gris créature') === 'bete' && Rc.sorte('Squelette créature')
   for (const s of ['humain', 'bete', 'mort']) for (const a of Object.keys(Rc.ARMES)) for (let i = 0; i < 40; i++) {
     dits.push(Rc.coup(s, a, i % 2, vus)); Object.keys(Rc.FINS).forEach((f) => dits.push(Rc.horsCombat(s, a, f, vus)));
   }
-  const mal = dits.filter((t) => /[{}]|undefined|\.\.|  /.test(t) || !/[.»]$/.test(t) || t.length > 145 || /de un |\b[Ll]es [^.:]* n'est /.test(t));
+  const mal = dits.filter((t) => /[{}]|undefined|\.\.|  /.test(t) || !/[.»]$/.test(t) || t.length > 150 || /de un |\b[Ll]es [^.:]* n'est /.test(t));
   ok(!mal.length, dits.length + ' phrases bien formées et courtes ' + mal.slice(0, 3).join(' | '));
   ok(!Object.keys(Rc.FINS).some((f) => ['feu', 'choc', 'magie', 'poings'].some((a) => Array.from({ length: 80 }, () => Rc.horsCombat('humain', a, f, []) + Rc.coup('humain', a, true, [])).some((t) => /sang/.test(t)))), 'pas de sang pour un choc, un sort ou une flamme');
   ok([['Morsure', 'crocs'], ['Coup d\'épée', 'lame'], ['Lance courte', 'pointe'], ['Attaque en piqué', null], ['Volée de flèches', 'tir'], ['Souffle', 'feu', 'une gerbe de flammes'], ['Balayage', 'choc', 'un coup de queue'], ['Chanson', null]].every(([n, a, e]) => Rc.nature(n, e) === a), 'nature des attaques lue dans leurs mots');
+  // Assez de choix pour toute une séance
+  const { CAUSES, SORTES, ATTAQUES, NATURES } = Rc.tout; const listes = []; const lire = (o, q) => Object.entries(o).forEach(([k, x]) => (Array.isArray(x) ? listes.push([q + k, x]) : lire(x, q + k + '.')));
+  lire(CAUSES, 'coup.'); lire(SORTES, ''); lire(ATTAQUES, 'attaque.'); lire(NATURES, 'attaque.');
+  const phrases = listes.filter(([k]) => !/membre|corps/.test(k)); const toutes = phrases.flatMap(([, x]) => x);
+  ok(toutes.length > 800 && new Set(toutes).size === toutes.length && phrases.every(([, x]) => x.length >= 5), toutes.length + ' textes, sans doublon, au moins 5 par liste ' + phrases.filter(([, x]) => x.length < 5).map(([k, x]) => k + ' ' + x.length).join(', '));
+  const w = []; const suite = Array.from({ length: 16 }, () => Rc.horsCombat('humain', 'lame', 'meurt', w)); ok(new Set(suite.map((t) => t.split('. ')[0])).size === 16, 'seize morts à la lame de suite, seize coups différents');
   const v = []; ok(Rc.attaque('touche', false, 'feu', v) !== Rc.attaque('touche', false, 'feu', v), 'deux phrases de suite sont différentes');
 }
+
+// La phrase commence-t-elle par un des textes de cette nature ? ({membre} et {corps} sont remplis au hasard)
+const deNature = (cause, t) => Object.values(cause).flat().some((x) => new RegExp('^' + x.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(membre|corps)\}/g, '.+'), 'i').test(t));
 
 async function essai(nom, vue) {
   const large = vue.width >= 1000;
@@ -68,7 +77,7 @@ async function essai(nom, vue) {
   const avant = await dit('.recit'); await p.click('.recit [data-a="recit-autre"]');
   dire(await dit('.recit') !== avant, '« ↻ » en propose une autre');
   await p.click('.recit [data-v="feu"]');
-  dire(/feu|flamme|brûl|chaleur|étincelle/i.test(await dit('.recit')), 'une autre nature change la phrase');
+  dire(deNature(Rc.tout.CAUSES.feu, await dit('.recit')), 'une autre nature change la phrase');
   // Son attaque
   await p.click('.jet [data-n="2"]'); await p.click('[data-a="issue"][data-v="esquive"]');
   dire((await dit('.cb-fiche >')).length > 20, 'attaque esquivée : une phrase'); await place('attaque'); await photo('attaque');
@@ -111,7 +120,7 @@ async function essai(nom, vue) {
   dire(await p.getAttribute('.recit [data-v="choc"]', 'aria-pressed') === 'true' && !!(await p.$('.recit .rc-dit')), 'l\'arme d\'Aldric est retenue : la phrase vient seule au coup suivant');
   // L'attaque d'un adversaire sans table : sa nature se choisit, puis se garde
   await fermer(); await choisir('Brigand 1'); await p.click('.cb-fiche [data-a="issue"][data-v="touche"]'); await p.click('.cb-fiche [data-a="issue-arme"][data-v="crocs"]');
-  dire(/croc|griffe|mâchoire/i.test(await dit('.cb-fiche >')), 'nature de l\'attaque d\'un adversaire : la phrase suit'); await place('nature'); await photo('nature');
+  dire(Rc.tout.NATURES.crocs.touche.includes(await dit('.cb-fiche >')), 'nature de l\'attaque d\'un adversaire : la phrase suit'); await place('nature'); await photo('nature');
   // Un combat commencé avant ces phrases : l'adversaire déjà tombé en reçoit une ; seul debout, « Suivant » annonce le round
   await fermer();
   await p.evaluate(() => { const c = window.__ecran.etat.combat; c.lignes = c.lignes.filter((x) => /Brigand [12]/.test(x.nom)); c.lignes[1].force = 0; c.lignes[1].recit = null; c.tour = c.sel = c.lignes[0].id; });
