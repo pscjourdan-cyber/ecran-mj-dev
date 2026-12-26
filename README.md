@@ -14,6 +14,8 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
   - `js/fil.js` lit le fil de la campagne dans les notes (`type: légende`, `type: artefact`, `**Prochain geste** : …`, `**Visages** : …`, `**Signe** : …`), sans affichage.
   - `js/schema.js` : le schéma de l'épisode (cases, liens et placement de la carte mentale), sans affichage.
   - `js/relance.js` : « Ça cale », le choix des trois relances d'une scène et les amorces, sans affichage.
+  - `js/etoffer.js` : « Étoffer », la réserve de détails et de questions par type de lieu (textes inventés), sans affichage. La partie `## Étoffer` d'une scène passe avant.
+  - `js/carnet.js` : ce qui naît en séance (idées gardées, promesses) et le texte envoyé vers le carnet du MJ par le partage Android, sans affichage.
   - `js/blessures.js` : blessures critiques des PJ (lecture d'une note `type: blessures`, une table au D66 par titre ; délais, Soins, guérison, séquelles), sans affichage.
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
   - `js/images.js` garde les images citées par l'épisode (`![[plan.png|Titre 🔒]]`) dans la base du navigateur (IndexedDB), allégées, avec une vignette.
@@ -41,6 +43,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 - `tests/combat.js` : cartes, tour en cours, dégâts, attaque, états et bruits du combat, en trois tailles d'écran (épisode inventé).
 - `tests/recits.js` : phrases à raconter en combat (coup, hors combat, attaque), en trois tailles d'écran (épisode inventé).
 - `tests/relance.js` : « Ça cale » (sources, branches, morts, remplaçants, journal, reprise), en quatre tailles d'écran (épisode inventé, et réel si `PAQUET=…`).
+- `tests/carnet.js` : « Étoffer » et envoi de ce qui est né en séance, en quatre tailles d'écran à la fois (épisode inventé, et réel si `PAQUET=…`).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.

@@ -10,11 +10,11 @@
   const V = window.Voyage;
   const X = window.Experience;
   const F = window.Fil;
-  const Rl = window.Relance;
+  const Rl = window.Relance; const Et = window.Etoffer; const Ca = window.Carnet;
   const W = window.Blessures;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.24.0';
+  const VERSION = '1.25.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -29,7 +29,7 @@
   const G = {
     images: {}, imagesDe: null, imagesLues: false,
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { coffre: { cle: '', question: null, enCours: false, erreur: null }, voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { coffre: { cle: '', question: null, enCours: false, erreur: null }, voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, carnet: { tout: false, dite: false, dit: '' }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -499,6 +499,7 @@
     fleche: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    etoffer: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 3v4M17 5h4"/></svg>',
     eclair: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg>',
     signet: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
     persos: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg>',
@@ -567,6 +568,7 @@
             <button class="grand-choix verdure" data-a="verifier" data-id="${esc(dernier.id)}"><b>Vérifier l'épisode</b><span>Ce qui manque dans les notes</span></button>
           </div>
           <button class="grand-choix or" data-a="campagne"><b>Campagne</b><span>${esc(resumeCampagne())}</span></button>` : ''}
+          ${aEnvoyer().n ? `<button class="grand-choix or" data-a="idees"><b>Né en séance</b><span>${esc(resumeIdees())}, à envoyer dans ton carnet</span></button>` : ''}
           <div class="lbl">${l.length ? 'Ou choisir un épisode' : 'Épisodes'}</div>
           ${eps || `<div class="petit">${ici ? 'Aucun épisode sur cet appareil.' : 'Ton coffre est vide.'}</div>`}
           <div class="lbl">Importer un épisode</div>
@@ -655,7 +657,7 @@
       if (Co.etat.ok && !Co.enAttente()) G.envoyees = G.etat.journal.length;
       if (Co.etat.ok && G.imagesAttendues && !Co.etat.envoi) { G.imagesAttendues = false; chargerImages(); }
       const z = $('[data-pastille]'); if (z) z.innerHTML = pastilleCoffre();
-    } else if (G.ecran === 'campagne' && e.perdu) { G.ecran = 'accueil'; G.message = { type: 'alerte', texte: 'La campagne a été reprise sur ' + e.perdu + '.' }; quitter(); } else if (G.ecran === 'accueil') {
+    } else if (['campagne', 'idees'].includes(G.ecran) && e.perdu) { G.ecran = 'accueil'; G.message = { type: 'alerte', texte: 'La campagne a été reprise sur ' + e.perdu + '.' }; quitter(); } else if (G.ecran === 'accueil') {
       if (G.message && G.message.fin && G.message.type === 'alerte' && !Co.enCopie()) G.message = { type: 'ok', fin: true, texte: 'Tout est rangé dans ton coffre. La copie de cet appareil est effacée.' };
       else if (!e.recu) { const z = $('[data-coffre]'); if (z) z.innerHTML = ligneCoffre(); return; }
       relireTout(); rendre();
@@ -732,6 +734,7 @@
       <div class="barre" data-barre>
         <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
         <div class="sep"></div>
+        <button class="puce-som etoffe" data-a="etoffer" aria-expanded="${et.cote === 'etoffer' && !et.fiche}">${I.etoffer}Étoffer</button>
         <button class="puce-som cale" data-a="cale" aria-expanded="${et.cote === 'cale' && !et.fiche}">${I.eclair}Ça cale</button>
         ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
@@ -1284,6 +1287,7 @@
     return retour + (rep && G.etat.pj.length ? `<div class="xp-tot">${G.etat.pj.map((n) => `<div>${esc(n)}<b>${X.oui(rep, j, 'present', n) ? '+' + X.total(rep, j, n) : 'absent'}</b></div>`).join('')}</div>` : '') + `<p class="petit" style="margin:0 0 12px">Copie le bilan, puis colle-le dans Obsidian. L'appli n'écrit jamais dans ton coffre.</p>
       <button class="btn or plein" style="min-height:72px;font-size:20px" data-a="copier-bilan">${G.ui.copie ? 'Copié ✓ · colle-le dans Obsidian' : 'Copier le bilan (Markdown)'}</button>
       ${G.etat.journal.length ? '<button class="btn plein" style="margin-top:10px" data-a="prec-preparer">Préparer le prochain « Précédemment »</button>' : ''}
+      ${G.repetition ? '' : boutonEnvoi()}
       ${G.repetition || Co.actif ? '' : `<button class="btn plein" style="margin-top:10px" data-a="sauvegarder">Tout sauvegarder</button>${G.ui.sauve ? `<div class="message ok" role="status" style="margin-top:10px"><p>${esc(G.ui.sauve)}</p></div>` : ''}`}
       <pre class="md">${esc(bilanMd())}</pre>`;
   }
@@ -1291,7 +1295,7 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], blessures: [], saisie: null }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], carnet: [], idee: '', etoffe: {}, blessures: [], saisie: null }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1646,6 +1650,66 @@
     }).join('');
   }
 
+  // ---------- « Étoffer » : un détail de décor, une chose à toucher, une question pour un PJ (js/etoffer.js) ----------
+  // Le rang de chaque réserve vit dans la campagne : un détail ne revient qu'une fois toute la liste vue.
+  const lieuDevine = (sc) => Et.deviner([sc.lieu, sc.titre]) || 'route';
+  const rangsEtoffer = (e) => (e.lieu === 'ici' ? e.rangs : G.camp.etoffe);
+  function carteEtoffer(genre) {
+    const e = G.etat.etoffer; const l = Et.liste(scene().etoffer || {}, e.lieu, genre); if (!l.length) return null;
+    const cle = Et.cle(e.lieu, genre, e.scene); const n = (rangsEtoffer(e)[cle] || 0) % l.length;
+    return Object.assign({ cle, n, seule: l.length < 2, id: cle + ':' + n }, l[n]);
+  }
+  function avancerEtoffer(genre) {
+    const e = G.etat.etoffer; const l = Et.liste(scene().etoffer || {}, e.lieu, genre); if (!l.length) return;
+    const cle = Et.cle(e.lieu, genre, e.scene); const r = rangsEtoffer(e);
+    r[cle] = r[cle] == null ? (e.lieu === 'ici' ? 0 : Math.floor(Math.random() * l.length)) : (r[cle] + 1) % l.length;
+  }
+  // Un lieu ouvert pour la première fois dans cette scène montre du neuf ; y revenir remontre la même chose.
+  function choisirLieu(lieu) {
+    const e = G.etat.etoffer; e.lieu = lieu; if (e.vus.includes(lieu)) return;
+    e.vus.push(lieu); Et.GENRES.forEach(([g]) => { if (g !== 'reagir' || lieu === 'ici' || !e.vus.some((x) => x !== 'ici' && x !== lieu)) avancerEtoffer(g); });
+  }
+  function ouvrirEtoffer(et) {
+    const sc = scene();
+    if (!et.etoffer || et.etoffer.scene !== sc.id) { et.etoffer = { scene: sc.id, lieu: '', vus: [], rangs: {}, creuse: {}, qui: et.etoffer ? et.etoffer.qui + 1 : 0 }; choisirLieu(sc.etoffer ? 'ici' : lieuDevine(sc)); }
+    else if (et.etoffer.lieu === 'ici' && !sc.etoffer) choisirLieu(lieuDevine(sc));
+    et.fiche = null; et.cote = 'etoffer';
+  }
+  const quiReagit = (x) => sansMarques(x.pj || '') || (G.etat.pj.length ? G.etat.pj[G.etat.etoffer.qui % G.etat.pj.length] : '');
+  const ideeDe = (g, x) => { const q = g === 'reagir' ? quiReagit(x) : ''; return { cle: 'etoffer:' + x.id + (q ? ':' + q : ''), k: g, t: (q ? q + ' : ' : '') + maj(sansMarques(x.t)) + (x.c ? ' ' + maj(sansMarques(x.c)) : '') }; };
+  function panneauEtoffer() {
+    const et = G.etat; if (et.etoffer.scene !== et.scene) { ouvrirEtoffer(et); sauver(); }
+    const sc = scene(); const e = et.etoffer; const devine = lieuDevine(sc);
+    const lieux = (sc.etoffer ? [['ici', 'Cette scène']] : []).concat(Et.LIEUX.slice().sort((a, b) => (b[0] === devine) - (a[0] === devine)));
+    return `<div class="et-lieux" role="group" aria-label="Type de lieu">${lieux.map(([k, t]) => `<button class="btn" data-a="etoffer-lieu" data-v="${k}" aria-pressed="${k === e.lieu}">${t}</button>`).join('')}</div>` + Et.GENRES.map(([g, titre]) => {
+      const x = carteEtoffer(g); if (!x) return '';
+      const q = g === 'reagir' ? quiReagit(x) : ''; const garde = G.camp.carnet.some((i) => i.cle === ideeDe(g, x).cle); const ouvert = !!e.creuse[x.id];
+      return `<section class="etf e-${g}"><p class="re-source">${titre}${q ? ' · ' + esc(q) : ''}</p><p class="etf-t">${esc(maj(sansMarques(x.t)))}</p>${ouvert && x.c ? `<p class="etf-c">${esc(maj(sansMarques(x.c)))}</p>` : ''}
+        <div class="etf-b">${g === 'reagir' ? (x.pj || et.pj.length < 2 ? '' : '<button class="btn" data-a="etoffer-qui">Autre PJ</button>') : x.c ? `<button class="btn" data-a="etoffer-creuser" data-id="${esc(x.id)}" aria-expanded="${ouvert}">${ouvert ? 'Replier' : 'Creuser'}</button>` : ''}
+        <button class="btn" data-a="etoffer-garder" data-g="${g}" aria-pressed="${garde}">${garde ? 'Gardé ✓' : 'Garder'}</button>${x.seule ? '' : `<button class="btn re-autre" data-a="etoffer-autre" data-g="${g}" aria-label="Autre proposition : ${titre.toLowerCase()}">${I.refaire}</button>`}</div></section>`;
+    }).join('') + `<label class="lbl" for="idee-vite" style="display:block;margin:12px 0 6px">Une idée te vient ?</label><textarea id="idee-vite" class="champ idee" data-a="idee-texte" rows="2" placeholder="Trois mots suffisent">${esc(G.camp.idee)}</textarea><button class="btn or plein" style="margin-top:8px;min-height:50px" data-a="idee-garder" ${G.camp.idee.trim() ? '' : 'disabled'}>Garder cette idée</button><p class="petit" style="margin-top:8px">${G.ui.carnet.dite ? 'Gardée ✓ ' : ''}Tout ce que tu gardes part dans ton carnet en fin de séance.</p>`;
+  }
+
+  // ---------- Né en séance : gardé ici le temps de partir dans le carnet du MJ (js/carnet.js) ----------
+  // e : déjà envoyé. Rien n'est envoyé deux fois, et rien n'est effacé tant que ce n'est pas parti.
+  const aEnvoyer = () => { const i = G.camp.carnet.filter((x) => !x.e); const p = G.camp.tenir.filter((x) => !x.fait && !x.e); return { i, p, n: i.length + p.length }; };
+  const resumeIdees = () => { const { i, p } = aEnvoyer(); return [i.length && pl(i.length, 'idée'), p.length && pl(p.length, 'promesse')].filter(Boolean).join(' et '); };
+  // Une répétition ne garde rien, sauf une idée : elle est écrite aussi dans la vraie campagne.
+  function changerCarnet(fn) {
+    if (G.ecran !== 'seance') { fn(G.camp); ecrireJ(K.campagne, G.camp); rendre(); return; }
+    faire(() => { fn(G.camp); if (G.repetition) { const c = lireCampagne(); fn(c); ecrireJ(K.campagne, c); } });
+  }
+  const depuisOu = () => (G.ecran === 'seance' ? titreCourt(G.ep.titre) + ' · scène ' + scene().num : '');
+  const boutonEnvoi = () => (aEnvoyer().n ? `<button class="btn or plein envoi" data-a="idees-envoyer">${navigator.share ? 'Envoyer vers Keep' : 'Copier pour Keep'}<small>${esc(resumeIdees())}</small></button>` : '') + (G.ui.carnet.dit ? `<div class="message ok" role="status" style="margin-top:10px"><p>${esc(G.ui.carnet.dit)}</p></div>` : '');
+  function pageIdees() {
+    const { i, p, n } = aEnvoyer(); const partis = G.camp.carnet.filter((x) => x.e).reverse(); const u = G.ui.carnet;
+    const ligne = (x, titre, k) => `<div class="idee-l g-${k}"><div><small><b>${titre}</b>${x.o ? ' · ' + esc(x.o) : ''}</small><span>${esc(x.t)}</span></div>${k === 'promesse' ? '' : x.e ? `<button class="btn" data-a="idee-remettre" data-id="${x.id}">Renvoyer</button>` : `<button class="btn" data-a="idee-suppr" data-id="${x.id}" aria-label="Retirer : ${esc(x.t)}">${I.croix}</button>`}</div>`;
+    return `<div class="accueil page-idees" data-garde="idees"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Né en séance</h1></div>
+      <p class="petit">Touche le bouton, puis choisis Keep, ou directement Claude. Ce qui est parti n'est plus proposé.</p>${boutonEnvoi()}
+      ${i.map((x) => ligne(x, Ca.GENRES[x.k] || 'Idée', x.k)).join('')}${p.map((x) => ligne(x, 'Promesse', 'promesse')).join('')}${n ? '' : '<p class="petit">Rien à envoyer.</p>'}
+      ${partis.length ? `<button class="btn plein" data-a="idees-parties" aria-expanded="${u.tout}">Déjà envoyées · ${partis.length} ${u.tout ? '▾' : '▸'}</button>${u.tout ? '<div style="height:6px"></div>' + partis.map((x) => ligne(x, Ca.GENRES[x.k] || 'Idée', x.k + ' servie')).join('') : ''}` : ''}</div>`;
+  }
+
   // ---------- « Précédemment » : ce qui s'est passé à la dernière séance ----------
   // et.prec = { seance, retour } : la séance racontée, et le panneau où l'on revient en fermant.
   const idSeance = (l) => l.s || 'avant'; // « avant » : lignes notées avant que l'appli ne sépare les séances
@@ -1764,7 +1828,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     let corps = '';
     if (!et.fiche && et.cote === 'regles') return colonneRegles();
     const cale = !et.fiche && et.cote === 'cale';
+    const etoffer = !et.fiche && et.cote === 'etoffer';
     if (cale) corps = panneauRelance();
+    else if (etoffer) corps = panneauEtoffer();
     else if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
     else if (et.fiche && fiche(et.fiche)) {
       const f = fiche(et.fiche);
@@ -1789,7 +1855,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
     const pied = `<div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
-    const onglets = !cale && (tabs || cote) ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
+    const onglets = !cale && !etoffer && (tabs || cote) ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
     if (cote && !et.fiche) return onglets + rendreImageCote(et.image) + pied;
     return `${onglets}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>${pied}`;
   }
@@ -2095,8 +2161,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const lect = $('#lecteur');
     if (G.ecran !== 'seance' || !G.ep) {
       app.className = '';
-      app.innerHTML = G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1></div>${pageCampagne()}</div>` : rendreAccueil();
-      montrerOnglet();
+      app.innerHTML = G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1></div>${pageCampagne()}</div>` : G.ecran === 'idees' ? pageIdees() : rendreAccueil();
+      montrerOnglet(); app.querySelectorAll('[data-garde]').forEach((el) => { if (pos[el.dataset.garde] != null && !nouveau) el.scrollTop = pos[el.dataset.garde]; });
       lect.classList.toggle('cache-accueil', !lect.classList.contains('actif'));
       lect.style.bottom = '12px';
       return;
@@ -2420,6 +2486,27 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       }, { hist: false });
       G.ui.copie = false; G.ui.copieVerif = false;
     },
+    etoffer: () => { G.ui.carnet.dite = false; G.ui.carnet.dit = ''; faire((et) => { if (et.cote === 'etoffer' && !et.fiche) et.cote = null; else ouvrirEtoffer(et); }, { hist: false }); },
+    'etoffer-lieu': (el) => faire(() => choisirLieu(el.dataset.v), { hist: false }),
+    'etoffer-autre': (el) => faire(() => avancerEtoffer(el.dataset.g), { hist: false }),
+    'etoffer-creuser': (el) => faire((et) => { const c = et.etoffer.creuse; c[el.dataset.id] = !c[el.dataset.id]; }, { hist: false }),
+    'etoffer-qui': () => faire((et) => { et.etoffer.qui = (et.etoffer.qui + 1) % et.pj.length; }, { hist: false }),
+    'etoffer-garder': (el) => {
+      const i = ideeDe(el.dataset.g, carteEtoffer(el.dataset.g)); const deja = G.camp.carnet.some((x) => x.cle === i.cle); const neuve = Object.assign({ id: idCampagne(), o: depuisOu(), d: Date.now() }, i);
+      changerCarnet((c) => { c.carnet = c.carnet.filter((x) => x.cle !== i.cle); if (!deja) c.carnet.push(neuve); });
+    },
+    // ---------- Né en séance ----------
+    idees: () => { G.message = null; G.suppr = null; entrer(null, {}, () => { Object.assign(G.ui.carnet, { tout: false, dit: '' }); G.ecran = 'idees'; rendre(true); }); },
+    'idees-parties': () => { G.ui.carnet.tout = !G.ui.carnet.tout; rendre(); },
+    'idee-garder': () => { const t = G.camp.idee.trim(); if (!t) return; const neuve = { id: idCampagne(), k: 'idee', t, o: depuisOu() }; G.ui.carnet.dite = true; changerCarnet((c) => { c.carnet.push(neuve); c.idee = ''; }); },
+    'idee-suppr': (el) => changerCarnet((c) => { c.carnet = c.carnet.filter((x) => x.id !== el.dataset.id); }),
+    'idee-remettre': (el) => { G.ui.carnet.dit = ''; changerCarnet((c) => { delete c.carnet.find((x) => x.id === el.dataset.id).e; }); },
+    // Le partage d'Android propose Keep ou Claude. S'il est annulé, tout reste à envoyer.
+    'idees-envoyer': async () => {
+      const { i, p } = aEnvoyer(); const texte = Ca.texte(i, p); const ids = new Set(i.concat(p).map((x) => x.id)); let dit = 'Parti. Rien à recopier.';
+      if (navigator.share) { try { await navigator.share({ title: 'Séance du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }), text: texte }); } catch (e) { if (e.name === 'AbortError') return; copier(texte); dit = 'Le partage n\'a pas marché : le texte est copié, colle-le dans Keep.'; } } else { copier(texte); dit = 'Texte copié : colle-le dans Keep.'; }
+      G.ui.carnet.dit = dit; changerCarnet((c) => c.carnet.concat(c.tenir).forEach((x) => { if (ids.has(x.id)) x.e = Date.now(); }));
+    },
     cale: () => faire((et) => { if (et.cote === 'cale' && !et.fiche) et.cote = null; else ouvrirRelance(et); }, { hist: false }),
     'cale-autre': (el) => faire((et) => { et.relance.tours[+el.dataset.j]++; }, { hist: false }),
     'cale-prendre': (el) => faire((et) => {
@@ -2643,6 +2730,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp);
       if (vide !== !G.camp.saisie.main.nom) { const p = el.selectionStart; rendre(); const n = document.getElementById(el.id); n.focus(); n.setSelectionRange(p, p); }
     }
+    if (el.dataset && el.dataset.a === 'idee-texte') { G.camp.idee = el.value; G.ui.carnet.dite = false; $('[data-a="idee-garder"]').disabled = !el.value.trim(); sauver(); }
     if (el.dataset && el.dataset.a === 'cle-coffre') G.ui.coffre.cle = el.value;
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
     if (el.dataset && el.dataset.a === 'requete-regle') { G.ui.regles.q = el.value; $('[data-regles]').innerHTML = listeRegles(); document.querySelectorAll('.ru-sections .btn').forEach((b) => b.setAttribute('aria-pressed', !el.value && b.dataset.v === G.ui.regles.sec)); }

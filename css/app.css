@@ -523,7 +523,7 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
 .pnj-nom button { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); padding: 0; }
 
 /* ---------- « Ça cale » : trois relances en colonne droite, la couleur dit d'où elles viennent ---------- */
-.puce-som.cale { gap: 8px; border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); font-weight: 700; }
+.puce-som.cale, .puce-som.etoffe { gap: 8px; border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); font-weight: 700; }
 .relance { --c: var(--or); --f: var(--or-fond2); --t: var(--or-clair); border: 2px solid var(--c); background: var(--f); border-radius: 12px; padding: 7px 8px 9px; display: grid; grid-template-columns: 48px minmax(0, 1fr) 46px; gap: 0 10px; align-items: center; } .relance + .relance { margin-top: 8px; }
 .relance.r-indice { --c: #5fb3a3; --f: #11211e; --t: #c4ebe2; } .relance.r-perso { --c: var(--bleu-trait); --f: var(--bleu-fond); --t: var(--bleu-clair); } .relance.r-imprevu { --c: #8d8171; --f: var(--carte); --t: #ddd2c0; }
 .relance p { margin: 0; overflow-wrap: anywhere; } .relance .rond { width: 46px; height: 46px; } .relance .rond[aria-pressed="false"] { border-color: var(--c); }
@@ -708,3 +708,15 @@ small.mj, .im small.mj { display: flex; align-items: center; gap: 6px; font-size
 [data-pastille] { margin-left: auto; } [data-pastille]:empty { display: none; }
 .pastille-coffre { display: inline-flex; align-items: center; border: 1.5px solid var(--orange); background: var(--orange-fond); color: #ffd9ad; border-radius: 18px; min-height: 36px; padding: 2px 14px; font: 700 16px/1.25 var(--corps); text-align: left; } button.pastille-coffre { min-height: 44px; }
 @media (max-width: 999px) { .etapes { grid-template-columns: minmax(0, 1fr); } [data-pastille] { margin-left: 0; } }
+/* ---------- « Étoffer » : trois cartes en colonne droite ; ce qui est né en séance, depuis l'accueil ---------- */
+.et-lieux { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; } .et-lieux::-webkit-scrollbar { display: none; } .et-lieux .btn { flex: none; min-height: 46px; padding: 0 14px; font-size: 16px; font-weight: 700; }
+.etf { --c: var(--or); --f: var(--or-fond2); --t: var(--or-clair); border: 2px solid var(--c); background: var(--f); border-radius: 12px; padding: 8px 10px 9px 12px; } .etf + .etf { margin-top: 8px; } .etf.e-toucher { --c: #5fb3a3; --f: #11211e; --t: #c4ebe2; } .etf.e-reagir { --c: var(--bleu-trait); --f: var(--bleu-fond); --t: var(--bleu-clair); }
+.etf p { margin: 0; overflow-wrap: anywhere; } .etf .etf-t { margin: 2px 0 7px; font-size: 19px; line-height: 1.26; color: #fbf3e2; } .etf .etf-c { margin: 0 0 7px; padding-top: 6px; border-top: 1px solid var(--c); font-size: 18px; line-height: 1.28; color: #ddd2c0; }
+.etf-b { display: flex; gap: 6px; } .etf-b .btn { flex: 1; min-width: 0; min-height: 46px; padding: 0; font-size: 16px; font-weight: 700; border-color: var(--c); background: var(--fond); color: var(--t); } .etf-b .btn.re-autre { flex: 0 0 48px; } .etf-b [aria-pressed="true"] { background: var(--c); color: #100d0b; } .etf.e-reagir .etf-b [aria-pressed="true"] { color: #fff; }
+.champ.idee { padding: 12px 14px; line-height: 1.35; resize: none; display: block; }
+.btn.envoi { min-height: 66px; margin: 10px 0; font-size: 19px; font-weight: 700; flex-direction: column; gap: 2px; } .btn.envoi small { font-size: 15px; font-weight: 400; }
+.accueil.page-idees { display: block; max-width: 900px; margin: 0 auto; padding: 24px 24px 230px; } .page-idees .idee-l .btn { flex: none; min-width: 48px; min-height: 48px; padding: 0 12px; }
+.idee-l { --c: #8d8171; --t: #ddd2c0; width: 100%; min-height: 62px; display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding: 8px 14px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); text-align: left; font-size: 18px; line-height: 1.28; } .idee-l > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.idee-l small { display: block; font-size: 15px; color: var(--doux); } .idee-l small b { color: var(--t); } .idee-l.servie { color: var(--doux); }
+.idee-l.g-decor, .idee-l.g-promesse { --t: var(--or-clair); } .idee-l.g-toucher { --t: #c4ebe2; } .idee-l.g-reagir { --t: var(--bleu-clair); }
+@media (max-width: 999px) { .accueil.page-idees { padding: 14px 14px 230px; } .page-idees .camp-tete h1 { font-size: 23px; } }

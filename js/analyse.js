@@ -416,6 +416,25 @@
       return { nom: (m[2] || m[1]).trim(), qui: m[1].trim(), detail: reste || undefined };
     });
   }
+  // La partie « ## Étoffer » d'une scène : détails gardés pour le bouton « Étoffer », retirés du texte.
+  // « - **Décor** : … **Creuser** : … », « - **À toucher** : … », « - **Réagir** (Nom) : … ». Une ligne sans mot-clé compte comme un décor.
+  const RE_ETOFFER = /^(?:[-*+]\s+)?\*\*(Décor|À toucher|A toucher|Réagir)(?:\s*\(([^)]+)\))?\s*(?:\*\*\s*(?:\(([^)]+)\)\s*)?:|:\s*\*\*)\s*(.+)$/i;
+  // Un titre vide tient sa place : il ferme la branche « Si » qui précède, comme le vrai titre le faisait.
+  const FERME = '\u2060';
+  function partEtoffer(lignes) {
+    const r = { decor: [], toucher: [], reagir: [] };
+    for (let d; (d = lignes.findIndex((l) => /^#{2,3}\s+[ÉE]toffer\s*$/i.test(l.trim()))) >= 0;) {
+      const niveau = lignes[d].trim().match(/^#+/)[0].length;
+      let f = d + 1; while (f < lignes.length && !(/^#{1,6}\s/.test(lignes[f].trim()) && lignes[f].trim().match(/^#+/)[0].length <= niveau) && !/^\*\*Ensuite\*\*/i.test(lignes[f].trim())) f++;
+      lignes.splice(d, f - d, '## ' + FERME).slice(1).forEach((l) => {
+        const t = l.trim(); if (!t || /^-{3,}$/.test(t)) return;
+        const m = t.match(RE_ETOFFER); const g = m ? norm(m[1]) : 'decor';
+        const [dit, creuser] = (m ? m[4] : t.replace(/^[-*+]\s+/, '')).split(/\*\*Creuser\s*(?:\*\*\s*:|:\s*\*\*)\s*/i);
+        r[g === 'reagir' ? 'reagir' : /toucher/.test(g) ? 'toucher' : 'decor'].push({ t: dit.trim(), c: (creuser || '').trim(), pj: m && (m[2] || m[3]) ? (m[2] || m[3]).trim() : undefined });
+      });
+    }
+    return r.decor.length + r.toucher.length + r.reagir.length ? r : null;
+  }
   A.scene = function (chemin, texte) {
     const { meta, corps } = A.entete(texte);
     const lignes = corps.split('\n');
@@ -426,6 +445,7 @@
     for (let i = 0; i < lignes.length && !RE_TITRE.test(lignes[i].trim()); i++) if (/^>\s*(?:Épisode \d|Pages?\s*:|Sources?\s*:|Proposition\b)/i.test(lignes[i])) lignes[i] = lignes[i].replace(/^>\s*(.*)$/, '*($1)*');
     const but = ligneDeTete(lignes, 'But');
     const presents = ligneDeTete(lignes, 'Présents');
+    const etoffer = partEtoffer(lignes);
     const blocs = A.blocs(lignes, {});
     const mNum = base(chemin).match(/^(\d+)\s*[.)-]/) || titre.match(/^(\d+)\s*[.)-]/);
     const ou = blocs.find((b) => b.t === 'ou');
@@ -434,8 +454,8 @@
       num: mNum ? parseInt(mNum[1], 10) : null,
       titre: titre.replace(/^\d+\s*[.)-]\s*/, ''),
       lieu: ou ? ou.texte : (meta.lieu || ''),
-      but, presents: decouperPresents(presents),
-      blocs: blocs.filter((b) => b.t !== 'ou'),
+      but, presents: decouperPresents(presents), etoffer,
+      blocs: blocs.filter((b) => b.t !== 'ou' && !(b.t === 'titre' && b.texte === FERME)),
     };
   };
 
