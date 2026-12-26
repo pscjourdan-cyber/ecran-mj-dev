@@ -679,7 +679,7 @@
       const ty = typeDeNote(n);
       if (A.estIncidents(n.chemin, ty)) { Object.assign(incidents, A.incidents(n.chemin, n.texte)); return; }
       if (A.estRencontres(n.chemin, ty)) { const t = A.rencontres(n.chemin, n.texte); if (t.length || /rencontre/.test(ty)) { tables.push(...t); return; } }
-      if (/brief|methode|modele|glossaire|continuite|guide/.test(ty) || /^00\./.test(n.base)) return;
+      if (/brief|methode|modele|glossaire|continuite|guide|^blessures?\b/.test(ty) || /^00\./.test(n.base)) return;
       const f = A.fiche(n.chemin, n.texte);
       fiches[f.id] = f;
     });

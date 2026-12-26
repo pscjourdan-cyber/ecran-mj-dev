@@ -598,6 +598,25 @@ aside.tiroir { grid-row: 1; grid-column: 1; z-index: 4; display: flex; flex-dire
   .xp-d { margin: 14px 0 0; overflow: visible; }
 }
 
+/* ---------- Blessures critiques ---------- */
+.bl-rouge, .panneau h2.bl-rouge { color: #ffb9b0; } .bl-vert { color: #a9dcb1; }
+.fil-l .bl-t { flex: none; font-weight: 700; font-size: 17px; text-align: right; color: var(--doux); } .fil-l.bl-guerison .bl-t, .fil-l.bl-lancer .bl-t { color: #a9dcb1; } .fil-l.bl-fin b { font-weight: 400; color: var(--doux); }
+.fil-l.bl-danger, .fil-l.bl-mort { background: var(--rouge-fond); border-color: var(--rouge); } .fil-l.bl-danger .bl-t { color: #ffb9b0; font-size: 20px; } .fil-l.bl-mort .bl-t { color: #ffb9b0; } .fil-l.bl-danger[aria-pressed="true"], .fil-l.bl-mort[aria-pressed="true"] { border-color: var(--or); }
+.bl-compte { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; max-width: 378px; } .bl-compte b { flex: 1; min-width: 0; font: 700 30px/1.05 var(--titre); text-align: center; } .bl-compte .btn { flex: none; width: 60px; min-height: 56px; font-size: 24px; padding: 0; }
+.bless .duo { max-width: 440px; gap: 8px; margin-bottom: 8px; } .bless .duo > * { flex: 1 1 130px; } .bless .vo-jet { max-width: 440px; } .bless .bl-des, .bl-res .bl-des { max-width: 440px; margin-bottom: 10px; } .bl-des button { min-height: 54px; font-size: 22px; padding: 0; }
+.bless p { margin: 0 0 8px; } .bless .btn:disabled { text-decoration: line-through; }
+.bl-temps { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 8px 0 10px; background: var(--fond); } .bl-temps span { font-size: 16px; line-height: 1.1; color: var(--doux); } .bl-temps .btn { flex: 1; min-height: 52px; padding: 0 4px; font-weight: 700; }
+.bl-tete { flex: none; display: flex; align-items: center; gap: 12px; margin: 8px 0; } .bl-tete .btn { min-height: 48px; font-weight: 700; } .bl-tete h2, .panneau .bl-tete h2 { margin: 0; font-size: 23px; }
+.bl-saisie { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 0 20px; font-size: 18px; line-height: 1.3; } .bl-saisie > * { min-width: 0; } .bl-saisie h2 { margin: 10px 0 0; } .bl-saisie .fil-puces { margin: 6px 0 4px; } .bl-saisie .btn { min-height: 50px; font-weight: 700; } .bl-saisie > div:first-child > .btn { margin-top: 14px; } .bl-saisie .d6 button { padding: 0; }
+.bl-saisie .d6 [aria-pressed="true"], .bless .d6 [aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
+.bl-res { align-self: start; max-height: 100%; border: 1px solid var(--trait); border-radius: 14px; background: var(--panneau); padding: 10px 14px; } .bl-res h3 { margin: 0 0 4px; font: 700 23px/1.15 var(--titre); color: #f3e6c6; } .bl-res p { margin: 0 0 8px; } .bl-res .champ { width: 100%; margin: 4px 0 8px; } .bl-res .plein { margin-top: 8px; font-size: 19px; }
+.cbt .qui .bl-alerte { flex: none; color: #ffb9b0; font-weight: 700; } .bl-zero.duo { gap: 8px; margin: 10px 0; } .bl-zero > * { flex: 1 1 120px; padding: 0 6px; }
+.bl-bande { width: 100%; min-height: 50px; display: block; margin: 0 0 12px; padding: 8px 14px; text-align: left; font-size: 18px; line-height: 1.25; border: 2px solid var(--rouge); border-radius: 12px; background: var(--rouge-fond); color: var(--rouge-clair); } .bl-bande span { display: block; font-weight: 700; color: #ffb9b0; } .vo-groupe .bl-bande { flex: none; margin: 0; }
+.bl-prec { margin-top: 6px; }
+@media (min-width: 1000px) { .seance:not(.avec-fiche) .bl-saisie { flex: 1; min-height: 0; } .seance:not(.avec-fiche) .bl-res { max-height: calc(100% - 220px); } }
+.avec-fiche .bl-saisie { grid-template-columns: minmax(0, 1fr); } .avec-fiche .bl-res { margin-top: 14px; }
+@media (max-width: 999px) { .bl-saisie { grid-template-columns: minmax(0, 1fr); padding-bottom: 220px; } .bl-res { margin-top: 14px; max-height: none; } .bl-temps { position: static; } }
+
 /* ---------- Images et plans ---------- */
 .im { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 92px; padding: 0 14px 0 0; overflow: hidden; text-align: left; background: var(--carte); border: 1px solid #6a5a48; border-radius: 10px; color: var(--texte); font-size: 18px; font-weight: 700; }
 .im img, .im .vide { flex: none; width: 138px; height: 92px; object-fit: cover; }
