@@ -8,400 +8,402 @@
   const FINS = { meurt: 'Meurt', inconscient: 'Inconscient', renonce: 'Renonce' };
   const ISSUES = { touche: 'Touché', esquive: 'Esquivé', pare: 'Paré' };
 
+  // Le ton : des phrases entières, à dire à table. C'est le joueur qui frappe (« ta lame ») ou qui reçoit (« tu »), la réaction est courte,
+  // une touche d'humour sec sur un coup léger, jamais sur une mort. Le « tu » ne porte aucun accord.
   // Ce que fait chaque nature d'attaque : léger, grave, ou mortel. {membre} et {corps} dépendent de qui reçoit.
   const CAUSES = {
     lame: { leger: lignes(`
-      La lame entaille {membre}
-      Le tranchant glisse et ouvre {membre}
-      L'acier laisse une longue estafilade sur {corps}
-      Le coup effleure, mais il coupe {membre}
-      La lame rase {membre} et emporte un lambeau
-      Le fil de la lame trace une ligne rouge sur {corps}
-      Un revers rapide ouvre {membre}
-      La lame accroche {membre} au passage
-      Le tranchant dérape sur {corps} et finit en entaille
-      Un coup de taille trop court ne prend que {membre}
-      La lame ouvre {membre} avant même la douleur
-      Le plat de la lame claque, puis le fil coupe {membre}
-      L'acier trouve un bout de peau nue et l'entaille
-      Une coupure fine et droite apparaît sur {corps}
-      La garde retient presque tout, mais le fil touche {membre}
-      La lame remonte en biais et égratigne {corps}`), grave: lignes(`
-      La lame ouvre {corps}
-      Le tranchant mord jusqu'à l'os
-      Le coup de taille s'abat en plein sur {corps}
-      L'acier entre profond et ressort d'un coup sec
-      Un revers brutal entaille {corps} sur toute la largeur
-      La lame s'enfonce dans {membre} et il faut tirer pour la dégager
-      Deux coups croisés déchirent {corps}
-      Le tranchant descend de l'épaule jusqu'au ventre
-      La lame ouvre {membre} presque jusqu'à l'os
-      L'acier frappe là où rien ne protège et taille {corps}
-      Un coup de taille bas fauche {membre}
-      Le fil de la lame passe sous la garde et fend {corps}
-      La lame tourne, revient et coupe une seconde fois au même endroit
-      Le coup arrache la protection et entame {corps}
-      L'acier racle l'os dans un crissement
-      Tout le poids du bras passe dans la lame, qui fend {membre}`), mortel: lignes(`
-      Le tranchant s'enfonce à la base du cou
-      La lame fend {corps} de haut en bas
-      Un dernier coup de taille, net, d'une épaule à l'autre
-      L'acier décrit un arc et ne rencontre presque aucune résistance
-      La lame passe sous le menton, d'un geste presque doux
-      Un coup à deux mains descend et ne s'arrête qu'à mi-corps
-      Le tranchant traverse {corps} et ressort de l'autre côté
-      La lame tourne une dernière fois et ouvre {corps}
-      Un revers, et la tête bascule en arrière
-      L'acier s'abat sur la nuque offerte
-      Le fil de la lame trouve la gorge avant le cri
-      La lame s'enfonce si loin qu'il faut le pied pour la reprendre
-      Deux coups de taille, et le second est de trop
-      Le coup part de loin, passe la garde et finit dans {corps}
-      La lame remonte du ventre à la poitrine
-      Un éclair d'acier, un silence, puis tout s'ouvre`) },
+      Ta lame ouvre {membre}, à peine plus loin que le tissu
+      Ta lame cherchait mieux, mais elle trouve {membre}
+      Le tranchant glisse sur la garde et finit sa course dans {membre}
+      Tu tailles large, et la lame n'attrape que {membre} au passage
+      Ta lame entaille {corps} sur une largeur de main
+      La protection arrête presque tout, sauf un doigt de lame dans {membre}
+      Le plat de ta lame claque d'abord, puis le tranchant entaille {membre}
+      Ta lame emporte un morceau de sangle et un peu de ce qu'il y avait dessous
+      Tu frappes de biais, et ta lame rase {corps} jusqu'à trouver la peau
+      Ta lame rebondit sur une boucle de métal et retombe sur {membre}
+      Le coup part trop court, mais ta lame est assez longue pour {membre}
+      Ta lame accroche {membre} en revenant, alors que le coup semblait manqué
+      Le tranchant passe sous la garde et laisse un trait bien droit sur {corps}
+      Ta lame fend le cuir, hésite, puis fend un peu {membre}
+      Tu retiens ton pas, pas ta lame, qui coupe {membre}
+      Une couture lâche, puis une deuxième, et ta lame touche enfin {membre}`), grave: lignes(`
+      Ta lame entre dans {membre} et il faut tirer deux fois pour la reprendre
+      Tu frappes de haut en bas, et la lame ne s'arrête que sur l'os
+      Ta lame passe sous la garde et ouvre {corps} d'un bord à l'autre
+      Le premier coup fait sauter la protection, le second fait le reste
+      Ta lame revient par où elle est passée, un peu plus profond
+      Le tranchant racle l'os avec le bruit d'un couteau sur une assiette
+      Tu mets tout ton poids dans le coup, et ta lame ouvre {corps}
+      La garde se lève trop haut, et ta lame passe dessous pour prendre {corps}
+      Ta lame descend de l'épaule jusqu'à la hanche sans rencontrer de boucle
+      Tu fais semblant de viser la tête, et ta lame ouvre {membre}
+      La lame entre de trois doigts dans {membre}, tourne un peu, puis ressort
+      Le cuir s'ouvre, la doublure s'ouvre, et {corps} avec
+      Tu coupes la sangle, la protection tombe, et ta lame suit le même chemin
+      Ta lame se plante dans {membre} et y reste le temps d'une respiration
+      Deux coups croisés, et le second trouve {corps} sans rien devant
+      Le tranchant prend {membre} par derrière, là où personne ne met de cuir`), mortel: lignes(`
+      Ta lame entre à la base du cou et descend jusqu'à la poitrine
+      Tu frappes une fois, à deux mains, et la lame traverse {corps}
+      Ta lame trouve la gorge pendant que la garde se lève encore
+      La garde pare le premier coup, mais pas le second, qui ouvre {corps}
+      Ta lame entre sous le bras et n'en ressort que de l'autre côté
+      Le tranchant passe d'une oreille à l'autre, sans un bruit
+      Ta lame s'enfonce si loin dans {corps} qu'il faut y mettre le pied pour la reprendre
+      La nuque se découvre un instant, et ta lame descend à ce moment-là
+      Tu fais un pas en avant, et la lame entre toute seule dans {corps}
+      Ta lame remonte du ventre jusqu'aux côtes, lentement, parce que ça résiste
+      Ta lame coupe la sangle du casque et ce qu'il y a juste en dessous
+      Un pas de travers suffit, et ta lame ouvre {corps} de haut en bas
+      Le tranchant se plante entre le cou et l'épaule et n'en bouge plus
+      La lame ressort de {corps} plus sombre qu'elle n'y est entrée
+      Ta lame dévie sur la garde, remonte, et finit sous le menton
+      Tu frappes au même endroit pour la troisième fois, et cette fois la lame traverse`) },
     pointe: { leger: lignes(`
-      La pointe pique {membre} et ressort aussitôt
-      La pointe trouve un défaut et s'enfonce d'un doigt
-      L'estoc dévie, mais déchire {membre}
-      La pointe perce {membre}
-      La pointe égratigne {membre} et glisse plus loin
-      Un coup d'estoc trop court pique {corps}
-      La pointe accroche {membre} et tire un fil rouge
-      La pointe touche l'os et dévie
-      L'estoc passe entre deux plis et mord {membre}
-      Une piqûre sèche dans {membre}
-      La pointe s'arrête à un doigt du pire
-      La pointe fouille la garde et ressort après avoir touché {membre}
-      Un trou net, petit et profond, marque {membre}
-      Le coup glisse sur {corps} et n'accroche que la peau
-      La pointe perce la protection, mais s'y essouffle
-      Un coup rapide, presque un avertissement, pique {membre}`), grave: lignes(`
-      La pointe traverse {corps}
-      L'estoc entre droit et s'enfonce jusqu'à la garde
-      La pointe perce {corps} et reste coincée un instant
-      Le coup passe la défense et transperce {corps}
-      La pointe plonge dans {membre} et ressort derrière
-      L'estoc soulève presque {corps}
-      La pointe trouve le défaut et s'y enfonce de toute sa longueur
-      La pointe entre dans {corps}, et une torsion l'en arrache
-      Le coup part droit comme un trait et perce {corps}
-      La pointe racle une côte et poursuit sa route
-      Tout l'élan passe dans la pointe, qui crève {corps}
-      La pointe se plante dans {membre} et le cloue sur place
-      Deux estocs coup sur coup trouent {corps}
-      La pointe s'enfonce sous le bras, là où rien ne protège
-      L'arme reste plantée dans {corps} le temps d'un souffle
-      La pointe glisse sur la garde, remonte et perce {corps}`), mortel: lignes(`
-      La pointe entre sous les côtes et ressort dans le dos
-      L'estoc trouve le cœur, droit et sans bruit
-      La pointe traverse la gorge de part en part
-      Le coup cloue {corps}, et l'arme ressort lentement
-      La pointe entre par le ventre et cherche le cœur
-      L'estoc cloue le corps debout, un instant, avant de le lâcher
-      La pointe passe sous la mâchoire et monte
-      Un coup droit, sans colère, en plein cœur
-      La pointe traverse {corps}, et la main pousse encore
-      L'arme entre jusqu'à la garde et n'en ressort pas
-      La pointe trouve l'œil, et tout s'arrête
-      Un estoc bas, un autre haut, et le second suffit
-      La pointe crève {corps} et ressort de l'autre côté
-      Le coup perce là où bat la vie
-      L'élan fait tout, et la pointe s'enfonce comme dans l'eau
-      La pointe entre à la base du cou et ne rencontre plus rien`) },
+      Ta pointe pique {membre} et ressort aussitôt
+      La pointe entre d'un doigt dans {membre}, ce qui n'est pas grand-chose, sauf pour le doigt en question
+      La pointe glisse sur la protection et finit dans {membre}
+      Tu piques bas, la garde descend, et la pointe touche quand même {membre}
+      Ta pointe reste coincée dans le cuir, juste après avoir trouvé {membre}
+      La pointe fait un petit trou bien rond dans {membre}
+      Tu allonges le bras, encore un peu, et la pointe touche {corps}
+      La pointe manque {corps} et se rattrape sur {membre}
+      Ta pointe passe entre deux anneaux et s'arrête juste derrière
+      La pointe déchire {membre} en ressortant, plus qu'en entrant
+      Tu piques deux fois, et une des deux trouve {membre}
+      La pointe tape l'os, dévie, et laisse une rayure sur {corps}
+      Ta pointe perce une poche, puis {corps}, mais surtout la poche
+      L'élan manque, et la pointe entre à peine dans {membre}
+      La pointe cloue un pan de tissu contre {membre}
+      Ta pointe accroche {membre} au moment où tu la retires`), grave: lignes(`
+      Ta pointe entre dans {membre} et ressort derrière
+      La pointe trouve le trou de la boucle et s'enfonce dans {corps}
+      Tu pousses des deux mains, et la pointe entre dans {corps} jusqu'à ce que ça bloque
+      La pointe passe sous le bras, là où le cuir s'arrête
+      Ta pointe se plante dans {membre}, et tu dois tourner pour la reprendre
+      La pointe glisse sur une côte et continue à l'intérieur
+      Tu piques au moment du pas en avant, et l'adversaire fait la moitié du travail
+      La pointe perce la protection, la doublure, puis {corps}, dans cet ordre
+      Ta pointe cloue {membre} contre le flanc
+      La pointe entre dans {corps} avec un bruit mouillé
+      Tu retires la pointe, et le trou dans {corps} semble plus grand que l'arme
+      La pointe s'enfonce de la longueur d'une main dans {corps}
+      Ta pointe ouvre {membre} jusqu'à l'os et reste coincée contre lui
+      La garde couvre la tête, et la pointe entre donc dans {corps}
+      Tu vises juste au-dessus de la ceinture, et la pointe y va tout droit
+      La pointe entre une première fois dans {membre}, puis une deuxième un peu plus haut`), mortel: lignes(`
+      Ta pointe entre sous les côtes et remonte
+      La pointe traverse la gorge et ressort sur la nuque
+      Tu pousses jusqu'à la garde, et la pointe ressort dans le dos
+      La pointe entre dans la poitrine, et tu sens deux battements remonter dans le manche
+      Ta pointe passe entre deux côtes, à gauche
+      La garde s'ouvre pour frapper, et la pointe entre à ce moment-là dans {corps}
+      La pointe entre par l'œil et s'arrête contre l'os, au fond
+      Tu piques bas, puis haut, et la seconde fois la pointe traverse {corps}
+      La pointe cloue le corps contre ce qui se trouve derrière
+      Tu retires la pointe, et il ne reste plus rien pour tenir le corps debout
+      La pointe entre sous le menton et va jusqu'où elle peut
+      Ta pointe s'enfonce dans {corps}, et tout le poids de l'adversaire vient dessus
+      La pointe glisse sur la protection, trouve le cou, et n'en cherche pas davantage
+      L'arme entre dans {corps} et reste plantée quand tu lâches le manche
+      La pointe perce {corps} de part en part, sans presque ralentir
+      Tu piques une seule fois, au bon endroit, et la pointe ressort toute noire`) },
     choc: { leger: lignes(`
-      Le coup sonne sur {membre}
-      Le choc fait plier {membre}
-      Le coup rebondit sur {corps} avec un bruit sourd
-      L'impact engourdit {membre}
-      Le coup claque sur {membre} et laisse une marque sombre
-      L'impact fait vibrer {membre} jusqu'à l'os
-      Le coup dévie et cogne {corps}
-      Un choc bref secoue {corps}
-      Le coup écrase {membre} contre la garde
-      L'impact tombe de biais sur {corps}
-      Un bruit mat, et le coup engourdit {membre}
-      Le coup repousse d'un pas entier
-      Le choc fait claquer les dents
-      L'arme rebondit sur {membre} avec un son creux
-      Le coup manque la tête et tombe sur {membre}
-      La protection encaisse, mais le reste passe dans {corps}`), grave: lignes(`
-      Quelque chose craque sous le choc
-      Le coup écrase {corps}
-      L'impact fauche les jambes
-      Le choc frappe en pleine tête
-      Le coup envoie rouler le corps deux pas plus loin
-      Le choc plie {membre} dans le mauvais sens
-      L'impact enfonce {corps} et chasse tout l'air
-      Un craquement net, et plus rien ne tient droit
-      Le coup tombe de haut et brise ce qu'il touche
-      Le choc retourne tout, tête en bas
-      L'arme s'écrase sur {membre}, et quelque chose cède
-      Le coup prend {corps} par en dessous et soulève tout
-      Deux chocs coup sur coup martèlent {corps}
-      L'impact résonne comme une porte qu'on enfonce
-      Le coup fracasse la protection et ce qu'il y a dessous
-      Un coup circulaire cueille {corps} en plein élan`), mortel: lignes(`
-      Le crâne cède dans un craquement sec
-      Le coup enfonce {corps} comme du bois mort
-      La nuque se brise sous l'impact
-      Un choc sourd, et les os ne tiennent plus rien
-      Le coup tombe droit, et la tête ne se relève pas
-      L'impact brise l'échine d'un seul craquement
-      Le choc plaque le corps au sol et l'y laisse
-      Un dernier coup, lourd, sans appel, écrase {corps}
-      Le coup prend la tempe, et la lumière s'en va
-      L'arme descend deux fois, et la seconde ne sert à rien
-      Le choc brise tout sous la peau
-      L'impact jette le corps contre ce qui l'arrête, trop fort
-      Un bruit de bois sec qu'on casse, puis le silence
-      Le coup enfonce la poitrine et n'y laisse plus d'air
-      Le poids de l'arme fait tout, et il fait trop
-      La tête part de côté, plus loin qu'elle ne devrait`) },
-    tir: { leger: lignes(`
-      Le trait érafle {membre} et file se perdre derrière
-      Le projectile se plante dans {membre}
-      Le tir frôle la gorge et déchire {membre}
-      Le trait touche {membre}, sans s'enfoncer
-      Le trait siffle et coupe {membre} au passage
-      Le projectile ricoche sur {corps}
-      Le trait traverse le cuir et pique {membre}
-      Un tir trop haut rase {membre}
-      Le trait se plante de biais dans {membre}
-      Le projectile frappe à bout de course, mais il mord encore {corps}
-      Le trait laisse un sillon sur {membre}
-      La protection freine le trait, qui s'arrête dans la peau
-      Le trait passe entre le bras et le flanc et les brûle tous les deux
-      Le tir touche {membre} et retombe au sol
-      Le trait vibre un instant dans {membre}, puis se décroche
-      Un sifflement, une piqûre dans {membre}`), grave: lignes(`
-      Le trait se fiche en plein dans {corps}
-      Le projectile siffle et disparaît dans {corps}
-      Le tir traverse {corps} de part en part
-      Le trait frappe juste sous la gorge
-      Le trait s'enfonce dans {membre} jusqu'à la moitié du bois
-      Le projectile frappe {corps} avec un bruit mat
-      Le tir cloue {membre} au corps
-      Le trait perce la protection comme du papier et entre dans {corps}
-      Le projectile stoppe net l'élan et s'enfonce dans {corps}
-      Le trait entre sous la clavicule et ne ressort pas
-      Un second trait se plante à côté du premier
-      Le tir part au bon moment et trouve {corps} à découvert
-      Le bois du trait casse, la pointe reste dans {corps}
-      Le trait traverse {membre} et continue sa course
-      Le projectile frappe si fort que le corps pivote sur place
-      Le trait se loge entre deux côtes`), mortel: lignes(`
-      Le trait se plante entre les deux yeux
-      Le projectile traverse la gorge et vibre encore
-      Un sifflement, et le trait s'enfonce jusqu'à l'empennage
-      Le tir frappe en plein cœur, avant même le bruit
-      Le trait entre par l'œil, et la tête part en arrière
-      Le projectile trouve le cou, juste au-dessus de la protection
-      Le trait cloue le corps à ce qui se trouve derrière
-      Un tir parfait, en plein front
-      Le trait perce le cœur, et le bois bat encore deux fois
-      Le projectile traverse {corps} et se perd au loin
-      Le trait arrive avant que la tête ne se tourne
-      Un claquement de corde, et tout est déjà fini
-      Le trait disparaît tout entier dans {corps}
-      Le tir cueille le corps en pleine course
-      Un trait dans la gorge, et plus aucun son n'en sort
-      Le projectile frappe à la tempe, sans un avertissement`) },
-    feu: { leger: lignes(`
-      Les flammes lèchent {membre}
-      Une gerbe d'étincelles brûle {membre}
-      La chaleur fait cloquer {membre}
-      Le feu court un instant sur {corps}
-      Une flammèche s'accroche à {membre}, vite étouffée
-      Le feu roussit {membre}
-      Des braises pleuvent sur {corps}
-      Une langue de feu passe trop près et cuit {membre}
-      La fumée pique les yeux, la flamme pique {membre}
-      Le souffle brûlant fait reculer d'un pas
-      Une cloque se lève déjà sur {membre}
-      La flamme effleure {corps} et repart
-      Une odeur de roussi monte aussitôt
-      Le feu mord {membre} puis s'éteint
-      Des étincelles s'accrochent partout et crépitent
-      La chaleur dessèche la bouche et cuit {membre}`), grave: lignes(`
-      Les flammes enveloppent {corps}
-      Le feu prend d'un coup et monte jusqu'au visage
-      La brûlure dévore {corps}
-      Une langue de feu frappe en pleine poitrine
-      Le feu grimpe le long du corps et trouve {membre}
-      Une boule de flammes éclate contre {corps}
-      La peau craque et noircit sur {corps}
-      Les flammes entrent sous la protection et y restent
-      Le feu s'accroche à {membre} et refuse de s'éteindre
-      Un rideau de flammes se referme, puis se rouvre
-      La chaleur fait fondre tout ce qui tenait sur {corps}
-      Le feu souffle en plein visage
-      Les flammes mangent {membre} avec un bruit de papier
-      Un brasier s'allume d'un coup sur {corps}
-      L'air brûle, et le respirer brûle encore plus
-      La flamme trouve {membre} et court jusqu'au visage`), mortel: lignes(`
-      Les flammes se referment et ne lâchent plus rien
-      Le feu monte d'un coup, et la silhouette disparaît dedans
-      Il ne reste bientôt que braise et fumée
-      Une torche vivante fait encore trois pas
-      Le feu entre avec le dernier souffle
-      Les flammes dansent encore quand plus rien ne bouge dessous
-      Un brasier avale la silhouette tout entière
-      Le cri se perd dans le ronflement des flammes
-      Le feu ne laisse qu'une forme noire, encore debout
-      La chaleur blanchit tout, un battement de cœur, puis tout noircit
-      Les flammes retombent, et il n'y a plus grand-chose à voir
-      Le feu monte plus haut que la tête et y reste
-      Des bras de flammes se referment sur {corps}
-      Un souffle ardent, et l'ombre reste imprimée sur le sol
-      Le corps s'embrase comme une torche de résine
-      Une dernière gerbe d'étincelles monte vers le ciel`) },
+      Ton coup tombe sur {membre} avec un bruit de viande qu'on attendrit
+      Le coup rebondit sur la garde et finit sur {membre}
+      Ton arme cogne {corps}, et les dents claquent
+      Le coup laisse une bosse dans la protection et une autre dans {membre}
+      Ton coup manque la tête, mais {membre} se trouvait sur le chemin
+      Le choc repousse l'adversaire de deux pas, talons plantés dans la terre
+      Ton arme touche {membre} de travers, avec le manche plus qu'avec le bout
+      Le choc engourdit {membre} jusqu'au bout
+      Tu frappes la garde, et c'est la garde qui frappe {corps}
+      Le coup tombe sur {membre}, et la marque sera belle demain
+      Ton arme tape {corps}, sans élan, mais avec son poids
+      Une boucle saute, roule par terre, et le coup finit dans {corps}
+      Le choc fait tourner l'adversaire d'un quart de tour
+      Ton coup écrase le bord de la protection contre {membre}
+      Le coup sonne creux sur {corps}
+      Le bout de ton arme touche {membre}, juste le bout`), grave: lignes(`
+      Ton coup tombe sur {membre}, et quelque chose craque dessous
+      Le choc enfonce la protection dans {corps}, et elle garde la forme
+      Ton arme prend {corps} de côté, et les pieds quittent le sol
+      Le coup plie {membre} dans un sens qui n'est pas prévu
+      Tu frappes la tête, et le casque fait presque un tour complet
+      Ton arme écrase {membre} contre {corps}
+      Le choc vide les poumons d'un seul coup
+      Tu frappes deux fois au même endroit, et la deuxième fois le bruit a changé
+      Le coup fauche les deux jambes en même temps
+      Ton arme tombe de haut sur {membre}, qui ne remonte pas
+      Le choc fait sauter deux dents, dont une roule jusqu'à tes pieds
+      Ton coup passe à travers la garde et continue jusque dans {corps}
+      Le choc envoie l'adversaire trois pas plus loin, sur le dos
+      Un craquement sec répond à ton coup, et il ne vient pas de ton arme
+      Le coup défonce {corps}, et la protection reste coincée dedans
+      Ton arme remonte sous le menton et fait claquer la mâchoire`), mortel: lignes(`
+      Ton arme tombe sur le crâne, et le crâne cède
+      Le coup casse la nuque avec un bruit de branche
+      Le choc enfonce la poitrine, qui ne se regonfle pas
+      Ton coup prend la tempe, et la tête part bien plus loin que le reste
+      Le coup enfonce {corps} de la profondeur d'un poing
+      Tu frappes à deux mains, de haut en bas, et le casque ne sert à rien
+      Ton arme brise la garde, puis l'épaule, puis la tête
+      Le choc jette le corps contre ce qui se trouve derrière, et il y reste un moment
+      Tu relèves ton arme, mais le second coup n'est plus nécessaire
+      Ton coup atteint la nuque pendant que l'adversaire se penche
+      Le choc brise le dos, et les jambes s'arrêtent avant le reste
+      Ton arme s'enfonce dans {corps} et tu la reprends avec difficulté
+      Le casque se plie sous le coup, avec ce qu'il y a dedans
+      Le premier coup met à genoux, le second tombe sur la tête
+      Ton coup écrase la gorge, et l'air ne passe plus
+      Le choc retourne la tête presque entièrement`) },
     poings: { leger: lignes(`
-      Le poing s'écrase sur {membre}
-      Un coup de genou cogne {corps}
-      Le coude frappe {membre}, sec et bref
-      Une bourrade rejette le corps en arrière
-      Une gifle du revers de la main claque sur la joue
-      Le poing effleure le menton et touche {membre}
-      Un coup de pied atteint {membre}
-      Deux coups rapides cherchent {corps}
-      Un coup d'épaule bouscule tout l'équilibre
-      Le poing glisse sur la garde et finit dans {corps}
-      Un talon écrase le pied
-      Une clé de bras, vite prise et vite perdue, tire sur {membre}
-      Le genou monte et ne trouve que {membre}
-      Le front cogne le nez, sans élan
-      Des doigts durs s'enfoncent dans {membre}
-      Une poussée des deux mains, en plein dans {corps}`), grave: lignes(`
-      Le poing cueille le menton de plein fouet
-      Un coup de tête fait tout tanguer
-      Les coups pleuvent sur {corps}, sans répit
-      Une prise tord {membre} jusqu'au craquement
-      Le poing s'enfonce dans {corps} et coupe tout élan
-      Un coup de genou cueille {corps} de bas en haut
-      Trois coups d'affilée, tous au même endroit
-      Le coude s'abat sur la nuque
-      Une prise soulève le corps et le jette au sol
-      Le poing trouve la tempe et tout vacille
-      Un coup de pied fauche les jambes par derrière
-      Les doigts se referment sur la gorge et serrent
-      Le crochet part de la hanche et finit dans la mâchoire
-      Le coup de tête brise le nez dans un bruit humide
-      Une main plaque la tête contre le sol
-      Le talon tombe de tout son poids sur {membre}`), mortel: lignes(`
-      Deux mains se referment sur le cou et ne lâchent plus
-      Un dernier coup de poing, et la nuque part en arrière
-      La prise se resserre, puis un craquement
-      La tête cogne la pierre, une fois de trop
-      Les mains serrent encore, longtemps après le dernier geste
-      Un coup à la gorge, bref, et l'air ne passe plus
-      Le bras se glisse sous le menton et tire d'un coup sec
-      Le poing frappe la tempe, une seule fois
-      Les coups continuent jusqu'à ce que plus rien ne réponde
-      Un coup de pied retourne la tête, un peu trop loin
-      La prise plie l'échine jusqu'au point où elle cède
-      Le corps percute le sol, tête la première
-      Le genou pèse sur la gorge et n'en bouge plus
-      Un crochet, puis le bruit de la tête contre la pierre
-      Les deux poings s'abattent ensemble sur la nuque
-      Une torsion rapide, comme on casse une branche`) },
+      Ton poing trouve {membre}, faute de mieux
+      Tu frappes la garde, tu te fais mal, et {membre} aussi
+      Une gifle part, franche, et laisse la marque des cinq doigts
+      Ton coude touche {membre} au passage
+      Ton genou monte et n'attrape que {corps}, sans élan
+      Tu pousses des deux mains, et l'adversaire recule en battant des bras
+      Ton front rencontre le nez d'en face, un peu trop doucement
+      Ton talon écrase un pied, avec application
+      Ton poing glisse sur la joue et finit sur l'oreille
+      Tu attrapes {membre}, tu tords, et ça t'échappe
+      Ton coup d'épaule cogne {corps} et déplace tout le monde d'un pas
+      Ton poing s'écrase sur {corps}, et tes phalanges s'en souviendront aussi
+      Tu tires par le col et tu frappes ce qui vient
+      Ton pied touche {membre}, ce qui n'était pas la cible
+      Deux coups rapides, un dans le vide, un dans {corps}
+      Tes doigts s'enfoncent dans {membre} et serrent`), grave: lignes(`
+      Ton poing entre dans {corps} et en chasse tout l'air
+      Ton front casse le nez d'en face, et le bruit est très net
+      Tu tords {membre} jusqu'à ce que ça craque
+      Ton genou monte dans {corps} pendant que tu tiens la tête
+      Ton poing prend la mâchoire, qui se décale
+      Tu soulèves l'adversaire, et le sol fait le reste
+      Trois coups tombent au même endroit, sans se presser
+      Tes mains trouvent la gorge et serrent
+      Ton coude descend sur la nuque offerte
+      Ton talon tombe de tout ton poids sur {membre}
+      Tu attrapes la tête et tu la présentes au sol
+      Ton crochet prend la tempe, et les yeux ne regardent plus au même endroit
+      Ton coup de pied arrive derrière le genou, puis un autre dans {corps}
+      Tu tiens d'une main, tu frappes de l'autre, et tu ne lâches pas
+      Ton poing frappe sous l'oreille, et tout le corps penche
+      Ton épaule enfonce {corps} contre ce qui se trouve derrière`), mortel: lignes(`
+      Tes mains serrent la gorge, et tu comptes jusqu'à ce que ça ne bouge plus
+      Ton bras passe sous le menton, tu tires, et ça craque
+      Ton poing écrase la gorge, et l'air ne passe plus
+      Tu frappes la tempe une fois, et une fois suffit
+      Tu frappes encore, et plus rien ne se lève pour te bloquer
+      La tête cogne la pierre, une première fois, puis une seconde
+      Ton genou reste sur la gorge aussi longtemps qu'il le faut
+      Tu tournes la tête d'un coup sec, au-delà de ce qu'elle permet
+      Ton pied prend la mâchoire, et la nuque ne suit pas
+      Tu soulèves le corps et tu le laisses retomber sur la nuque
+      Tes deux poings descendent ensemble sur la nuque
+      Ton coude casse quelque chose dans le cou
+      Tu serres, ça se débat, tu serres, ça se débat moins
+      Le coup fait tomber l'adversaire en arrière, et la tête arrive la première
+      Ton poing enfonce la poitrine, juste au-dessus du cœur
+      Tu plies le dos sur ton genou, jusqu'au bruit`) },
+    tir: { leger: lignes(`
+      Ton trait traverse {membre} sans s'arrêter et va se perdre derrière
+      Le trait se plante dans {membre}, pas bien profond, mais bien droit
+      Ton trait rebondit sur la protection et raye {corps}
+      Le trait arrache un bout d'oreille et continue
+      Ton tir part trop à gauche, mais {membre} aussi
+      Le trait perce le cuir et s'arrête au premier doigt de peau
+      Ton trait passe entre le bras et le flanc, et prend un peu des deux
+      Le trait touche {membre}, pend un instant, puis tombe
+      Ton trait frappe une boucle, perd son élan, et pique {corps}
+      Le trait ouvre {membre} sur la longueur d'un doigt
+      Ton trait reste accroché dans le vêtement, la pointe dans {membre}
+      Le tir est un peu court, et le trait arrive fatigué dans {corps}
+      Le trait cloue une manche, avec un peu de bras dedans
+      Ton trait ricoche sur la pierre et finit dans {membre}
+      Le trait effleure la gorge et se plante dans {membre}
+      Ton projectile claque sur {membre} et tombe par terre`), grave: lignes(`
+      Ton trait se plante dans {corps} jusqu'à la moitié du bois
+      Le trait entre dans {membre} et la pointe ressort de l'autre côté
+      Le trait arrête l'adversaire en plein pas et s'enfonce dans {corps}
+      Ton trait passe par la fente de la protection et n'en ressort pas
+      Le trait se plante sous la clavicule, et le bras retombe
+      Ton trait cloue {membre} contre {corps}
+      Le bois casse, la pointe reste dans {corps}
+      Le trait entre dans {corps} avec un bruit mat, presque discret
+      Ton trait se plante dans {membre}, et chaque mouvement le fait bouger
+      Le trait perce la protection et la garde accrochée à {corps}
+      Ton tir trouve {corps} pendant que la garde regarde ailleurs
+      Le trait entre par le côté et s'arrête contre une côte
+      Ton trait se plante si fort que l'adversaire fait un demi-tour
+      Le trait se plante à deux doigts du cou
+      Ton trait traverse {membre} et entre dans {corps}, pour ne rien gâcher
+      La corde claque, et le trait est déjà dans {corps}`), mortel: lignes(`
+      Ton trait entre dans l'œil, et la tête part en arrière
+      Le trait traverse la gorge, et le bois vibre encore
+      Ton trait se plante en plein cœur, deux battements avant la chute
+      Le trait entre au-dessus de la protection, dans le cou
+      Ton trait arrive pendant que la tête se tourne vers toi
+      Le trait disparaît dans {corps} jusqu'à l'empennage
+      Ton trait cloue le corps à ce qui se trouve derrière
+      Le trait frappe le front, bien au milieu
+      Ton trait entre dans la bouche ouverte, et le cri s'arrête là
+      Le trait traverse {corps} et se plante dix pas plus loin
+      Ton trait frappe la tempe, et l'autre côté s'ouvre aussi
+      Le trait entre dans le dos et la pointe sort devant
+      Tu lâches la corde, tu respires, et le trait est déjà dans la gorge
+      Le trait passe sous le bras levé et entre jusqu'au cœur
+      Ton trait perce {corps}, et la main se referme sur le bois
+      Le trait entre sous le casque, dans le seul endroit libre`) },
+    feu: { leger: lignes(`
+      Les flammes lèchent {membre}, le temps de roussir le poil
+      Une braise se glisse sous le col et y reste un moment
+      Le feu prend sur {membre}, et une main l'éteint aussitôt
+      La chaleur fait lever une cloque sur {membre}
+      Les flammes passent sur {corps} et laissent une trace noire
+      Une étincelle trouve {membre}, puis une dizaine d'autres
+      Le feu manque sa cible, mais pas les sourcils
+      La flamme accroche un bout de tissu et chauffe {membre}
+      Le métal de la protection devient brûlant contre {membre}
+      Le feu entoure {membre}, juste assez longtemps
+      La fumée entre dans la gorge, et la flamme touche {membre}
+      Le feu cuit {membre} à l'endroit où le cuir s'arrête
+      Un paquet de braises éclate contre {corps}
+      Les flammes montent d'un coup, et l'adversaire recule en se tapant dessus
+      Ça sent le cochon grillé, et le feu touche encore {membre}
+      Le feu court sur {corps}, puis s'éteint faute de quoi que ce soit à manger`), grave: lignes(`
+      Les flammes montent le long du corps et arrivent au visage
+      Le feu passe sous la protection et n'en sort plus
+      La peau noircit sur {corps} et craque
+      Le feu prend sur {membre}, et taper dessus ne sert plus à rien
+      Les flammes enveloppent {corps}, et l'air se met à trembler autour
+      Le cuir se rétrécit en brûlant et serre {corps}
+      Le feu entre dans la gorge en même temps que l'air
+      Les flammes prennent le dos pendant que les mains éteignent devant
+      Une boucle de métal fond et coule sur {membre}
+      Le feu mange la manche, puis ce qu'elle cachait
+      Les flammes montent plus haut que la tête, puis retombent sur {corps}
+      Le feu souffle en plein visage, et les paupières restent collées
+      La graisse prend feu sur {corps} et brûle toute seule
+      Les flammes tiennent {membre} et ne lâchent plus
+      Le feu gagne partout à la fois, de plus en plus haut, de plus en plus vite
+      La chaleur fait éclater la peau sur {corps}`), mortel: lignes(`
+      Les flammes se referment, et on ne voit plus que des bras
+      Le feu entre dans la bouche ouverte et descend
+      Les flammes couvrent tout, et le cri s'arrête avant elles
+      Le feu prend les cheveux, le dos, puis tout le reste
+      Les flammes brûlent encore debout, sur deux pas
+      Le feu ronfle, et l'odeur arrive jusqu'à toi
+      Les flammes montent d'un coup, puis elles n'ont plus besoin de monter
+      Le feu mange la protection, les sangles, puis {corps}
+      Tu vois une forme noire au milieu du feu, qui se plie lentement
+      La chaleur oblige tout le monde à reculer, sauf l'adversaire
+      Les flammes entrent sous la protection et y restent jusqu'au bout
+      Le feu crépite, et ce n'est pas du bois
+      Le corps brûle si fort que la terre fume autour
+      Les flammes prennent {corps} et ne laissent rien à éteindre
+      Le feu tourne deux fois autour du corps et se referme
+      L'air brûle à l'intérieur de la poitrine`) },
     magie: { leger: lignes(`
-      Une force invisible bouscule {corps}
-      Un froid qui n'est pas de ce monde saisit {membre}
-      L'air crépite et mord {membre}
-      Une lueur court sur {corps} et laisse une marque noire
-      Un frisson violet parcourt {membre}
-      Le sort griffe {corps} sans laisser de trace visible
-      Un poids étrange tombe sur {membre}
-      L'ombre mord {membre} pendant un clin d'œil
-      Un bourdonnement remplit la tête et fait plier {membre}
-      Le sort dévie, mais son écho frappe {corps}
-      Une odeur d'orage, puis une secousse dans {membre}
-      Des étincelles froides s'accrochent à {membre}
-      Un murmure inconnu paralyse {membre}
-      Le monde se brouille autour, une seconde de trop
-      Une main de brume pince {corps}
-      Le sort se dissipe en route, mais il pique encore {membre}`), grave: lignes(`
-      Le sort frappe {corps} et y reste, comme une main qui serre
-      L'air se déchire et projette le corps au loin
-      Une lumière malade s'enfonce dans {corps}
-      Les veines noircissent d'un coup sur {membre}
-      Le sort traverse la protection comme si elle n'existait pas
-      Une ombre plonge dans {corps} et en ressort plus épaisse
-      La lumière éclate à l'intérieur même de la poitrine
-      Le sort soulève le corps, puis le laisse retomber
-      Un givre noir se répand sur {corps}
-      La voix du sort résonne dans le crâne et tout chavire
-      Des griffes invisibles lacèrent {corps}
-      Le sol se dérobe, le ciel aussi, et la douleur arrive des deux
-      Un éclair sans bruit frappe {corps}
-      Le sort tord {membre} sans que rien ne le touche
-      Une brûlure glacée creuse {corps}
-      Toute chaleur quitte {corps} d'un seul coup`), mortel: lignes(`
-      Le sort se referme, et quelque chose s'éteint au fond des yeux
-      La lueur traverse {corps} et emporte la vie avec elle
-      Un mot, un silence, et le corps se vide de toute force
-      L'air se plie autour du corps, puis se referme
-      Le sort prononce un nom, et ce nom s'efface
-      L'ombre s'allonge, se retourne et emporte ce qui la portait
-      Une lumière noire sort par la bouche et les yeux
-      Le cœur s'arrête, comme une main qu'on referme
-      Le corps se fige, gris comme la pierre
-      Quelque chose arrache le souffle et l'emmène ailleurs
-      Le sort creuse {corps}, et il n'y a plus que du vide
-      Un craquement dans l'air, et la vie passe par la fente
-      Le froid monte jusqu'au cœur et s'y installe
-      La lueur grandit, avale la silhouette, puis s'éteint avec elle
-      Le temps semble hésiter, puis il reprend sans sa victime
-      Un dernier mot dans une langue morte, et c'est fini`) },
+      Ton sort touche {membre}, qui se met à trembler sans raison
+      Une ombre passe sur {membre} et y laisse une trace froide
+      Ton sort dévie, mais il emporte un peu de chaleur au passage
+      Un ongle noircit, puis deux, puis ça s'arrête
+      Quelque chose d'invisible pince {membre}, et assez fort
+      Ton sort claque contre {corps} et fait lever tous les poils
+      Une odeur d'orage arrive, puis une secousse dans {membre}
+      Ton sort entre dans {membre} et semble y chercher quelque chose
+      Le givre couvre {membre}, en plein jour
+      Un mot résonne dans la tête d'en face, qui ne le connaît pas
+      Ton sort fait saigner le nez, à peine
+      L'ombre de l'adversaire bouge avant l'adversaire, et {membre} se tord
+      Ton sort traverse {corps} comme un courant d'air dans une maison mal fermée
+      Une main que personne ne voit repousse {corps}
+      Ton sort glisse sur la protection et trouve {membre}
+      Tes doigts se ferment dans le vide, et {membre} se ferme aussi`), grave: lignes(`
+      Ton sort traverse la protection sans la toucher et entre dans {corps}
+      Les veines deviennent noires sur {membre}, puis plus haut
+      Ton sort soulève l'adversaire, puis cesse de s'en occuper
+      Quelque chose bouge sous la peau, dans {corps}, et remonte
+      Le froid entre dans {corps}, et la buée sort de la bouche
+      Ton sort tord {membre}, alors que rien n'y touche
+      La lumière sort par la bouche avant de s'éteindre
+      Ton sort serre {corps}, et les empreintes de doigts apparaissent
+      L'ombre se décolle du sol et entre dans {corps}
+      Le sort fait vieillir {membre} de quarante ans
+      Ton sort frappe sans bruit, et les oreilles se mettent à saigner
+      Une croûte grise et dure recouvre {membre}
+      Ton dernier mot reste dans la tête d'en face et continue tout seul
+      Des griffures apparaissent sur {corps}, une par une
+      Ton sort arrache la chaleur, d'abord les mains, puis le reste
+      Les yeux deviennent blancs, puis noirs, puis blancs`), mortel: lignes(`
+      Ton sort serre le cœur, et tu refermes la main
+      Une lumière noire sort par la bouche et par les yeux
+      Ton sort éteint les yeux, l'un après l'autre
+      L'ombre de l'adversaire s'en va, et le corps ne peut pas la suivre
+      Le sort dessèche {corps} jusqu'à ce qu'il ne reste que la forme
+      Ton sort prend le souffle et ne le rend pas
+      Le froid arrive au cœur, qui bat encore une fois, par habitude
+      La chair devient grise, puis elle devient de la pierre, ou presque
+      Ton sort entre dans {corps} et quelque chose d'autre en sort
+      Tu dis le dernier mot, et le cœur d'en face l'écoute
+      Les années passent toutes d'un coup sur le visage
+      Ton sort traverse {corps}, et la lumière qu'il laisse s'éteint lentement
+      Le sort arrache un nom, et personne ne s'en souvient plus
+      Quelque chose tire de l'intérieur et creuse {corps}
+      Ton sort ferme la gorge sans que personne n'y touche
+      La buée sort de la bouche une dernière fois, bien trop longtemps`) },
     crocs: { leger: lignes(`
-      Les crocs se plantent dans {membre} et lâchent aussitôt
-      Les griffes laissent trois sillons sur {corps}
-      La mâchoire claque et n'attrape que la peau
-      Un coup de griffe ouvre {membre}
-      Une griffe accroche {membre} et glisse
-      Les dents claquent et pincent {membre}
-      Un coup de patte déchire la peau sur {corps}
-      Les crocs percent la protection et effleurent {membre}
-      Une morsure rapide, lâchée aussitôt, marque {membre}
-      Les griffes cherchent {corps} et ne trouvent qu'un bout de peau
-      La mâchoire attrape {membre} de travers
-      Un coup de dents au passage touche {membre}
-      Quatre marques rouges apparaissent sur {corps}
-      Les crocs glissent sur l'os et repartent
-      La gueule happe {membre}, puis recule en grondant
-      Une griffe reste un instant plantée dans {membre}`), grave: lignes(`
-      Les crocs se referment sur {membre} et secouent
-      Les griffes labourent {corps}
-      La mâchoire arrache un morceau et recule
-      Le poids de l'attaquant renverse tout, crocs en avant
-      Les crocs s'enfoncent dans {corps} et tirent en arrière
-      La mâchoire se verrouille sur {membre}
-      Un bond, tout le poids en avant, et les griffes ouvrent {corps}
-      Les crocs déchirent {membre} d'un coup de tête
-      Les griffes passent sous la garde et fouillent {corps}
-      La gueule se referme et broie {membre}
-      Une morsure profonde, puis une seconde, plus profonde encore
-      Les griffes s'ancrent dans {corps} et descendent
-      La mâchoire traîne sa proie sur trois pas
-      Les crocs traversent la protection et trouvent {corps}
-      Un coup de patte fait tourner le corps sur lui-même
-      Les dents raclent l'os et ne lâchent pas`), mortel: lignes(`
-      Les crocs trouvent la gorge et ne la lâchent plus
-      Les griffes ouvrent {corps} de part en part
-      La mâchoire se referme sur la nuque, puis un craquement
-      Les crocs arrachent, encore et encore
-      La gueule se referme sur la tête, et le bruit suffit
-      Les crocs secouent une dernière fois ce qui ne se défend plus
-      Les griffes s'abattent ensemble et ouvrent {corps}
-      La mâchoire trouve le cou et serre jusqu'au silence
-      Un bond, un poids, et la gorge n'est déjà plus là
-      Les crocs cherchent le cœur et le trouvent
-      La mâchoire se ferme, tire, et emporte trop
-      Les griffes clouent le corps au sol, les crocs font le reste
-      Un coup de patte brise la nuque en passant
-      Les dents se rejoignent à travers {corps}
-      La curée commence avant la fin du dernier cri
-      Une seule morsure, au bon endroit`) },
+      Les crocs attrapent {membre} et lâchent aussitôt
+      Les griffes laissent quatre traits sur {corps}
+      Les crocs se referment sur le cuir et goûtent un peu {membre}
+      Une griffe se prend dans une boucle et dérape sur {membre}
+      Les dents claquent dans le vide, puis sur {membre}
+      Un coup de patte emporte la manche et égratigne {membre}
+      Les crocs pincent {membre}, sans parvenir à fermer
+      La gueule prend un morceau de vêtement et un tout petit peu plus
+      Les griffes cherchent {corps} et trouvent surtout du cuir
+      Les crocs laissent une rangée de trous bien alignés dans {membre}
+      La gueule bouscule {corps} plus qu'elle ne mord
+      Une dent reste plantée dans la protection, une autre touche {membre}
+      Les griffes passent sur le visage et s'arrêtent au bord de l'œil
+      La mâchoire attrape {membre} de travers et ne trouve pas sa prise
+      Les griffes tirent sur {membre}, comme pour voir si ça vient
+      Les crocs touchent {membre}, et la bave fait le reste`), grave: lignes(`
+      Les crocs se ferment sur {membre} et secouent
+      La gueule ouvre {membre} et garde un morceau
+      Les griffes entrent dans {corps} et descendent
+      Les crocs traversent le cuir et se rejoignent presque
+      La mâchoire se bloque sur {membre}, et on entend l'os
+      Les griffes passent sous la protection et creusent {corps}
+      La gueule prend {membre}, recule, et tout le corps doit suivre
+      Les crocs entrent dans {corps} une première fois, puis cherchent mieux
+      Un coup de patte jette l'adversaire au sol, et les crocs suivent
+      Les griffes ouvrent {corps} en quatre endroits à la fois
+      La gueule lâche {membre} et mord plus haut
+      Les crocs raclent l'os, et le bruit est difficile à oublier
+      Les griffes s'accrochent au dos et montent vers le cou
+      La mâchoire écrase {membre} sans se presser
+      Les crocs tirent d'un côté, les griffes de l'autre
+      La gueule se ferme sur l'épaule, tout près du cou`), mortel: lignes(`
+      Les crocs trouvent la gorge et ferment
+      La gueule prend la nuque et secoue, une fois, deux fois
+      Les griffes ouvrent {corps}, et la gueule entre dedans
+      Les crocs se rejoignent à travers le cou
+      La mâchoire se ferme sur la tête, et ça craque
+      Les griffes tiennent le corps au sol pendant que les crocs travaillent
+      La gueule arrache la gorge et recule avec
+      Les crocs serrent, attendent, puis serrent encore
+      Un coup de patte prend la tête et l'emmène trop loin
+      Les crocs entrent dans {corps} et n'en sortent qu'avec quelque chose
+      La mâchoire traîne le corps sur trois pas, puis s'arrête de tirer
+      Les griffes entrent sous les côtes et remontent
+      La gueule lâche enfin prise, parce que ça ne bouge plus
+      Les crocs se plantent dans la nuque, et les jambes s'arrêtent
+      La bête mord là où ça bat, et ça bat de moins en moins
+      Les griffes ouvrent la gorge d'un geste, presque sans y penser`) },
   };
 
   // Qui reçoit : ce qu'on touche, sa réaction, et sa façon de quitter le combat.
@@ -409,512 +411,528 @@
     humain: {
       membre: ['le bras', 'l\'épaule', 'la cuisse', 'la main', 'le mollet'], corps: ['le ventre', 'la poitrine', 'le flanc', 'les côtes'],
       leger: lignes(`
-        un juron, un pas en arrière
-        les dents se serrent, la garde tient
-        le regard se durcit
-        une grimace, vite cachée
-        un filet de sang, rien de plus
-      un souffle entre les dents
-      la main cherche la douleur, puis reprend l'arme
-      un rire nerveux, sans joie
-      un pas de côté, la garde remonte
-      un regard vers le bas, puis droit devant
-      la mâchoire se crispe, rien de plus
-      un sifflement de douleur, et la colère qui suit
-      les doigts se resserrent sur l'arme
-      « C'est tout ? »
-      une insulte, crachée plus que dite
-      un pas chancelant, vite rattrapé
-      les yeux se plissent, la garde se ferme
-      la douleur attendra
-      un grognement, et l'attaque reprend`),
+      « Raté. Enfin, presque. »
+      Un juron part, dans une langue que personne ici ne parle
+      L'adversaire regarde la marque, puis te regarde
+      « C'est ma bonne chemise. »
+      La garde remonte aussitôt
+      Il en faudra plus
+      Un crachat par terre, et la garde remonte
+      L'adversaire souffle par le nez et reprend sa place
+      « Ma sœur tape plus fort. »
+      Un pas en arrière, puis un autre en avant
+      La main vérifie que tout est encore là, et tout est encore là
+      L'adversaire serre les dents, ou ce qu'il en reste
+      Le sourire d'en face a disparu
+      « Tu vas le regretter. » La voix tremble un peu
+      L'adversaire change d'appui et ne dit rien
+      Un grognement, et le combat reprend
+      Les doigts se resserrent un par un
+      « Aïe. » C'est dit sans méchanceté`),
       grave: lignes(`
-        la garde s'effondre un instant
-        un cri, et un genou à terre
-        le sang coule entre les doigts
-        le souffle se coupe net
-        les jambes tremblent, mais tiennent encore
-      le visage devient gris
-      l'arme manque de tomber
-      un mot commence et ne finit pas
-      la garde descend, trop lourde à tenir
-      un genou plie, puis se redresse par orgueil
-      le regard cherche de l'aide
-      une main se plaque sur la blessure et n'y suffit pas
-      la bouche s'ouvre sans un son
-      trois pas en arrière, dos contre le vide
-      le prochain coup sera de trop
-      la respiration devient un sifflement
-      tout le corps tremble, l'arme reste levée
-      un filet de sang au coin des lèvres
-      les yeux s'écarquillent, enfin conscients du danger`),
+      Un genou touche terre, puis se relève
+      La garde descend, et ne remonte qu'à moitié
+      La main appuie sur la plaie, mais le sang passe entre les doigts
+      « Attends… » Mais personne n'attend
+      L'adversaire ouvre la bouche, et aucun son ne sort
+      Trois pas en arrière, puis un quatrième pour ne pas tomber
+      Le visage devient gris
+      Les jambes tremblent, et l'adversaire les regarde trembler
+      « C'est rien. » Ce n'est pas rien
+      Le souffle siffle à chaque fois qu'il entre
+      L'adversaire tient encore debout, sans savoir comment
+      L'adversaire cherche quelqu'un du regard, derrière toi
+      La tête dodeline, puis se redresse d'un coup
+      Il reste de la colère, mais plus beaucoup de force
+      L'adversaire avale quelque chose de chaud et ne le recrache pas
+      Les yeux cherchent la sortie, puis reviennent sur toi
+      Le prochain coup sera de trop, et ça se voit
+      La voix casse au milieu d'un ordre`),
       meurt: lignes(`
-        le corps s'écroule d'un bloc
-        le regard se vide avant même la chute
-        un dernier souffle, et plus rien
-        les genoux cèdent, puis le visage touche la terre
-        une main cherche la blessure, puis retombe
-      les doigts s'ouvrent un à un, l'arme glisse
-      un nom murmuré, que personne n'entend
-      le corps reste debout une seconde de trop, puis s'effondre
-      les yeux restent ouverts, mais ne voient plus
-      un pas, un autre, puis la chute
-      la bouche forme un mot qui ne viendra pas
-      la surprise reste figée sur le visage
-      le silence se fait tout autour
-      un genou, puis l'autre, puis plus rien
-      la tête s'incline, comme pour dormir
-      un soupir presque soulagé, et c'est fini
-      les mains grattent la terre, puis se calment
-      le corps bascule en arrière, bras ouverts
-      l'arme touche le sol avant le corps`),
+      Les genoux plient, puis le reste suit
+      Une main cherche un appui, n'en trouve pas, et retombe
+      L'adversaire fait encore un pas, puis tombe en avant
+      Le corps reste debout un instant, sans raison, puis tombe
+      Les doigts s'ouvrent, et ce qu'ils tenaient tombe avant eux
+      Les yeux restent ouverts
+      Les lèvres bougent encore, mais il n'y a plus de voix derrière
+      Une botte racle la terre, deux fois, puis s'arrête
+      Le corps tombe assis, puis se couche sur le côté
+      La chute fait très peu de bruit
+      L'adversaire regarde ses mains, puis ne regarde plus rien
+      Le corps s'affaisse lentement, jusqu'à la terre
+      La poitrine se vide et ne se remplit plus
+      Le visage garde l'air surpris
+      Une main se referme sur une poignée de terre et la garde
+      Le corps tombe, et personne ne vient le relever
+      Le dernier souffle sort, long, et rien ne revient
+      La tête touche le sol en dernier`),
       inconscient: lignes(`
-        les yeux se révulsent, le corps glisse au sol, mais il respire encore
-        les jambes lâchent et tout devient noir
-        la tête heurte le sol, plus un geste, juste un râle
-        le corps s'affaisse contre ce qui l'arrête, sans connaissance
-      les paupières battent, puis se ferment
-      le corps tombe comme un sac, mais la poitrine se soulève encore
-      l'arme tombe, et son porteur la suit, à peine vivant
-      un dernier pas de travers, puis le noir
-      les mots deviennent bouillie, puis silence, le souffle reste
-      la chute est longue, le pouls est faible, mais il est là
-      le corps se replie sur lui-même et ne répond plus
-      la tête dodeline, les genoux lâchent, le souffle tient
-      plus un geste, sauf une main qui tressaille
-      le regard se perd, puis se retourne sous les paupières
-      un gémissement, la joue contre le sol, puis rien
-      tout s'éteint d'un coup, sauf la respiration`),
+      Le corps tombe d'un bloc, mais la poitrine se soulève encore
+      Les yeux se retournent, et l'adversaire se couche dans la poussière
+      L'adversaire tombe à genoux, puis le nez dans la terre, et respire
+      Une dernière insulte commence, mais la fin attendra le réveil
+      La tête touche le sol, et un ronflement mouillé en sort
+      Les jambes lâchent d'abord, la tête ensuite. Le cœur bat toujours
+      L'adversaire s'assoit, l'air de réfléchir, puis bascule
+      Le corps ne répond plus, mais une main tressaille encore
+      Les paupières tombent, et le reste avec. Ça respire
+      L'adversaire s'écroule contre le premier appui venu et n'en bouge plus
+      Plus un geste, sauf une bulle au coin de la bouche
+      Le corps s'étale de tout son long. Vivant, mais pas très utile
+      L'adversaire vacille, demande l'heure, et tombe
+      Le regard se vide, mais le souffle continue tout seul
+      Tout s'éteint d'un coup, sauf la respiration`),
       renonce: lignes(`
-        l'arme tombe, les deux mains se lèvent
-        c'est assez : la fuite, en laissant l'arme derrière
-        un genou à terre, et un seul mot : « Pitié. »
-        le regard cherche la sortie, puis le corps recule en titubant
-      « Assez ! », et l'arme glisse au sol
-      les épaules tombent, le combat est fini
-      un regard aux autres, puis la course vers le couvert
-      les mains tremblent trop pour tenir encore l'arme
-      « Je parlerai, je dirai tout ! »
-      le dos tourné, sans même ramasser ses affaires
-      à quatre pattes, puis debout, puis loin d'ici
-      la garde s'ouvre, volontairement, et le regard se baisse
-      « Pas pour ce prix-là », et le combat s'arrête
-      le corps se roule en boule, les bras sur la tête
-      un pas en arrière, un autre, puis la fuite
-      l'arme est posée au sol, lentement, bien en vue`),
+      « C'est bon, c'est bon ! » Les deux mains sont en l'air
+      L'arme tombe, et l'adversaire la repousse du pied vers toi
+      L'adversaire tourne les talons et court, sans demander son reste
+      « On m'a pas payé pour ça. »
+      Un genou à terre, puis l'autre, et les mains bien en vue
+      L'adversaire recule, recule encore, puis se met à courir
+      « Je sais des choses ! » Reste à savoir lesquelles
+      L'adversaire s'enfuit en boitant, plus vite qu'on ne l'aurait cru
+      Les épaules tombent, et l'arme avec
+      « Pas le visage. » Les mains se lèvent
+      L'adversaire se couche par terre et met ses bras sur sa tête
+      Un regard vers les autres, un regard vers la sortie, et le choix est vite fait
+      « J'ai trois enfants. » Puis, après un temps : « Deux. »
+      L'arme se pose par terre, tout doucement
+      L'adversaire s'assoit et refuse de continuer`),
     },
     bete: {
       membre: ['l\'épaule', 'l\'échine', 'le cou'], corps: ['le flanc', 'le torse', 'le ventre', 'le dos'],
       leger: lignes(`
-        un grondement, et le regard s'allume
-        un bond de côté, sans fuir
-        un cri bref, puis un pas en avant
-        la créature secoue la tête, plus furieuse encore
-      un feulement, et le corps se ramasse
-      la créature lèche la plaie sans quitter la cible des yeux
-      un recul, puis un cercle lent autour de sa proie
-      le poil se hérisse sur tout le dos
-      un claquement de mâchoires en réponse
-      la créature piétine le sol, prête à charger
-      un cri rauque, plus de rage que de douleur
-      la queue fouette l'air
-      un frisson court sur le dos, et rien d'autre
-      la tête se tourne, lentement, vers le coupable
-      un souffle bruyant, les pattes s'écartent
-      la créature hésite, puis avance quand même`),
+      La créature grogne et ne recule pas
+      La créature lèche la marque sans te quitter des yeux
+      Un cercle commence, lent, autour de toi
+      Tous les poils du dos se dressent
+      La créature secoue la tête, et la bave vole
+      Un bond de côté, et elle est déjà revenue
+      La créature gratte la terre, trois fois
+      Un souffle chaud sort des narines
+      Elle a mal, et elle sait maintenant qui en est la cause
+      La créature montre les dents, toutes les dents
+      Le grondement descend, de plus en plus bas
+      Elle renifle la marque et semble vexée
+      La queue bat l'air, de plus en plus vite
+      La créature hésite, mais pas longtemps
+      Les muscles roulent sous la peau, et la créature avance`),
       grave: lignes(`
-        un hurlement, et la créature recule en boitant
-        tout le corps se dérobe un instant
-        le sang goutte à chaque pas
-        les mâchoires claquent dans le vide
-      une patte traîne maintenant derrière
-      un cri qui fait taire tout le reste
-      la créature tourne sur elle-même, affolée
-      le souffle devient court et rauque
-      la créature tombe, se relève, retombe presque
-      les yeux roulent, blancs de douleur
-      une traînée de sang marque chaque pas
-      la créature frappe au hasard, aveuglée
-      un long gémissement, presque humain
-      le corps se plaque au sol, toujours menaçant
-      la créature recule jusqu'à ne plus avoir de place
-      la rage tient encore debout ce que la force ne tient plus`),
+      Une patte ne touche plus le sol
+      La créature recule, trébuche, et recule encore
+      Le cri fait taire tout le reste
+      Le sang goutte derrière elle à chaque pas
+      La créature mord l'air, à côté de toi
+      Les flancs battent trop vite
+      Elle tourne sur elle-même et cherche d'où vient le mal
+      La créature se plaque au sol et gronde encore
+      Un œil se ferme, l'autre te suit
+      Elle tombe, se relève, et s'appuie contre ce qu'elle trouve
+      Un râle se mêle au grondement
+      La créature cherche une issue, et il n'y en a pas de son côté
+      La tête descend, mais les dents restent dehors
+      Elle avance encore, et ce n'est plus la force qui la pousse
+      Le souffle sort en petits coups secs`),
       meurt: lignes(`
-        la créature roule au sol et ne se relève pas
-        les membres battent encore l'air, puis s'arrêtent
-        un dernier grondement s'éteint dans la gorge
-        la masse s'effondre et soulève la poussière
-      la créature fait encore trois pas, puis s'arrête pour toujours
-      un spasme, un autre, puis l'immobilité
-      la tête retombe avec un bruit sourd
-      le grand corps se couche, presque doucement
-      les griffes creusent la terre une dernière fois
-      l'œil se voile, le souffle s'arrête
-      un râle, une secousse, puis le silence
-      la créature s'écroule sur place, comme coupée de ses fils
-      les flancs se soulèvent, retombent, et ne se soulèvent plus
-      le cri s'arrête au milieu
-      la créature glisse au sol et n'essaie plus de se lever
-      tout ce poids tombe d'un coup, et le sol tremble`),
+      La créature se couche sur le côté, presque doucement
+      Les pattes courent encore un peu, dans le vide
+      Les flancs se soulèvent, retombent, et c'est la dernière fois
+      La créature fait trois pas de plus, puis tombe
+      Le grondement continue un moment, puis s'arrête
+      La masse tombe, et tu le sens dans tes pieds
+      Une griffe gratte la terre, puis ne gratte plus
+      L'œil reste ouvert et ne suit plus personne
+      Le cri s'arrête au milieu
+      La créature s'assoit, l'air étonné, puis s'écroule
+      La gueule s'ouvre, et rien n'en sort
+      Un frisson part de la tête et va jusqu'à la queue. Ensuite, rien
+      Le corps fume un peu dans l'air froid
+      La créature pose la tête au sol et ne la relève pas
+      Les mouches arrivent déjà`),
       inconscient: lignes(`
-        la créature s'écroule sur le côté, les flancs à peine soulevés
-        les membres lâchent, un râle, plus un geste
-        la tête retombe, les yeux restent mi-clos
-      la créature chancelle, se couche et ne bouge plus, le souffle court
-      les yeux se ferment, mais les flancs battent encore
-      le corps s'affaisse, une patte tressaille toujours
-      un grognement qui s'étire, puis le sommeil des assommés
-      la créature tombe de côté et reste là, vivante
-      les mâchoires se relâchent, le souffle soulève la poussière
-      plus de force, plus de rage, juste une respiration
-      la créature s'étale de tout son long, sonnée`),
+      La créature s'écroule, mais les flancs bougent encore
+      La tête tombe, la langue aussi, et le souffle continue
+      La créature se couche et ne se relève pas, pour l'instant
+      Les pattes lâchent toutes les quatre en même temps. Ça respire
+      Le grondement devient un ronflement
+      Les yeux se ferment, mais une oreille bouge toujours
+      La créature tombe assise, puis couchée, puis plus rien, sauf le souffle
+      La masse s'étale et ne bouge plus, mais elle est chaude et elle respire
+      Un dernier coup de dents, dans le vide, puis la tête tombe
+      La créature dort, si l'on veut`),
       renonce: lignes(`
-        la créature gémit et détale sans se retourner
-        la créature baisse la tête, recule, puis disparaît
-        un dernier grondement, et la créature abandonne sa proie
-      la créature lâche prise et file ventre à terre
-      un dernier regard, puis les fourrés se referment
-      la créature recule sans tourner le dos, puis s'évanouit au loin
-      un cri plaintif, et la fuite
-      la faim ne vaut pas ce prix, la créature s'en va
-      la créature se couche, ventre exposé, et ne menace plus
-      elle boite vers l'ombre la plus proche
-      la créature fuit en renversant tout sur son passage`),
+      La créature file ventre à terre, sans se retourner
+      Elle recule, tu avances, et elle s'en va
+      Il y a des proies plus faciles, et elle vient de s'en souvenir
+      La créature baisse la tête et disparaît par où elle est venue
+      Elle pousse un petit cri, indigne de sa taille, et s'enfuit
+      Un dernier grondement, pour la forme, puis elle détale
+      La créature boite vers l'ombre, et l'ombre se referme
+      Elle te regarde longtemps, puis se détourne
+      La créature s'enfuit en renversant tout sur son passage
+      Elle se couche et montre son ventre`),
     },
     mort: {
       membre: ['un bras sec', 'l\'épaule', 'une main décharnée'], corps: ['la cage thoracique', 'le torse', 'le flanc'],
       leger: lignes(`
-        aucun cri, pas même un regard
-        un éclat tombe, la marche continue
-        rien ne saigne, rien ne ralentit
-      la tête pivote, sans hâte, vers l'origine du coup
-      un peu de poussière tombe, et c'est tout
-      le trou reste là, sec et vide
-      la créature ne semble même pas l'avoir senti
-      un os claque, puis se remet en place
-      le pas ne change pas de rythme
-      un grincement, comme une vieille porte
-      la bouche s'ouvre sur un rire sans souffle
-      un lambeau se détache et tombe derrière
-      les orbites restent fixées droit devant`),
+      La chose ne semble pas avoir remarqué
+      Un peu de poussière tombe, et c'est tout
+      La tête se tourne vers toi, lentement, avec un grincement
+      Rien ne saigne, rien ne ralentit
+      Un os tombe, et la chose marche dessus
+      La bouche s'ouvre pour crier, mais il n'y a plus de quoi
+      Le pas reste le même, exactement le même
+      Le trou est là, bien visible, et ça n'a pas l'air de compter
+      La chose penche la tête et continue d'avancer
+      Un ver tombe, et c'est lui qui semble le plus dérangé
+      Les orbites te fixent, vides, et pourtant elles te fixent
+      La chose fait un bruit de vieille porte`),
       grave: lignes(`
-        le corps se tord, puis se redresse de travers
-        un morceau se détache et tombe, sans un bruit
-        la créature vacille, comme si elle oubliait comment tenir debout
-      un membre pend, retenu par presque rien
-      la créature perd l'équilibre et repart à quatre pattes
-      les os se dispersent, puis hésitent à se rassembler
-      le crâne penche, trop loin, et la marche continue
-      la créature regarde le trou béant, sans comprendre
-      quelque chose de noir et de sec s'écoule
-      la mâchoire tombe, le reste avance encore
-      un craquement court de haut en bas
-      la créature s'arrête, comme si l'ordre d'avancer avait faibli
-      une odeur de tombe ouverte se répand`),
+      Un bras pend, retenu par un fil
+      La chose tombe, puis se relève dans le mauvais sens
+      La mâchoire tombe par terre, et le reste avance encore
+      Quelque chose de noir coule, épais, presque sec
+      La tête penche trop loin, et la marche continue
+      La chose s'arrête, semble oublier pourquoi, puis se souvient
+      Une odeur de cave sort du trou
+      La chose continue à quatre pattes
+      Les os se déboîtent et mettent du temps à revenir
+      La chose regarde le trou, y passe la main, et avance
+      Une jambe part d'un côté, le corps de l'autre
+      Les doigts tombés par terre bougent encore`),
       meurt: lignes(`
-        ce qui tenait ce corps le lâche, et tout retombe
-        la créature se fige, puis s'éparpille au sol
-        un long soupir, et la lueur s'éteint
-      les os tombent un à un, comme un collier rompu
-      la poussière retourne à la poussière
-      le corps se souvient enfin qu'il était mort
-      la créature s'écroule en un tas sans forme
-      les orbites se vident de leur lueur
-      un murmure, peut-être un merci, puis plus rien
-      le crâne roule plus loin et s'arrête
-      ce qui marchait se couche, cette fois pour de bon
-      la créature se défait, morceau par morceau
-      le silence revient, avec une odeur de vieille terre`),
+      Les os tombent un par un, et le dernier roule jusqu'à toi
+      La chose s'arrête et se vide de ce qui la tenait debout
+      Il ne reste qu'un tas, qui ne bouge plus. Tu regardes quand même deux fois
+      La lueur des orbites baisse, baisse encore, puis s'éteint
+      Le corps retombe et redevient ce qu'il était, un mort
+      La chose tombe en poussière, et la poussière met du temps à retomber
+      Un soupir sort, alors qu'il n'y a plus de poumons
+      Le crâne roule, s'arrête, et regarde ailleurs
+      La chose se couche, et cette fois c'est pour de bon
+      Tout ce qui tenait se détache
+      Les mains lâchent en dernier
+      La chose tombe à genoux et se défait par le haut`),
       inconscient: lignes(`
-        la créature s'immobilise, vidée, mais quelque chose y remue encore
-        le corps tombe et ne bouge plus, pour l'instant
-      la créature s'effondre, mais un doigt gratte encore le sol
-      tout retombe, sauf une lueur au fond des orbites
-      le corps se disloque, sans vraiment finir
-      la créature reste à genoux, éteinte, en attente
-      plus un geste, mais rien ne dit que c'est terminé
-      les os s'éparpillent, et tremblent encore un peu`),
+      La chose tombe, mais un doigt gratte encore la terre
+      Les os s'éparpillent. Certains bougent encore un peu
+      La lueur baisse au fond des orbites, sans s'éteindre
+      La chose reste à genoux et ne bouge plus, pour l'instant
+      Le corps s'arrête au milieu d'un pas et reste ainsi
+      Tout tombe, sauf la main, qui met plus de temps
+      La chose ne bouge plus. Rien ne dit que ça va durer
+      La mâchoire claque encore, toute seule, de moins en moins vite`),
       renonce: lignes(`
-        la créature recule dans l'ombre et s'y efface
-        elle s'arrête, tourne la tête vers un appel lointain, puis s'en va
-      la créature se détourne, comme si on l'appelait
-      elle s'enfonce dans la terre, sans un regard
-      la lueur faiblit, et la créature repart d'où elle vient
-      elle se fige, puis marche lentement vers l'obscurité
-      la créature oublie sa proie et s'éloigne
-      elle se couche là où elle est et redevient un simple corps`),
+      La chose se détourne, comme si quelqu'un l'appelait
+      Elle s'arrête, écoute, et repart d'où elle vient
+      La chose se couche dans la terre et tire la terre sur elle
+      Elle t'oublie, tout simplement, et s'éloigne
+      La lueur tremble, et la chose recule dans l'ombre
+      La chose range ses os et s'en va
+      Elle passe à côté de toi, sans te voir, et continue
+      La chose regarde ses mains, longtemps, puis s'éloigne`),
     },
   };
 
   // L'adversaire attaque : ce qui arrive à sa cible.
   const ATTAQUES = {
     touche: lignes(`
-      Le coup passe la garde : la cible recule, le souffle coupé.
-      Le coup porte en plein : le goût du sang monte aux lèvres.
-      L'attaque trouve la faille : la douleur arrive une seconde plus tard.
-      Trop tard pour bouger : le choc fait tourner la tête.
-      Le coup touche, et le sol se rapproche dangereusement.
-      Le coup passe là où personne ne l'attendait.
-      Une douleur vive, puis les jambes qui hésitent.
-      L'attaque porte : un cri échappe, impossible à retenir.
-      La garde arrive trop tard, et le corps paie.
-      Le monde se réduit à un point de douleur.
-      Un pas en arrière, un autre : tenir debout devient un effort.
-      Le coup touche, et le silence se fait un instant.
-      L'impact arrache un gémissement et un peu d'assurance.
-      Ça touche, et ça fait mal bien plus loin que la peau.
-      Le choc fait lâcher un mot qu'on ne répète pas.`),
+      Le coup passe ta garde, et tu recules de deux pas sans l'avoir demandé.
+      Tu vois le coup arriver. Le voir ne suffit pas.
+      Le coup te touche, et le goût du sang te monte dans la bouche.
+      Ta garde arrive juste après le coup, ce qui est un peu tard.
+      Tu tiens encore debout, mais le sol s'est rapproché.
+      Le coup te coupe le souffle, et l'air met du temps à revenir.
+      Ton pied glisse, et le coup te trouve à ce moment-là.
+      Tu entends le coup avant de le sentir. Ensuite, tu le sens.
+      Le coup te prend de côté, là où tu ne regardais pas.
+      La sangle de ta protection lâche, et ce n'est pas la seule chose.
+      Tes oreilles sifflent, et la voix de tes compagnons vient de très loin.
+      Le coup te touche, et une chaleur descend le long de ton flanc.
+      Tu pares le premier coup. Il y en avait deux.
+      Le choc te fait tourner sur place, et tu te retrouves dos à la menace.`),
     esquive: lignes(`
-      Un pas de côté au dernier instant : le coup fend l'air.
-      Une roulade dans la poussière : l'attaque passe juste au-dessus.
-      Le coup siffle à un cheveu du visage, sans rien toucher.
-      Le corps plonge avant la tête : l'attaque frappe le vide.
-      Le coup passe si près que l'air fouette la peau.
-      Un saut en arrière, les talons au bord du vide.
-      Le corps se tord, et l'attaque ne trouve que l'ombre.
-      Trop lent : l'attaque arrive là où il n'y a plus personne.
-      Une glissade, un genou au sol, et le danger est passé.
-      Un réflexe, rien de plus, et c'est bien assez.
-      L'attaque emporte un bout d'étoffe, et rien d'autre.
-      Le coup frappe le sol, là où se tenait la cible.
-      Un demi-tour sur place, et l'attaque se perd.
-      La chance, ou l'habitude : le coup manque de peu.`),
+      Tu fais un pas de côté, et le coup passe exactement où tu étais.
+      Tu te baisses, et le coup te décoiffe.
+      Ton pied glisse, tu tombes, et le coup passe au-dessus. On dira que c'était voulu.
+      Tu recules d'un pas. Le bon.
+      Le coup frappe la terre, à une main de ta botte.
+      Tu te jettes au sol, tu roules, et tu te relèves avec de la boue partout.
+      Le coup t'enlève un bouton, et seulement un bouton.
+      Tu bouges avant même d'avoir vu le coup, et tu as raison.
+      Le coup passe si près que tu en sens le vent sur ta joue.
+      Tu tournes sur toi-même, et l'adversaire frappe ton ombre.
+      Tu n'es plus là. L'adversaire met un instant à s'en rendre compte.
+      Le coup emporte un bout de ta cape, et tu gardes le reste.
+      Tu passes sous le coup et tu ressors de l'autre côté.`),
     pare: lignes(`
-      Le coup s'écrase sur la garde : les bras tremblent, mais tiennent.
-      Un choc, une gerbe d'éclats : l'attaque est déviée.
-      La parade arrive juste à temps, dans un fracas.
-      Le coup glisse sur la défense et finit dans le sol.
-      Le choc remonte jusqu'à l'épaule, mais la garde ne cède pas.
-      Les deux forces se bloquent, face contre face.
-      L'attaque bute, dérape et s'éteint.
-      Un coup sec sur la garde, et un pas gagné.
-      La défense gémit, mais elle tient.
-      Le coup est rabattu vers le sol, d'un geste sûr.
-      Un fracas, puis le silence : personne n'est touché.
-      La parade renvoie l'attaque d'où elle vient.
-      Le coup se brise sur la défense comme une vague.
-      Les pieds glissent en arrière, la garde reste en place.`),
+      Ta garde encaisse, et tes bras tremblent jusqu'aux épaules.
+      Tu bloques le coup à une main de ton visage.
+      Le coup s'arrête contre ta garde, et vous poussez tous les deux.
+      Tu rabats le coup vers le sol, d'un geste sec.
+      Ta garde craque, mais elle tient. Pour cette fois.
+      Tu recules de deux pas sous le choc, garde levée.
+      Le coup glisse sur ta garde et part se perdre à côté.
+      Tu pares, et le bruit fait tourner toutes les têtes.
+      Ta garde arrive à temps, et tu ne sais pas très bien comment.
+      Tu renvoies le coup d'où il vient, avec un peu d'élan en prime.
+      Le coup tombe en plein sur ta garde, et tes dents claquent.
+      Tu bloques, tu glisses, tu bloques encore, et tu tiens.
+      Le coup laisse une marque de plus sur ta garde, qui n'en est plus à ça près.`),
     peur: lignes(`
-      Le froid monte dans le dos : les mains ne répondent plus tout à fait.
-      Un instant, plus rien n'existe que cette chose, et l'envie de fuir.
-      La gorge se serre : aucun cri ne sort.
-      Les jambes pèsent soudain le poids de la pierre.
-      Le cœur cogne si fort qu'il couvre tout le reste.
-      Un souvenir d'enfance remonte, le pire de tous.
-      Les doigts s'ouvrent malgré eux.
-      La vue se rétrécit, et la chose en occupe le centre.
-      Un pas en arrière, sans l'avoir décidé.
-      La bouche devient sèche, les pensées se bousculent.
-      Le courage s'éteint, comme une bougie qu'on pince.
-      Tout le corps supplie de partir.
-      Un tremblement monte des genoux et ne s'arrête plus.`),
+      Tes mains se mettent à trembler, et tu les regardes trembler.
+      Tu ouvres la bouche pour crier, et ta gorge reste fermée.
+      Tes jambes font un pas en arrière. Toutes seules.
+      Le froid descend le long de ton dos, un os après l'autre.
+      Ta langue colle à ton palais, et aucun mot ne s'en détache.
+      Ton cœur cogne si fort que tu n'entends plus rien d'autre.
+      Les bruits s'éloignent, les couleurs aussi, et il ne reste que cette chose devant toi.
+      Tes doigts s'ouvrent, l'un après l'autre.
+      Tu respires, mais l'air ne semble pas arriver jusqu'en bas.
+      Une sueur glacée te coule dans les yeux, et tu ne les essuies pas.
+      Tes genoux cognent l'un contre l'autre, et le bruit s'entend.
+      Tu cherches tes compagnons du regard, et tu ne trouves que cette chose.
+      Ta voix sort toute petite, une voix d'enfant.`),
     calme: lignes(`
-      La peur monte, puis passe : le regard tient bon.
-      Un frisson, une respiration, et la peur retombe.
-      Le cœur s'emballe, mais les pieds ne bougent pas.
-      La peur est là, elle attendra son tour.
-      Les dents se serrent, la main se raffermit.
-      Un regard à ses compagnons, et le courage revient.
-      La peur frappe à la porte : personne n'ouvre.
-      Un pas en avant, justement parce que tout dit de reculer.
-      La chose impressionne, mais elle ne gagne pas.
-      Une prière, un juron, et l'esprit reste clair.`),
+      Ton cœur s'emballe, mais tes pieds restent où ils sont.
+      Un frisson te parcourt, puis il s'en va voir ailleurs.
+      Tes mains tremblent, tu serres plus fort, et elles arrêtent.
+      Tu fais un pas en avant.
+      Tes dents claquent une fois, et tu les serres.
+      Tu craches par terre, et ta gorge se dénoue.
+      Le froid te descend dans le dos et s'arrête à la ceinture.
+      Tu regardes la chose bien en face. C'est elle qui cligne des yeux, si elle en a.
+      Ton souffle tremble, puis il reprend son rythme.
+      Un compagnon tousse derrière toi, et le charme se casse.`),
   };
 
   // L'attaque d'un adversaire selon sa nature ; sans phrase propre, celles d'ATTAQUES servent.
   const NATURES = {
     lame: { touche: lignes(`
-      La lame passe la garde et ouvre une longue entaille.
-      Le tranchant mord la chair, et le sang coule aussitôt.
-      Un éclair d'acier, puis la brûlure de la coupure.
-      Le fil de la lame passe, et la manche s'ouvre avec la peau.
-      Une ligne rouge apparaît, d'abord fine, puis plus large.
-      La lame descend, et la garde n'est plus au bon endroit.
-      L'acier froid, puis la chaleur du sang.
-      Un revers inattendu entaille la cuisse.
-      La lame ressort et laisse le bras engourdi.
-      Le tranchant racle la protection et trouve un passage.
-      Un coup de taille ouvre le flanc et coupe le souffle.`), esquive: lignes(`
-      La lame fend l'air à hauteur de gorge, un pas trop loin.
-      Un pas en arrière, et l'acier ne coupe que le vent.
-      La lame emporte une mèche de cheveux.
-      Le tranchant se plante dans le sol, une main trop à gauche.
-      Le corps plonge sous la lame et se redresse derrière.`), pare: lignes(`
-      L'acier crisse contre la garde et glisse de côté.
-      Une gerbe d'étincelles, et la lame repart.
-      La lame s'arrête à une main du visage.
-      Le tranchant mord le bouclier et y reste un instant coincé.
-      Deux coups secs, deux parades.`) },
+      La lame ouvre ta manche, puis ton bras. Dans cet ordre.
+      La lame passe sous ta garde et t'entaille la cuisse.
+      Tu sens d'abord le froid du métal, puis la chaleur de ce qui coule.
+      La lame racle ta protection, trouve une couture, et s'y installe.
+      Le tranchant te laisse un trait rouge en travers de la poitrine.
+      La lame ressort de ton épaule, et ton bras pèse soudain très lourd.
+      La lame te rase la joue, un peu trop près, et emporte de la peau.
+      Ta garde arrête la lame, mais pas la pointe du bout, qui t'ouvre le front.
+      Le tranchant te prend au flanc et y laisse une bouche ouverte.
+      Tu lèves la main pour te protéger, et la lame trouve la main.
+      Une ligne rouge apparaît sur ton ventre, très fine, puis moins fine.
+      La lame te touche au mollet, et ta botte se remplit.`), esquive: lignes(`
+      La lame passe devant ta gorge et ne prend que de l'air.
+      Tu te baisses, et la lame coupe une mèche de tes cheveux.
+      La lame se plante dans la terre, là où était ton pied.
+      Tu passes sous la lame et tu te relèves derrière.
+      La lame fend ta cape sur toute la longueur. Tu n'étais plus dedans.
+      Tu recules, et la pointe de la lame te chatouille le ventre.`), pare: lignes(`
+      Les étincelles te sautent au visage, mais la lame s'arrête.
+      La lame mord ta garde et y reste coincée, le temps que tu pousses.
+      La lame crisse le long de ta garde et s'en va sur le côté.
+      Tu arrêtes la lame à une main de ton nez.
+      Deux coups de lame, deux parades, et tu respires.
+      Tu rabats la lame dans la boue.`) },
     pointe: { touche: lignes(`
-      La pointe s'enfonce et ressort, rouge.
-      L'estoc trouve la faille : un trou net, une douleur profonde.
-      La pointe perce, et le souffle se bloque.
-      La pointe entre d'un doigt, et c'est déjà trop.
-      Un coup droit, trop rapide pour l'œil, perce l'épaule.
-      La pointe glisse entre deux protections.
-      Une piqûre brûlante au flanc, et l'air manque.
-      La pointe ressort avec un bruit que personne n'aime.
-      L'estoc cloue l'élan et perce la cuisse.
-      La pointe fouille la garde et trouve la chair.
-      Un trou net, et le sang qui suit une seconde après.`), esquive: lignes(`
-      La pointe passe entre le bras et le corps, sans rien toucher.
-      Un quart de tour, et l'estoc file dans le vide.
-      La pointe s'arrête à un doigt du ventre, à bout de course.
-      Le corps se plie, et la pointe passe au-dessus.
-      L'estoc perce la cape, et seulement la cape.`), pare: lignes(`
-      La pointe dérape sur le bouclier et part de côté.
-      Un revers écarte la pointe au dernier moment.
-      La pointe se plante dans la défense et n'ira pas plus loin.
-      La main rabat l'estoc vers le sol.
-      La pointe crisse sur le métal, sans trouver de passage.`) },
+      La pointe entre dans ton épaule et en ressort aussitôt.
+      Tu baisses les yeux, et il y a un trou dans ta cuisse.
+      La pointe passe entre deux sangles et te trouve juste derrière.
+      La pointe te pique au flanc, et tu n'arrives plus à respirer à fond.
+      Le coup part tout droit, et la pointe s'arrête contre une de tes côtes.
+      La pointe traverse ta main levée.
+      La pointe entre dans ton bras, et tes doigts s'ouvrent tout seuls.
+      Tu recules, mais la pointe a le bras plus long que toi.
+      La pointe te cloue le pied au sol, le temps d'un cri.
+      La pointe déchire ton ventre en surface, et c'est déjà beaucoup.
+      Un petit trou rond apparaît dans ta protection. Tu as le même dessous.
+      La pointe te touche au creux de l'aisselle, là où rien ne protège.`), esquive: lignes(`
+      Tu rentres le ventre, et la pointe passe devant.
+      La pointe passe entre ton bras et tes côtes. Il y avait juste la place.
+      Tu te tournes d'un quart, et la pointe file dans le vide.
+      La pointe perce ta cape et reste accrochée dedans.
+      Tu recules, et la pointe s'arrête à un doigt de toi.
+      La pointe pique la terre entre tes deux bottes.`), pare: lignes(`
+      Tu écartes la pointe du plat de la main, et ta main s'en souviendra.
+      La pointe se plante dans ta garde et ne va pas plus loin.
+      La pointe glisse sur ta garde et part par-dessus ton épaule.
+      Tu rabats la pointe vers le sol et tu mets le pied dessus.
+      La pointe tape sur du métal, et c'est le tien.
+      Un petit coup sec, et la pointe regarde ailleurs.`) },
     choc: { touche: lignes(`
-      Le choc résonne jusque dans les dents.
-      Un craquement sourd, et le bras ne répond plus tout à fait.
-      L'impact vide les poumons et fait plier les genoux.
-      Le coup soulève presque du sol.
-      Les côtes chantent, et ce n'est pas une belle chanson.
-      L'impact jette à terre, la bouche pleine de poussière.
-      Le coup s'écrase sur l'épaule, et le bras retombe.
-      Un choc à la hanche, et la jambe refuse de suivre.
-      Le coup résonne dans le crâne comme une cloche.
-      Tout devient blanc, puis tout revient, avec la douleur.
-      La protection se tord, et ce qu'il y a dessous aussi.`), esquive: lignes(`
-      Le coup s'abat et creuse le sol, une main plus loin.
-      L'air vibre au passage, et c'est tout.
-      Un bond de côté, et l'impact fait voler la terre.
-      Le coup passe au-dessus de la tête avec un bruit de vent.
-      Trop lourd, trop lent : la cible est déjà ailleurs.`), pare: lignes(`
-      Le bouclier gémit, les genoux aussi, mais tout tient.
-      Le choc fait reculer de deux pas, garde levée.
-      L'impact engourdit le bras, sans passer.
-      Le coup dévie et finit sa course dans le sol.
-      Un fracas énorme, et la défense est toujours là.`) },
+      Le coup te soulève et te repose un peu plus loin.
+      Le coup tombe sur ton épaule, et ton bras ne répond plus.
+      Quelque chose craque dans tes côtes, et tu le sens en respirant.
+      Ta tête sonne, et tu vois deux adversaires. Ils frappent pareil.
+      Le choc te met à genoux, les deux mains dans la boue.
+      Le coup enfonce ta protection, et elle appuie maintenant sur toi.
+      Le coup te prend à la hanche, et ta jambe part toute seule.
+      Tu te retrouves sur le dos, à regarder le ciel.
+      Le coup te vide les poumons, et tu cherches l'air un moment.
+      Tu craches une dent. Ce n'était pas la plus belle.
+      Ta mâchoire claque, et le goût du sang arrive ensuite.
+      Le coup te plie en deux et te laisse dans cette position.`), esquive: lignes(`
+      Le coup tombe à côté de toi et laisse un trou dans la terre.
+      Tu te baisses, et le coup passe au-dessus avec un bruit de vent.
+      Tu sautes en arrière, et la terre te retombe dessus.
+      Le coup est lourd, donc lent, et tu es déjà ailleurs.
+      Le coup écrase un caillou qui n'avait rien fait.
+      Tu roules sur le côté, et le sol tremble là où tu étais.`), pare: lignes(`
+      Tu bloques, et tes pieds s'enfoncent dans la terre.
+      Le coup tombe sur ta garde, et tes bras vibrent jusqu'aux dents.
+      Tu glisses de deux pas en arrière, mais ta garde n'a pas bougé.
+      Le coup dévie sur ta garde et finit dans le sol.
+      Ta garde plie un peu, toi aussi, et ça tient.
+      Tu ne sens plus ton bras, mais il a fait son travail.`) },
     poings: { touche: lignes(`
-      Le coup cueille la mâchoire, et le décor bascule.
-      Un coup au ventre, et l'air s'en va.
-      La prise se resserre : chaque mouvement fait plus mal.
-      Le poing trouve le nez, et les yeux se remplissent de larmes.
-      Une main se referme sur la gorge et serre.
-      Un coup de genou plie le corps en deux.
-      Un coup de tête, et des étoiles en plein jour.
-      Le coup à l'oreille fait siffler le monde entier.
-      Une prise, une chute, et le sol qui frappe à son tour.
-      Des coups courts et vicieux, tous dans les côtes.
-      Le bras se tord dans le dos, un peu plus à chaque souffle.`), esquive: lignes(`
-      Le poing passe devant le nez, dans un courant d'air.
-      Les mains se referment sur le vide.
-      Un pas de côté, et l'élan emporte l'attaquant.
-      La tête s'incline, le poing passe.
-      La prise glisse, et la cible s'échappe.`), pare: lignes(`
-      L'avant-bras bloque le coup, avec un bruit mat.
-      Les mains sont repoussées avant de trouver prise.
-      Le poing s'écrase sur la garde, et ça fait plus mal au poing.
-      Un coup d'épaule brise la prise.
-      Le coup est attrapé au vol et rejeté.`) },
+      Le poing arrive sur ton nez, et tes yeux se remplissent de larmes.
+      Une main se ferme sur ta gorge, et l'air n'entre plus.
+      Le genou te prend au ventre et te plie en deux.
+      Un front rencontre le tien, et il est plus dur.
+      Le coup te touche à l'oreille, et tout se met à siffler.
+      Tu te retrouves par terre, avec quelqu'un dessus.
+      Ton bras se tord dans ton dos, un peu plus à chaque souffle.
+      Le poing te cueille au menton, et tu regardes le plafond, ou le ciel.
+      Des coups courts te tombent dans les côtes, toujours les mêmes côtes.
+      Un pouce cherche ton œil et trouve le coin.
+      Ta lèvre éclate contre tes dents.
+      Un pied t'arrive dans le genou, qui plie du mauvais côté.`), esquive: lignes(`
+      Le poing passe devant ton nez, et tu sens l'odeur de la main.
+      Les mains se ferment sur ta cape, et tu en sors.
+      Tu fais un pas de côté, et l'adversaire continue tout droit.
+      Tu penches la tête, et le poing rencontre ce qu'il y avait derrière.
+      Tu glisses entre les bras avant qu'ils se referment.
+      Le coup de pied part, mais ton genou est déjà ailleurs.`), pare: lignes(`
+      Le poing tombe sur ton avant-bras, et ça fait mal à tout le monde.
+      Tu attrapes le poing dans ta main et tu le rends.
+      Tu repousses les mains avant qu'elles trouvent ta gorge.
+      Le poing s'écrase sur ta garde, et tu entends les phalanges.
+      Ton épaule casse la prise.
+      Tu bloques le genou avec le tien, et vous boitez tous les deux.`) },
     tir: { touche: lignes(`
-      Un sifflement, puis le trait vibre, planté dans la chair.
-      Le projectile frappe avant même le bruit.
-      Le trait déchire l'épaule et y reste.
-      Le trait se plante dans la cuisse, et la jambe se dérobe.
-      Une brûlure à l'épaule, puis la vue du bois qui dépasse.
-      Le trait entre par le côté, là où personne ne regardait.
-      L'impact fait tourner sur place.
-      Le trait perce la main qui se levait.
-      Un choc mat dans le dos, et le souffle qui s'arrête.
-      Le trait traverse la protection et s'arrête juste après.
-      Le projectile entaille la tempe, et le sang coule dans l'œil.`), esquive: lignes(`
-      Un sifflement tout près de l'oreille, et le trait se perd derrière.
-      Un pas de côté : le trait se plante là où battait le cœur.
-      Le trait se plante dans le sol, entre les deux pieds.
-      Un plongeon derrière l'abri, et le trait frappe la pierre.
-      Le trait emporte un bout de capuche.
-      La tête se baisse, et le trait passe.
-      Le trait vibre dans le bois, à une main du visage.`), pare: lignes(`
-      Le trait claque contre le bouclier et y reste planté.
-      Le projectile ricoche sur la défense.
-      Le bouclier se lève à temps, et la pointe ressort de l'autre côté.
-      Le trait se brise contre la garde.
-      Le trait se perd dans l'épaisseur du cuir.
-      Un geste du bras, et le trait dévie.
-      Le projectile sonne sur le métal et retombe.`) },
+      Le trait se plante dans ta cuisse, et ta jambe se dérobe.
+      Tu sens un choc à l'épaule, puis tu vois le bois qui dépasse.
+      Le trait t'arrive dans le dos, et tes poumons se vident.
+      Le trait traverse ta protection et s'arrête juste après, dans toi.
+      Le trait t'ouvre la tempe, et le sang te coule dans l'œil.
+      Le trait cloue ta main contre ta garde.
+      Tu entends siffler, et quelque chose te pousse très fort au flanc.
+      Le trait entre dans ton bras, et tu fais tomber ce que tu tenais.
+      Le trait t'arrache un bout d'oreille et continue son chemin.
+      Tu fais encore deux pas avant de remarquer le trait dans ton mollet.
+      Le trait se plante dans ton épaule, et chaque geste le fait bouger.
+      Le trait te touche en pleine poitrine et reste pris dans une côte.`), esquive: lignes(`
+      Le trait se plante entre tes deux pieds et vibre un moment.
+      Tu te jettes derrière le premier abri, et le trait frappe dessus.
+      Le trait te rase l'oreille, et tu l'entends très bien.
+      Tu te baisses pour une autre raison, et le trait passe.
+      Le trait traverse ta capuche. Ta tête n'était plus au fond.
+      Le trait se plante derrière toi, à la hauteur de ton cœur.
+      Le trait te frôle les côtes et emporte un bout de chemise.
+      Tu tombes à plat ventre, et le trait passe là où était ta tête.
+      Tu entends la corde, tu bouges, et le trait trouve un arbre, ou un mur.
+      Un deuxième pas de côté, et le trait ne sait plus où te chercher.`), pare: lignes(`
+      Tu lèves ta garde, et la pointe du trait ressort de ton côté.
+      Le trait casse contre ta garde et tombe en deux morceaux.
+      Le trait se prend dans l'épaisseur du cuir et y reste.
+      Tu écartes le trait d'un revers, et tu ne le referas pas deux fois.
+      Le trait tape ta garde et repart vers le ciel.
+      Le trait frappe une boucle de ta protection. La boucle est morte, pas toi.
+      Le trait se plante dans ta garde, à la hauteur de tes yeux.
+      Tu remontes ta garde d'une main, et c'est la bonne hauteur.
+      Le trait glisse sur le métal et te passe par-dessus l'épaule.
+      Ta garde fait un bruit sec. Tu regardes. Le trait n'a pas traversé.`) },
     feu: { touche: lignes(`
-      Les flammes accrochent les vêtements : ça sent le cuir brûlé.
-      Une vague de chaleur, puis la peau qui cloque.
-      Le feu lèche le visage et coupe le souffle.
-      Les flammes s'enroulent autour du bras et mordent.
-      Une odeur de cheveux brûlés, puis la douleur.
-      Le feu colle, et le frapper ne suffit pas.
-      La chaleur ferme les yeux de force.
-      Une vague ardente jette au sol.
-      Les braises passent sous le col et descendent.
-      Le souffle brûlant remplit la gorge.
-      La peau tire, rougit, puis hurle.`), esquive: lignes(`
-      Une roulade, et les flammes passent au-dessus.
-      La chaleur roussit les cheveux, mais le feu manque sa proie.
-      Le feu lèche le sol, là où se tenait la cible.
-      Un saut à travers la fumée, et de l'air frais derrière.
-      Les flammes se referment sur du vide.
-      Un mur de chaleur, puis la fraîcheur du sol.
-      La cape fume, celui qui la porte n'a rien.`), pare: lignes(`
-      Les flammes s'écrasent sur le bouclier et retombent en étincelles.
-      Un manteau rabattu à temps étouffe le feu.
-      Le bouclier rougit, mais il protège.
-      Les flammes se partagent en deux autour de la garde.
-      Le cuir noircit, la peau reste intacte.
-      La gerbe de feu éclate contre la défense.
-      Un pan de tissu mouillé avale les flammes.`) },
+      Le feu prend ta manche, et tu tapes dessus avec l'autre.
+      Ça sent les cheveux brûlés, et ce sont les tiens.
+      Les flammes te passent sur le visage, et tes sourcils n'y sont plus.
+      Une braise descend sous ton col et prend son temps.
+      Tu respires au mauvais moment, et l'air te brûle la gorge.
+      Le feu colle à ton bras, et le secouer ne suffit pas.
+      La peau de ta main se lève et devient blanche.
+      Le métal de ta protection te brûle partout où il te touche.
+      Les flammes te jettent au sol, et tu roules dans la terre.
+      Le feu monte le long de ta jambe, de plus en plus haut.
+      Ta cape brûle, et tu mets un moment à la détacher.
+      La chaleur te ferme les yeux, et les flammes te trouvent quand même.`), esquive: lignes(`
+      Tu sautes à travers la fumée et tu ressors de l'autre côté, un peu gris.
+      Le feu tombe à l'endroit que tu viens de quitter.
+      Tu te couches, et les flammes passent au-dessus de ton dos.
+      La chaleur te roussit la nuque, et rien de plus.
+      Ta cape fume, mais toi non.
+      Les flammes te cherchent à gauche. Tu étais à droite.
+      Tu plonges dans la boue, et la boue ne brûle pas.
+      Tu recules plus vite que les flammes, de peu.
+      Le feu se referme sur du vide, et tu tousses un peu plus loin.
+      Les flammes lèchent la semelle de ta botte au moment où tu sautes.`), pare: lignes(`
+      Tu te caches derrière ta garde, et les flammes passent de chaque côté.
+      Ta garde noircit et chauffe, mais tu la tiens.
+      Le feu éclate contre ta garde et retombe en étincelles.
+      Tu rabats ta cape par-dessus les flammes et tu étouffes le tout.
+      Le cuir fume, craque, et protège encore.
+      Tes mains brûlent derrière la garde, mais seulement tes mains.
+      Tu gardes la tête basse, et le feu passe par-dessus.
+      Les flammes poussent sur ta garde, et tu pousses aussi.
+      Ta garde fume encore quand les flammes sont parties.
+      Tu tapes sur les dernières flammes avec ton gant, et le gant y reste.`) },
     magie: { touche: lignes(`
-      Le sort frappe sans bruit : un froid descend jusqu'aux os.
-      Une main invisible serre la poitrine.
-      Les oreilles sifflent, la vue se brouille, et la douleur vient de l'intérieur.
-      Le sort entre par les yeux et brûle derrière.
-      Un mot résonne dans la tête, et les genoux plient.
-      L'ombre s'accroche aux chevilles et remonte.
-      Le sang semble geler dans les veines.
-      La douleur arrive sans blessure, et c'est pire.
-      Un battement de cœur manque, puis un autre.
-      Des voix murmurent toutes ensemble, trop près.
-      La force s'écoule par les doigts, comme de l'eau.`), esquive: lignes(`
-      Le sort passe tout près : les poils se dressent, rien de plus.
-      L'air se tord là où se tenait la cible, une seconde trop tard.
-      Le sort frappe l'ombre et manque le corps.
-      La lueur passe et va mourir contre la pierre.
-      Un pas hors du cercle, juste avant qu'il se ferme.
-      Le sort cherche sa cible et ne la trouve pas.
-      L'air crépite dans le dos, trop tard.`), pare: lignes(`
-      Le sort se brise sur la défense dans un éclat de lumière.
-      La volonté tient bon : le sort s'effiloche.
-      Le sort heurte une volonté plus dure que lui.
-      La lueur s'écrase et coule comme de la pluie.
-      Un mot murmuré, et le sort se défait.
-      Le sort glisse sur la peau sans y entrer.
-      La tête bourdonne, mais l'esprit reste entier.`) },
+      Ton nez se met à saigner, alors que rien ne t'a touché.
+      Le froid entre dans ta poitrine, et ton souffle fait de la buée.
+      Un mot se répète dans ta tête, et ce n'est pas ta voix.
+      Ton ombre te tire en arrière, et tu tombes.
+      Ton cœur manque un battement, puis un autre.
+      Tes veines deviennent noires, du poignet jusqu'au coude.
+      Des doigts serrent ton cou. Il n'y a personne au bout.
+      Tes jambes ne répondent plus, et tu les vois plier.
+      Des traces de griffes apparaissent sur ton bras, une par une.
+      Ta bouche se remplit d'un goût de terre.
+      Tout devient noir, puis tout revient, et tu es à genoux.
+      Quelque chose bouge sous ta peau, puis s'arrête.`), esquive: lignes(`
+      Le sort passe à côté de toi, et l'herbe devient grise.
+      Tu fais un pas de côté, et ton ombre met du temps à te suivre.
+      Le sort te manque et trouve une pierre, qui se fend.
+      Tous tes poils se dressent, et c'est tout.
+      Tu sors du cercle juste avant qu'il se ferme.
+      L'air claque dans ton dos, là où tu étais.
+      Le sort frôle ta main, et tes ongles restent froids un moment.
+      Tu te baisses, et derrière toi quelque chose devient tout noir.
+      Le sort tourne, te cherche, et choisit quelqu'un d'autre, ou personne.
+      Tu roules hors de la lumière, et la lumière s'éteint.`), pare: lignes(`
+      Le sort te heurte et s'écoule autour de toi, sans entrer.
+      Le mot résonne dans ta tête, puis se perd en route.
+      Ta garde se couvre de givre, et le givre tombe.
+      Tes oreilles sifflent un moment, puis plus rien.
+      Le froid touche ta peau et n'entre pas.
+      Tu serres les dents, et le sort casse avant elles.
+      Tu dis ton propre nom à voix haute, et l'autre voix se tait.
+      Les doigts invisibles glissent sur ta peau sans trouver de prise.
+      Le sort s'écrase contre ta garde et laisse une odeur d'orage.
+      Tes yeux pleurent, ta tête tourne, et tu es toujours là.`) },
     crocs: { touche: lignes(`
-      Les crocs se referment et secouent avant de lâcher.
-      Les griffes laissent trois sillons brûlants.
-      La mâchoire broie, et une haleine tiède monte au visage.
-      La mâchoire attrape l'avant-bras et tire.
-      Les crocs percent le cuir et trouvent la peau.
-      Un poids s'abat, et les griffes cherchent le visage.
-      La morsure est brève, la brûlure ne l'est pas.
-      Les griffes accrochent le dos et descendent.
-      La gueule se referme sur le mollet et ne veut plus l'ouvrir.
-      Un coup de patte envoie au sol, l'épaule en feu.
-      Les dents claquent, et cette fois elles tiennent quelque chose.`), esquive: lignes(`
-      La mâchoire claque dans le vide, à un doigt de la peau.
-      Un bond en arrière : les griffes ne prennent que l'air.
-      La gueule se referme sur un pan de manteau.
-      Une roulade, et la créature atterrit à côté.
-      Les griffes rayent la pierre, là où était la jambe.
-      L'haleine chaude passe sur la nuque, et rien d'autre.
-      Le bond est trop long, la proie est déjà debout.`), pare: lignes(`
-      Les crocs raclent la défense et glissent.
-      Les griffes s'accrochent au bouclier, puis lâchent prise.
-      La mâchoire se referme sur le bouclier et le secoue.
-      Les griffes crissent sur le métal.
-      Un coup de garde sur le museau, et la gueule recule.
-      Les crocs mordent le bois et y laissent leur marque.
-      Le bras tendu tient la gueule à distance.`) },
+      La gueule prend ton avant-bras et tire.
+      Les griffes te passent dans le dos et emportent la chemise, entre autres.
+      Les crocs traversent ta botte et trouvent ton mollet.
+      Tu tombes sous le poids, et l'haleine t'arrive en plein visage.
+      Les griffes te laissent quatre traits en travers du ventre.
+      Les crocs se ferment sur ton épaule et secouent.
+      Tu tires ton bras. La gueule tire aussi.
+      Un coup de patte te couche par terre, et ton épaule brûle.
+      Les crocs entrent dans ta cuisse et ne veulent plus en sortir.
+      Une griffe s'accroche à ta joue et descend.
+      La gueule te lâche, et il manque un morceau.
+      Les dents se ferment sur ta main, et tu comptes tes doigts ensuite.`), esquive: lignes(`
+      La gueule se ferme sur ta cape et la garde.
+      Tu roules, et la créature atterrit là où tu étais.
+      Les griffes rayent la pierre, à côté de ta jambe.
+      Les dents claquent à un doigt de ta main.
+      Tu sautes en arrière, et la créature mord l'air.
+      Tu sens l'haleine sur ta nuque, mais pas les dents.`), pare: lignes(`
+      La gueule mord ta garde et la secoue, avec toi au bout.
+      Les griffes crissent sur ta garde, et le bruit te vrille les dents.
+      Tu cognes le museau du bout de ta garde, et la gueule recule.
+      Les crocs laissent leur marque dans ta garde, et nulle part ailleurs.
+      Tu tiens la gueule à bout de bras. Elle bave beaucoup.
+      Une griffe reste plantée dans ta garde, sans la patte.`) },
   };
   // La nature d'une attaque d'après ses mots : son nom d'abord, puis son effet, puis sa narration. null si rien ne le dit.
   const INDICES = [
@@ -943,18 +961,25 @@
     vus.push(x); if (vus.length > 600) vus.shift();
     return x;
   }
+  // Une bête n'a ni garde, ni casque, ni manche ; un mort qui marche ne saigne pas et ne respire plus.
+  const HORS_SUJET = {
+    bete: /garde(?!nt)|manche|\bcol\b|chemise|casque|poche|vêtement|sangle|doublure|boucle|sourcil|\bcuir\b|couture|anneaux|clavicule|ceinture|tissu|protection|menton|\bbras\b|mains?\b(?! dans)|ongle|\bnez\b|genou|oreille(?!s)|cochon|talons?\b|trois pas plus loin/i,
+    mort: /\bsang\b|saign|gorge|cœur|souffle|respir|\bnez\b|œil|\byeux|sourcil|poumon|bouche|oreille|visage|chair|batte|\bbat\b|\bpeau\b|\bcri\b|joue|paupière|veine|viande|cochon|graisse|chaleur|buée|marque|\bair\b|vieillir|années|menton|cloque|mouillé/i,
+  };
+  const causes = (s, quoi, arme) => (HORS_SUJET[s] ? CAUSES[arme][quoi].filter((t) => !HORS_SUJET[s].test(t)) : CAUSES[arme][quoi]);
   // Un choc, un sort ou une flamme ne font pas couler le sang.
-  const reaction = (s, quoi, arme) => (['choc', 'poings', 'feu', 'magie'].includes(arme) ? SORTES[s][quoi].filter((t) => !/sang|blessure/.test(t)) : SORTES[s][quoi]);
+  const reaction = (s, quoi, arme) => (['choc', 'poings', 'feu', 'magie'].includes(arme) ? SORTES[s][quoi].filter((t) => !/\bsang\b|blessure|plaie/.test(t)) : SORTES[s][quoi]);
   // Au contact, une esquive ou une parade générale convient aussi ; pas pour un tir, un feu ou un sort.
   const possibles = (issue, arme) => { const n = NATURES[arme]; return !n ? ATTAQUES[issue] : issue === 'touche' || ['tir', 'feu', 'magie'].includes(arme) ? n[issue] : n[issue].concat(ATTAQUES[issue]); };
+  const point = (t) => t.replace(/([^.!?»…])$/, '$1.');
   const maj = (t) => t.replace(/^./, (c) => c.toUpperCase());
   const poser = (t, s) => t.replace(/\{(membre|corps)\}/g, (_, k) => SORTES[s][k][Math.floor(Math.random() * SORTES[s][k].length)]);
 
   racine.Recits = {
     ARMES, FINS, ISSUES, sorte, nature,
-    coup: (s, arme, grave, vus) => { const g = grave ? 'grave' : 'leger'; return poser(tirer(CAUSES[arme][g], vus), s) + ' : ' + tirer(reaction(s, g, arme), vus).replace(/([^.»])$/, '$1.'); },
-    horsCombat: (s, arme, fin, vus) => maj(poser(tirer(CAUSES[arme][{ meurt: 'mortel', inconscient: 'grave', renonce: 'leger' }[fin]], vus), s)) + '. ' + maj(tirer(reaction(s, fin, arme), vus)).replace(/([^.»])$/, '$1.'),
+    coup: (s, arme, grave, vus) => { const g = grave ? 'grave' : 'leger'; return poser(tirer(causes(s, g, arme), vus), s) + '. ' + point(tirer(reaction(s, g, arme), vus)); },
+    horsCombat: (s, arme, fin, vus) => maj(poser(tirer(causes(s, { meurt: 'mortel', inconscient: 'grave', renonce: 'leger' }[fin], arme), vus), s)) + '. ' + point(tirer(reaction(s, fin, arme), vus)),
     attaque: (issue, peur, arme, vus) => tirer(peur ? ATTAQUES[issue === 'touche' ? 'peur' : 'calme'] : possibles(issue, arme), vus),
-    tout: { CAUSES, SORTES, ATTAQUES, NATURES }, // pour les tests
+    tout: { CAUSES, SORTES, ATTAQUES, NATURES, causes }, // pour les tests
   };
 })(typeof window === 'undefined' ? globalThis : window);

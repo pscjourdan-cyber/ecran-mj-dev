@@ -24,9 +24,10 @@ ok(Rc.sorte('Loup gris créature') === 'bete' && Rc.sorte('Squelette créature')
   for (const s of ['humain', 'bete', 'mort']) for (const a of Object.keys(Rc.ARMES)) for (let i = 0; i < 40; i++) {
     dits.push(Rc.coup(s, a, i % 2, vus)); Object.keys(Rc.FINS).forEach((f) => dits.push(Rc.horsCombat(s, a, f, vus)));
   }
-  const mal = dits.filter((t) => /[{}]|undefined|\.\.|  /.test(t) || !/[.»]$/.test(t) || t.length > 150 || /de un |\b[Ll]es [^.:]* n'est /.test(t));
+  const mal = dits.filter((t) => /[{}]|undefined|\.\.|  /.test(t) || !/[.»]$/.test(t) || t.length > 185 || /\bde un |\b[Ll]es [^.:]* n'est /.test(t));
   ok(!mal.length, dits.length + ' phrases bien formées et courtes ' + mal.slice(0, 3).join(' | '));
-  ok(!Object.keys(Rc.FINS).some((f) => ['feu', 'choc', 'magie', 'poings'].some((a) => Array.from({ length: 80 }, () => Rc.horsCombat('humain', a, f, []) + Rc.coup('humain', a, true, [])).some((t) => /sang/.test(t)))), 'pas de sang pour un choc, un sort ou une flamme');
+  ok(!Object.keys(Rc.FINS).some((f) => ['feu', 'choc', 'magie', 'poings'].some((a) => Array.from({ length: 80 }, () => Rc.horsCombat('humain', a, f, []) + Rc.coup('humain', a, true, [])).some((t) => /\bsang\b/.test(t)))), 'pas de sang pour un choc, un sort ou une flamme');
+  ok(!Object.keys(Rc.ARMES).some((a) => ['leger', 'grave', 'mortel'].some((g) => Rc.tout.causes('bete', g, a).length < 6 || Rc.tout.causes('mort', g, a).length < 6 || Rc.tout.causes('bete', g, a).some((t) => /garde |casque|manche/.test(t)) || Rc.tout.causes('mort', g, a).some((t) => /\bsang\b|saign/.test(t)))), 'ni casque sur une bête, ni sang sur un mort-vivant, et encore du choix');
   ok([['Morsure', 'crocs'], ['Coup d\'épée', 'lame'], ['Lance courte', 'pointe'], ['Attaque en piqué', null], ['Volée de flèches', 'tir'], ['Souffle', 'feu', 'une gerbe de flammes'], ['Balayage', 'choc', 'un coup de queue'], ['Chanson', null]].every(([n, a, e]) => Rc.nature(n, e) === a), 'nature des attaques lue dans leurs mots');
   // Assez de choix pour toute une séance
   const { CAUSES, SORTES, ATTAQUES, NATURES } = Rc.tout; const listes = []; const lire = (o, q) => Object.entries(o).forEach(([k, x]) => (Array.isArray(x) ? listes.push([q + k, x]) : lire(x, q + k + '.')));
