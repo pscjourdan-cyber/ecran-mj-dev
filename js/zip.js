@@ -26,7 +26,7 @@
     return s === 0x04034b50 || s === 0x06054b50;
   };
 
-  // Liste des fichiers : { chemin, texte() }
+  // Liste des fichiers : { chemin, texte(), blob() }
   Z.ouvrir = async function (blob) {
     // La fin du zip dit où est la table ; un commentaire d'au plus 65 535 octets peut la suivre.
     const debut = Math.max(0, blob.size - 65557);
@@ -54,14 +54,15 @@
         ['taille', 'comprime', 'place'].forEach((c) => { if (f[c] === 0xffffffff) { f[c] = grand(t, y); y += 8; } });
       }
       f.chemin = nomDe(octets(t, q + 46, lNom), !!(drapeaux & 0x800));
-      f.texte = () => texte(blob, f);
+      f.texte = async () => new TextDecoder().decode(await contenu(blob, f));
+      f.blob = async () => new Blob([await contenu(blob, f)]);
       if (!f.chemin.endsWith('/')) out.push(f);
       q = suite;
     }
     return out;
   };
 
-  async function texte(blob, f) {
+  async function contenu(blob, f) {
     if (f.code) throw new Error('ce zip est protégé par un mot de passe. Refais-le sans mot de passe.');
     if (f.methode !== 0 && f.methode !== 8) throw new Error('ce zip utilise une compression que l\'appli ne lit pas. Refais-le au format zip normal.');
     const e = await lire(blob, f.place, f.place + 30);
@@ -76,7 +77,7 @@
       try { o = await new Response(brut.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); } catch (x) { throw abime(); }
     }
     if (o.byteLength !== f.taille) throw abime();
-    return new TextDecoder().decode(o);
+    return o;
   }
 
   root.Zip = Z;
