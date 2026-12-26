@@ -10,9 +10,10 @@
   const V = window.Voyage;
   const X = window.Experience;
   const F = window.Fil;
+  const W = window.Blessures;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.20.0';
+  const VERSION = '1.21.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -292,7 +293,7 @@
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
   // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => F.concerne(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
+  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = idEpisode(nom);
@@ -436,7 +437,7 @@
 
   // ---------- Texte en ligne : liens, gras, italique, dés ----------
   const COMPETENCES = 'Artisanat|Endurance|Mêlée|Vigueur|Dextérité|Furtivité|Souplesse|Tir|Érudition|Intuition|Perception|Survie|Dressage|Manipulation|Représentation|Soins';
-  const RE_DE = new RegExp("(⚪\\s?\\d+(?:\\s?🟤\\s?\\d+)?(?:\\s?⚫\\s?\\d+)?|[+−-]\\d+\\s?dés?\\b|\\b\\d+\\s?dés?\\b|dé d'artefact D\\d+|\\bD\\d{1,2}\\b|\\b(?:" + COMPETENCES + ")\\b)", 'g');
+  const RE_DE = new RegExp("(⚪\\s?\\d+(?:\\s?🟤\\s?\\d+)?(?:\\s?⚫\\s?\\d+)?|[+−-]\\d+\\s?dés?(?![a-zà-ÿ])|\\b\\d+\\s?dés?(?![a-zà-ÿ])|dé d'artefact D\\d+|\\bD\\d{1,2}\\b|\\b(?:" + COMPETENCES + ")\\b)", 'g');
   function inl(txt) {
     const images = [];
     let s = esc(A.remplacerImages(txt, (x) => { images.push(x); return '\u0001' + (images.length - 1) + '\u0001'; }));
@@ -628,7 +629,7 @@
         ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
-      ${rendreRappel(sc)}<div class="blocs">${corps}</div>
+      ${alertesBlessures()}${rendreRappel(sc)}<div class="blocs">${corps}</div>
     </main>`;
   }
 
@@ -851,7 +852,7 @@
   }
   function avancer(cb) {
     const s = suivant(cb); if (!s) return;
-    if (s.tourne) cb.round++;
+    if (s.tourne) { cb.round++; W.round(G.camp.blessures); }
     cb.tour = cb.sel = s.l.id; cb.d6 = cb.issue = null;
     cb.lignes.forEach((l) => { if (l.recit && !l.recit.fin) l.recit = null; });
   }
@@ -911,7 +912,7 @@
       const joue = l.id === cb.tour && !carteDe;
       return `<div class="cbt ${l.pj ? 'pj' : ''} ${debout(l) ? '' : 'mort'} ${joue || l === carteDe ? 'tour' : ''} ${l === sel && !carteDe && !ui.ajout ? 'choisi' : ''}">
         <button class="carte-i" data-a="carte-voir" data-id="${esc(l.id)}" aria-label="Carte d'initiative de ${esc(l.nom)}">${l.carte === '' ? '–' : l.carte}</button>
-        <button class="qui" data-a="choisir" data-id="${esc(l.id)}" ${joue ? 'aria-current="true"' : ''}><b>${esc(l.nom)}</b>${joue ? '<i class="joue">joue</i>' : ''}${l.marques.length ? `<span>${l.marques.map(esc).join(' · ')}</span>` : ''}</button>
+        <button class="qui" data-a="choisir" data-id="${esc(l.id)}" ${joue ? 'aria-current="true"' : ''}><b>${esc(l.nom)}</b>${joue ? '<i class="joue">joue</i>' : ''}${l.pj ? etatBlesse(l.nom) : ''}${l.marques.length ? `<span>${l.marques.map(esc).join(' · ')}</span>` : ''}</button>
         ${l.pj ? '' : `<div class="force"><b>${l.force} / ${l.max}</b><button class="moins" data-a="force" data-id="${esc(l.id)}" data-d="1" aria-label="Retirer 1 Force à ${esc(l.nom)}">−</button></div>`}
       </div>${carteDe || ui.ajout ? '' : sousLigne(l, cb, sel)}`;
     }).join('');
@@ -944,7 +945,7 @@
     const six = (a, cls) => `<div class="${cls}">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-a="${a}" data-id="${esc(l.id)}" data-n="${n}" data-d="${n}" ${a === 'd6' ? `aria-pressed="${cb.d6 === n}"` : `aria-label="${n} dégâts"`}>${n}</button>`).join('')}</div>`;
     const f = l.fiche && fiche(l.fiche); const att = f && cb.d6 ? f.combat.d6.find((x) => x.n === cb.d6) : null;
     const fermer = '<button class="btn tel" data-a="cb-fermer">Fermer</button>';
-    if (l.pj) return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${fermer}</div><p>${G.etat.joueurs[l.nom] ? esc(G.etat.joueurs[l.nom]) + '. ' : ''}Ses blessures sont sur la feuille du joueur ; ici, seulement ses états.</p>`;
+    if (l.pj) return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${fermer}</div>${G.etat.joueurs[l.nom] ? `<p>${esc(G.etat.joueurs[l.nom])}</p>` : ''}<div class="duo bl-zero">${[['Force', 'plaies'], ['Esprit', 'psychiques']].map(([t, ty]) => `<button class="btn rouge" data-a="bl-neuve" data-n="${esc(l.nom)}" data-t="${ty}">${t} à 0</button>`).join('')}</div>${blessuresDe(l.nom).map((b) => ligneBlessure(b)).join('') || '<p class="petit">Aucune blessure critique.</p>'}`;
     return `<div class="cb-nom"><h3>${esc(l.nom)}</h3>${f ? `<button class="btn" data-a="fiche" data-id="${esc(f.id)}">Sa fiche</button>` : ''}${fermer}</div>
       <div class="cb-stats"><span>Force <b>${l.force} / ${l.max}</b></span><button class="btn" data-a="force" data-id="${esc(l.id)}" data-d="-1" aria-label="Rendre 1 Force à ${esc(l.nom)}">+1</button>${l.prot != null ? `<span class="prot">Protection <b>${l.prot}</b>${l.naturelle ? '<small> ne s\'use pas</small>' : ''}</span>${l.naturelle || !l.prot ? '' : `<button class="btn" data-a="usure" data-id="${esc(l.id)}" aria-label="User la protection de 1">S'use</button>`}` : ''}</div>
       ${debout(l) ? `<div class="lbl">Dégâts reçus, en une fois</div>${six('force', 'd6 degats')}` : ''}
@@ -1061,7 +1062,7 @@
     };
     const tire = v.tirages.includes(v.q) || (!b.avance && v.tirages.length);
     return tete + `<div class="vo-corps">
-      <div class="vo-groupe defile" data-garde="vo-groupe">${noms.map(ligne).join('')}<div class="vo-info ${b.alerte ? 'alerte' : ''}">${b.lignes.map((l) => `<p>${esc(l)}</p>`).join('')}</div></div>
+      <div class="vo-groupe defile" data-garde="vo-groupe">${noms.map(ligne).join('')}<div class="vo-info ${b.alerte ? 'alerte' : ''}">${b.lignes.map((l) => `<p>${esc(l)}</p>`).join('')}</div>${alertesBlessures()}</div>
       <div class="vo-bas"><button class="btn" data-a="vo-rencontre"><span>Rencontre<small>${tire ? 'déjà tirée ✓' : b.avance ? '1 tirage ce Quart' : '1 tirage par jour'}</small></span></button><button class="btn or" data-a="vo-suivant"><span>${v.q < 3 ? 'Quart suivant : ' + V.QUARTS[v.q + 1] : 'Finir la journée'}&nbsp;›</span></button></div>
       <div class="vo-cote defile ${G.ui.voy.reserves ? 'reserves' : ''} ${G.ui.voy.ouvert ? 'ouvert' : ''}" data-garde="vo-cote">${G.ui.voy.reserves ? reservesVoyage(v, G.ui.voy.qui) : quartVoyage(v, noms, G.ui.voy.qui)}</div></div>`;
   }
@@ -1161,11 +1162,13 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
     const reste = G.camp.tenir.filter((l) => !l.fait);
+    const blessures = G.camp.blessures.filter((b) => !['fin', 'mort'].includes(b.s));
+    if (blessures.length) parties.push('### Blessures en cours\n' + blessures.map((b) => '- ' + b.pj + ' : ' + b.nom + ' (' + (b.s === 'danger' ? W.alerte(b) : b.s === 'guerison' ? 'guérison, ' + W.temps(b) : b.s === 'lancer' ? 'guérison à lancer' : 'séquelle') + ')' + (b.effet ? ' · ' + sansMarques(b.effet) : '')).join('\n') + '\n');
     if (reste.length) parties.push('### Reste à tenir\n' + reste.map((l) => '- ' + l.t + (l.o ? ' (' + l.o + ')' : '')).join('\n') + '\n');
     return '## Bilan · ' + G.ep.titre + ' · ' + d.toLocaleDateString('fr-FR') + '\n\n' + (bilanExp().concat(parties).join('\n') || '*Rien de noté.*\n');
   }
@@ -1181,7 +1184,7 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [] }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], blessures: [], saisie: null }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1231,7 +1234,7 @@
     });
   }
   function ouvrirCampagne(id, rep) {
-    const et = G.etat; G.camp = lireCampagne(); G.ui.camp.regles = [];
+    const et = G.etat; G.camp = lireCampagne(); G.ui.camp.regles = []; if (G.camp.saisie) G.ui.camp.onglet = 'blessures';
     listePaquets().forEach((p) => { if (p.id !== id) reporterIndices(p.id); });
     // Les indices de l'épisode ouvert se lisent dans ses scènes, pas dans le report.
     G.camp.indices = G.camp.indices.filter((x) => { if (!x.cle.startsWith(id + '|')) return true; const k = x.cle.slice(id.length + 1); if (x.fait && !rep) et.indices[k] = et.indices[k] || hhmm(x.fait); return false; });
@@ -1261,7 +1264,8 @@
   function resumeCampagne() {
     const n = G.camp.tenir.filter((l) => !l.fait).length; const h = G.camp.horloges.length; const p = Object.keys(G.camp.etats).length;
     const lg = G.fil.legendes.filter((x) => !entendue(x)).length;
-    return [n && n + ' à tenir', lg && pl(lg, 'légende') + ' à placer', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
+    const d = W.dangers(G.camp.blessures).length;
+    return [d && d + ' en danger de mort', n && n + ' à tenir', lg && pl(lg, 'légende') + ' à placer', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
   }
   function personnagesSuivis() {
     const vus = new Map(); const seance = G.ecran === 'seance';
@@ -1274,6 +1278,7 @@
   function pageCampagne() {
     const u = G.ui.camp; const tenir = lignesTenir(); const indices = lignesIndices(); const finis = tenir.concat(indices).filter((l) => !aVoir(l)); const persos = personnagesSuivis();
     const vide = (t) => `<p class="petit">${t}</p>`;
+    if (u.onglet === 'blessures') return G.camp.saisie ? saisieBlessure() : ongletsCampagne() + pageBlessures();
     if (u.onglet !== 'tenir') return ongletsCampagne() + pageFil(u.onglet);
     return ongletsCampagne() + `<div class="camp">
       <section data-garde="camp:g"><div class="camp-t"><h2>À tenir</h2><button class="btn" data-a="camp-ajout" data-k="tenir" aria-expanded="${u.ajout === 'tenir'}">+ Ajouter</button></div>
@@ -1289,17 +1294,116 @@
         <div class="camp-p">${persos.map((x) => `<button ${x.a || `data-a="camp-etat" data-nom="${esc(x.nom)}" aria-expanded="${u.etatDe === x.nom}"`}><span class="${x.e === 'Mort' ? 'etat-mort' : ''}">${esc(x.nom)}</span>${x.qui ? `<small>${esc(x.qui)}</small>` : ''}${x.e ? `<i class="e-${A.norm(x.e)}">${x.e}</i>` : ''}</button>${u.etatDe === x.nom && !x.a ? choixEtat(x.nom) : ''}`).join('') || vide('L\'état d\'un personnage se choisit sur sa fiche.')}</div></section></div>`;
   }
 
+  // ---------- Blessures critiques : la plus pressée en haut (js/blessures.js) ----------
+  // Elles vivent dans la campagne et suivent d'un épisode à l'autre. G.camp.saisie garde la blessure en cours de saisie, même si l'appli se ferme.
+  const trouverBlessure = (id) => G.camp.blessures.find((b) => b.id === id);
+  const enCours = () => G.camp.blessures.filter((b) => b.s !== 'fin' && b.s !== 'mort');
+  const blessuresDe = (n) => W.dangers(G.camp.blessures, n).concat(G.camp.blessures.filter((b) => b.pj === n && !['danger', 'fin'].includes(b.s)));
+  const signe = (n) => (n ? ' −' + -n : '');
+  function ligneBlessure(b, sel, nom) {
+    return `<button class="fil-l bl-${b.s}" data-a="bl-voir" data-id="${b.id}" ${sel ? `aria-pressed="${sel === b}"` : ''}><span><b>${nom ? esc(b.pj) + ' · ' : ''}${esc(b.nom)}</b><small>${esc(sansMarques(b.effet))}</small></span><span class="bl-t">${W.temps(b)}</span></button>`;
+  }
+  function etatBlesse(n) {
+    const d = W.dangers(G.camp.blessures, n)[0]; if (d) return `<span class="bl-alerte">${d.reste > 0 ? 'meurt dans ' + W.temps(d) : 'délai écoulé'}</span>`;
+    const l = blessuresDe(n); return l.some((b) => b.s === 'mort') ? '<span class="bl-alerte">mort</span>' : l.length ? `<span>${pl(l.length, 'blessure')}</span>` : '';
+  }
+  // Dans la scène et en voyage : seulement ceux qui vont mourir.
+  const alertesBlessures = () => W.dangers(G.camp.blessures).map((b) => `<button class="bl-bande" data-a="bl-voir" data-id="${b.id}"><b>${esc(b.pj)}</b> · ${esc(b.nom)}<span>${W.alerte(b)}</span></button>`).join('');
+  function rappelBlessures() {
+    const l = W.dangers(G.camp.blessures).concat(enCours().filter((b) => b.s !== 'danger'));
+    return l.length ? `<div class="bl-prec"><h2>Blessures en cours</h2>${l.map((b) => ligneBlessure(b, null, true)).join('')}</div>` : '';
+  }
+  // Une ligne au journal par blessure et par séance : elle se corrige au lieu de s'empiler.
+  function noterBlessure(b, t) {
+    if (G.ecran !== 'seance') return;
+    const cle = 'blessure:' + b.id; const ec = seanceEnCours();
+    G.etat.journal = G.etat.journal.filter((l) => !(l.cle === cle && ec && l.s === ec.id));
+    if (t) noter('Blessure', b.pj + ' · ' + b.nom + ' : ' + t, cle);
+  }
+  function direBlessure(b) {
+    const g = b.s === 'guerison' ? 'guérison, ' + W.temps(b) : b.s === 'lancer' ? 'hors de danger' : b.s === 'sequelle' ? 'séquelle, pour toujours' : b.s === 'mort' ? 'mort' : b.s === 'fin' ? 'guérison terminée' : W.alerte(b);
+    noterBlessure(b, g);
+  }
+  const passerTemps = (h) => W.passer(G.camp.blessures, h).forEach(direBlessure);
+  const des6 = (n, a, cur, d) => `<div class="d6 bl-des">${Array.from({ length: n * 5 + 1 }, (_, i) => i + n).map((k) => `<button data-a="${a}" data-v="${k}" ${d || ''} aria-pressed="${cur === k}">${k}</button>`).join('')}</div>`;
+  function pageBlessures() {
+    const u = G.ui.camp; const l = G.camp.blessures; const d = W.dangers(l); const par = (...s) => l.filter((b) => s.includes(b.s));
+    const ordre = d.concat(par('lancer', 'guerison'), par('sequelle'), par('mort'), par('fin')); const x = ordre.find((b) => b.id === u.sel.blessures) || ordre[0];
+    const partie = (t, m, c) => (m.length ? `<h2 class="${c || ''}">${t}</h2>${m.map((b) => ligneBlessure(b, x, true)).join('')}` : '');
+    const temps = l.some((b) => b.s === 'danger' || b.s === 'guerison') ? `<div class="bl-temps"><span>Temps passé</span>${[[1, '1 heure'], [6, '1 Quart'], [24, '1 jour']].map(([h, t]) => `<button class="btn" data-a="bl-temps" data-v="${h}">${t}</button>`).join('')}</div>` : '';
+    return `<div class="fil bless ${u.ouvert && x ? 'ouvert' : ''}"><div class="fil-liste" data-garde="fil:blessures"><button class="btn or plein" data-a="bl-neuve">+ Blessure</button>
+      ${partie('En danger de mort', d, 'bl-rouge')}${partie('En guérison', par('lancer', 'guerison'))}${partie('Séquelles', par('sequelle'))}${partie('Morts', par('mort'), 'bl-rouge')}${partie('Guéries', par('fin'))}${temps}</div>
+      <article class="fil-detail" data-garde="fil:blessures:${x ? x.id : ''}">${x ? `<button class="btn fil-retour" data-a="fil-liste">‹ Liste</button>${detailBlessure(x)}` : `<p>Personne n'est blessé. Quand la Force ou l'Esprit d'un PJ tombe à 0, touche « + Blessure », ou son nom en combat.</p>${Object.keys(G.table).length ? '' : '<p class="petit">Ta table des blessures n\'est pas encore importée : tu peux taper chaque blessure à la main.</p>'}`}</article></div>`;
+  }
+  function detailBlessure(b) {
+    const d = `data-id="${b.id}"`; const bouton = (a, cls, t, plus) => `<button class="btn ${cls}" data-a="${a}" ${d} ${plus || ''}>${t}</button>`;
+    const compteur = (c) => `<div class="bl-compte">${bouton('bl-regler', '', '−', 'data-v="-1" aria-label="Retirer 1"')}<b class="${c}">${W.temps(b)}</b>${bouton('bl-regler', '', '+', 'data-v="1" aria-label="Ajouter 1"')}</div>`;
+    let h = `<h3>${esc(b.pj)} · ${esc(b.nom)}</h3>${b.effet ? `<p>${txtFil(b.effet)}</p>` : ''}`; const suppr = G.ui.camp.supprB === b.id;
+    if (b.s === 'danger') {
+      h += `<h2 class="bl-rouge">Avant la mort</h2>${compteur('bl-rouge')}`;
+      if (b.reste <= 0) h += `<p>Le délai est passé. À toi de trancher.</p><div class="duo">${bouton('bl-mort', 'rouge', esc(b.pj) + ' meurt')}${bouton('bl-sauve', 'vert', 'En vie, de justesse')}</div>`;
+      else {
+        h += `<h2>Qui tente les Soins ? Un seul essai chacun</h2><div class="fil-puces">${groupe().filter((n) => n !== b.pj).concat('Un PNJ', b.pj).map((n) => bouton('bl-soigneur', '', (n === b.pj ? 'Soi-même' : esc(n)) + signe(W.malus(b, n)), `data-n="${esc(n)}" aria-pressed="${b.soigneur === n}" ${b.essais.includes(n) ? 'disabled' : ''}`)).join('')}</div>`;
+        if (b.soigneur) h += `<div class="vo-jet"><p><b>${esc(b.soigneur)}</b> lance Soins${signe(W.malus(b, b.soigneur))}.${b.soigneur === b.pj ? ' Possible seulement après avoir récupéré au moins 1 point.' : ''}</p><div class="duo">${bouton('bl-sauve', 'vert', 'Réussi')}${bouton('bl-rate', 'rouge', 'Raté')}</div></div>`;
+      }
+    }
+    if (b.s === 'lancer') h += `<h2>Hors de danger. Guérison : lance ${b.de}d6, en jours</h2>${des6(b.de, 'bl-guerison', null, d)}`;
+    if (b.s === 'guerison') h += `<h2>Guérison</h2>${compteur('bl-vert')}<p>L'effet dure jusque-là.</p>${bouton('bl-demi', '', b.demi ? 'Déjà raccourcie par des Soins' : 'Soins réussis : moitié moins', b.demi ? 'disabled' : '')}`;
+    if (b.s === 'sequelle') h += `<h2>Séquelle</h2><p>Pour toujours.</p>`;
+    if (b.o) h += `<p class="petit">Reçue : ${esc(b.o)}</p>`;
+    if (['danger', 'lancer', 'guerison'].includes(b.s)) h += bouton('bl-magie', '', 'Guérie par magie') + (b.s === 'danger' ? '<p class="petit">Sort Cicatrisation : Puissance 2 au moins sur une blessure fatale.</p>' : '');
+    return h + `<div>${bouton('bl-suppr', suppr ? 'rouge' : '', suppr ? 'Toucher encore pour effacer' : b.s === 'fin' ? 'Retirer de la liste' : 'Effacer')}</div>`;
+  }
+  // La saisie : qui, quels dégâts, deux D6, puis le dé du délai ou de la guérison. Sans ligne dans la table, on la tape.
+  function ligneSaisie(s) {
+    if (s.main) return Object.assign({ nom: '', effet: '', fatale: 0, malus: 0, unite: null, guerison: 0 }, s.main);
+    if (s.type === 'autres') return (G.table.autres || [])[s.i] || null;
+    return s.type && s.a && s.b ? W.ligne(G.table, s.type, s.a * 10 + s.b) : null;
+  }
+  function saisieBlessure() {
+    const s = G.camp.saisie; const noms = groupe(); const x = ligneSaisie(s); const sans = s.type && !G.table[s.type];
+    const puces = (k, l) => `<div class="fil-puces">${l.map(([v, t]) => `<button class="btn" data-a="bl-saisie" data-k="${k}" data-v="${esc(v)}" aria-pressed="${s[k] === v}">${esc(t)}</button>`).join('')}</div>`;
+    const six = (k) => `<div class="d6">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-a="bl-saisie" data-k="${k}" data-v="${n}" aria-pressed="${s[k] === n}">${n}</button>`).join('')}</div>`;
+    const choix = (k, l) => `<div class="fil-puces">${l.map(([v, t]) => `<button class="btn" data-a="bl-main" data-k="${k}" data-v="${v}" aria-pressed="${String(x[k]) === String(v)}">${t}</button>`).join('')}</div>`;
+    let gauche = noms.length ? `<h2>Qui ?</h2>${puces('pj', noms.map((n) => [n, n]))}` : '<p>Les noms des joueurs manquent : ajoute-les d\'abord dans « Persos ».</p>';
+    gauche += `<h2>Quels dégâts ?</h2>${puces('type', Object.entries(W.TYPES).map(([k, t]) => [k, t[0]]))}`;
+    if (s.main) gauche += '';
+    else if (sans) gauche += `<p>Cette table n'est pas dans tes notes. Elle est dans le Manuel du joueur, ${W.TYPES[s.type][1]}.</p>`;
+    else if (s.type === 'autres') gauche += `<h2>Laquelle ?</h2>${G.table.autres.map((l, i) => `<button class="fil-l" data-a="bl-saisie" data-k="i" data-v="${i}" aria-pressed="${s.i === i}"><span><b>${esc(l.nom)}</b></span></button>`).join('')}`;
+    else gauche += `<h2>Premier dé, les dizaines</h2>${six('a')}<h2>Second dé, les unités</h2>${six('b')}`;
+    gauche += `<button class="btn" data-a="bl-main-ouvrir">${s.main ? 'Revenir à la table' : 'Taper la blessure à la main'}</button>`;
+    const attend = !s.pj ? 'Choisis d\'abord le blessé.' : !s.type && !s.main ? 'Choisis le type de dégâts.' : '';
+    let r;
+    if (!x) r = `<p>${attend || (sans ? 'Touche « Taper la blessure à la main ».' : s.type === 'autres' ? 'Choisis la blessure.' : s.a && s.b ? `Aucune ligne pour ${s.a}${s.b} dans ta table (Manuel du joueur, ${W.TYPES[s.type][1]}). Tape-la à la main.` : 'Fais lancer deux D6, puis touche les deux résultats.')}</p>`;
+    else {
+      const de = x.fatale === 1 ? 1 : x.fatale ? 0 : x.guerison === 'P' ? 0 : x.guerison; const pret = s.pj && x.nom && (!de || s.d) && (x.fatale !== 1 || x.unite || s.u);
+      if (s.main) {
+        r = `<label class="lbl" for="bl-nom">Blessure</label><input id="bl-nom" class="champ" data-a="bl-texte" data-k="nom" value="${esc(x.nom)}" placeholder="Ex. bras cassé" autocomplete="off"><label class="lbl" for="bl-effet">Effet</label><input id="bl-effet" class="champ" data-a="bl-texte" data-k="effet" value="${esc(x.effet)}" placeholder="Ex. pas d'arme à deux mains" autocomplete="off">
+          <h2>Fatale ?</h2>${choix('fatale', [[0, 'Non'], [1, 'Oui'], [2, 'Sur le coup']])}${x.fatale === 1 ? `<h2>Malus aux Soins</h2>${choix('malus', [[0, 'Aucun'], [1, '−1']])}` : ''}${x.fatale === 2 ? '' : `<h2>Guérison</h2>${choix('guerison', [[0, 'Rien'], [1, '1d6'], [2, '2d6'], [3, '3d6'], ['P', 'Pour toujours']])}`}`;
+      } else r = `<h3>${esc(x.nom)}</h3>${x.effet ? `<p>${txtFil(x.effet)}</p>` : ''}${x.fatale === 1 ? `<p class="bl-rouge"><b>Fatale${x.malus ? ', Soins à −' + x.malus : ''}</b></p>` : ''}`;
+      if (x.fatale === 1) { const u = x.unite || s.u; if (!x.unite) r += `<h2>Le délai se compte en</h2>${puces('u', W.UNITES.map((k) => [k, k + 's']))}`; if (u) r += `<h2 class="bl-rouge">Avant la mort : lance 1d6, en ${u}s</h2>${des6(1, 'bl-saisie', s.d, 'data-k="d"')}`; } else if (de) r += `<h2>Guérison : lance ${de}d6, en jours</h2>${des6(de, 'bl-saisie', s.d, 'data-k="d"')}`;
+      r += `${attend ? `<p>${attend}</p>` : ''}<button class="btn ${x.fatale === 2 ? 'rouge' : 'or'} plein" data-a="bl-garder" ${pret ? '' : 'disabled'}>${x.fatale === 2 ? 'Noter la mort' : x.fatale ? 'Lancer le compte à rebours' : x.guerison === 'P' ? 'Garder la séquelle' : x.guerison ? 'Suivre la guérison' : 'Noter au journal'}</button>`;
+    }
+    return `<div class="bl-tete"><button class="btn" data-a="bl-annuler">‹ Annuler</button><h2>Nouvelle blessure</h2></div><div class="bl-saisie"><div class="defile" data-garde="bl-g">${gauche}</div><div class="bl-res defile" data-garde="bl-d">${r}</div></div>`;
+  }
+  // Ouvrir la page Blessures depuis n'importe où, en séance comme depuis l'accueil.
+  function allerBlessures(id) { const u = G.ui.camp; u.onglet = 'blessures'; u.supprB = null; if (id) u.sel.blessures = id; u.ouvert = !!id; if (G.ecran === 'seance') { G.etat.panneau = 'campagne'; G.etat.fiche = null; G.etat.cote = null; } }
+  function finirSaisie() { const s = G.camp.saisie; G.camp.saisie = null; if (s && s.retour && G.ecran === 'seance' && G.etat.combat) G.etat.panneau = s.retour; }
+  const toucherBlessure = (el, fn) => { G.ui.camp.supprB = null; faireCampagne(() => { const b = trouverBlessure(el.dataset.id); if (b) fn(b); }); };
+
   // ---------- Le fil de la campagne : légendes, factions, objets, visages ----------
   // Les textes viennent des notes de tous les épisodes gardés (js/fil.js) ; G.camp.fil ne garde que ce que le MJ touche.
-  const ONGLETS = [['tenir', 'À tenir'], ['legendes', 'Légendes'], ['factions', 'Factions'], ['objets', 'Objets'], ['visages', 'Visages']];
+  const ONGLETS = [['tenir', 'À tenir'], ['blessures', 'Blessures'], ['legendes', 'Légendes'], ['factions', 'Factions'], ['objets', 'Objets'], ['visages', 'Visages']];
   function lireFil() {
     const paquets = listePaquets().map((x) => lireJ(K.paquet(x.id), null)).filter(Boolean).sort((a, b) => String(a.cree || '').localeCompare(String(b.cree || '')));
-    G.fil = F.reunir(((G.camp && G.camp.notesFil) || []).concat(...paquets.map((p) => p.notes)));
+    const notes = ((G.camp && G.camp.notesFil) || []).concat(...paquets.map((p) => p.notes));
+    G.fil = F.reunir(notes);
+    G.table = Object.assign({}, ...notes.filter(W.estTable).map((n) => W.lireTable(n.texte)));
   }
   // Un épisode supprimé laisse à la campagne ses notes du fil : rien de ce qui a été suivi ne disparaît.
   function garderNotesFil(id) {
     const p = lireJ(K.paquet(id), null); if (!p) return;
-    const notes = p.notes.filter(F.concerne); const cle = (n) => A.norm(A.base(n.chemin));
+    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n)); const cle = (n) => A.norm(A.base(n.chemin));
     G.camp.notesFil = G.camp.notesFil.filter((x) => !notes.some((n) => cle(n) === cle(x))).concat(notes);
   }
   const suivi = (x) => (G.camp.fil[x.s] || {})[x.cle] || {}; // une faction n'a que son horloge
@@ -1415,7 +1519,7 @@
     et.panneau = 'precedemment';
     G.ui.recit = false;
   }
-  const RACONTES = ['Choix', 'Indice', 'Mort', 'Hors combat', 'Note', 'Rencontre'];
+  const RACONTES = ['Choix', 'Indice', 'Blessure', 'Mort', 'Hors combat', 'Note', 'Rencontre'];
   function pointsDe(id) {
     const points = [];
     G.etat.journal.forEach((l, i) => {
@@ -1471,6 +1575,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <p class="petit">${quand ? 'Séance du ' + esc(quand) + '. ' : ''}Arrêt : scène ${esc(sc.num)}.</p>
         ${g ? `<button class="cue" data-a="prec-generique">${I.note}<span>Générique · ${esc(g.titre || 'morceau')}</span></button>` : ''}
         <button class="btn or prec-suite" data-a="prec-fermer">${apresBilan ? '‹ Retour au bilan' : `<span>${et.prec.retour === 'combat' ? 'Reprendre le combat' : 'Reprendre la scène ' + esc(sc.num)}<small>${esc(sc.titre)}</small></span>`}</button>
+        ${rappelBlessures()}
         <button class="btn" data-a="prec-recit">${edite ? '‹ Revenir aux points' : recit ? 'Changer le récit' : 'Ajouter un récit à lire'}</button>
       </div>
       <div class="prec-corps">${edite ? `
@@ -1941,6 +2046,33 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     },
     'camp-case': (el) => faireCampagne(() => { const h = G.camp.horloges.find((x) => x.id === el.dataset.id); const n = +el.dataset.n; h.k = h.k === n ? n - 1 : n; noterCampagne('Horloge', h.t + (h.fin ? ' : ' + h.fin : ''), 'camp:' + h.id, h.k === h.n); }),
     'camp-suppr': (el) => { const id = el.dataset.id; if (G.ui.camp.supprH !== id) { G.ui.camp.supprH = id; rendre(); return; } G.ui.camp.supprH = null; faireCampagne(() => { G.camp.horloges = G.camp.horloges.filter((x) => x.id !== id); }); },
+    'bl-voir': (el) => { if (!trouverBlessure(el.dataset.id)) return; const id = el.dataset.id; if (G.ecran === 'seance') faire(() => { G.camp.saisie = null; allerBlessures(id); }, { hist: false }); else { G.camp.saisie = null; allerBlessures(id); rendre(); } },
+    'bl-neuve': (el) => faireCampagne(() => { const retour = G.ecran === 'seance' && G.etat.panneau === 'combat' ? 'combat' : null; allerBlessures(); G.camp.saisie = { pj: el.dataset.n || null, type: el.dataset.t || null, retour }; }),
+    'bl-saisie': (el) => faireCampagne(() => { const s = G.camp.saisie; const { k, v } = el.dataset; s[k] = /^[abdi]$/.test(k) ? +v : v; if (k !== 'd' && k !== 'pj' && k !== 'u') s.d = null; if (k === 'type') s.a = s.b = s.i = null; }),
+    'bl-main-ouvrir': () => { faireCampagne(() => { const s = G.camp.saisie; s.main = s.main ? null : { nom: '', effet: '', fatale: 0, malus: 0, unite: null, guerison: 0 }; s.d = null; }); const i = $('#bl-nom'); if (i) i.focus(); },
+    'bl-main': (el) => faireCampagne(() => { const s = G.camp.saisie; const { k, v } = el.dataset; s.main[k] = v === 'P' ? v : +v; if (k !== 'malus') s.d = null; }),
+    'bl-annuler': () => faireCampagne(finirSaisie),
+    'bl-garder': () => faireCampagne(() => {
+      const s = G.camp.saisie; const x = ligneSaisie(s);
+      const b = Object.assign(W.creer(Object.assign({}, x, { pj: s.pj, nom: sansMarques(x.nom), unite: x.unite || s.u || null }), s.d), { id: idCampagne(), o: G.ecran === 'seance' ? titreCourt(G.ep.titre) + ' · scène ' + scene().num : '' });
+      // Sans suite, la blessure ne laisse qu'une ligne au journal.
+      if (b.s === 'fin') noterBlessure(b, 'sans suite'); else { G.camp.blessures.push(b); direBlessure(b); G.ui.camp.sel.blessures = b.id; G.ui.camp.ouvert = true; }
+      finirSaisie();
+    }),
+    'bl-soigneur': (el) => toucherBlessure(el, (b) => { b.soigneur = b.soigneur === el.dataset.n ? null : el.dataset.n; }),
+    'bl-rate': (el) => toucherBlessure(el, (b) => { if (b.soigneur !== 'Un PNJ') b.essais.push(b.soigneur); b.soigneur = null; }),
+    'bl-sauve': (el) => toucherBlessure(el, (b) => { W.sauver(b); direBlessure(b); }),
+    'bl-mort': (el) => toucherBlessure(el, (b) => { b.s = 'mort'; direBlessure(b); }),
+    'bl-guerison': (el) => toucherBlessure(el, (b) => { W.guerison(b, +el.dataset.v); direBlessure(b); }),
+    'bl-demi': (el) => toucherBlessure(el, (b) => { W.demi(b); direBlessure(b); }),
+    'bl-regler': (el) => toucherBlessure(el, (b) => { W.regler(b, +el.dataset.v); direBlessure(b); }),
+    'bl-magie': (el) => toucherBlessure(el, (b) => { b.s = 'fin'; b.reste = 0; noterBlessure(b, 'guérie par magie'); }),
+    'bl-suppr': (el) => {
+      const b = trouverBlessure(el.dataset.id); if (!b) return;
+      if (b.s !== 'fin' && G.ui.camp.supprB !== b.id) { G.ui.camp.supprB = b.id; rendre(); return; }
+      G.ui.camp.supprB = null; G.ui.camp.ouvert = false; faireCampagne(() => { G.camp.blessures = G.camp.blessures.filter((x) => x !== b); if (b.s !== 'fin') noterBlessure(b, null); });
+    },
+    'bl-temps': (el) => faireCampagne(() => passerTemps(+el.dataset.v)),
     'fil-onglet': (el) => { G.ui.camp.onglet = el.dataset.v; G.ui.camp.ouvert = false; rendre(); },
     'fil-choisir': (el) => { G.ui.camp.sel[el.dataset.s] = el.dataset.k; G.ui.camp.ouvert = true; rendre(); },
     'fil-liste': () => { G.ui.camp.ouvert = false; rendre(); },
@@ -2121,7 +2253,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'vo-reserve': (el) => faireVoyage((v) => { V.regler(v.pj[el.dataset.n], el.dataset.k, +el.dataset.v); }),
     'vo-etat': (el) => faireVoyage((v) => { const p = v.pj[el.dataset.n]; V.etat(p, el.dataset.v, !p.e.includes(el.dataset.v)); }),
     'vo-eau': () => faireVoyage((v, noms) => { noms.forEach((n) => V.regler(v.pj[n], 'ea', 12)); }),
-    'vo-suivant': () => { faireVoyage((v, noms) => { noter('Voyage', V.suivant(v, noms)); }); G.ui.voy.ouvert = false; G.ui.voy.reserves = false; rendre(); },
+    // Le dernier Quart du jour ne compte qu'au matin suivant : d'ici là, on peut encore revenir au voyage.
+    'vo-suivant': () => { faireVoyage((v, noms) => { if (v.q < 3) passerTemps(6); noter('Voyage', V.suivant(v, noms)); }); G.ui.voy.ouvert = false; G.ui.voy.reserves = false; rendre(); },
     'vo-baisse': (el) => faireVoyage((v) => {
       const { n, k } = el.dataset; const p = v.pj[n]; const c = n + '|' + k; const avant = v.fin[c];
       if (avant != null) { if (avant !== 'mange') p[k] = avant; delete v.fin[c]; } else if (p[k]) { v.fin[c] = p[k]; p[k] = V.baisse(p[k]); } else v.fin[c] = 'mange';
@@ -2129,7 +2262,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'vo-dormi': (el) => faireVoyage((v) => { v.dormi[el.dataset.n] = !v.dormi[el.dataset.n]; }),
     'vo-regler': (el) => { G.ui.voy.qui = el.dataset.n; G.ui.voy.reserves = true; G.ui.voy.ouvert = true; faireVoyage((v) => { v.fin = null; }); },
     'vo-retour': () => faireVoyage((v) => { v.fin = null; }),
-    'vo-jour-suivant': () => faireVoyage((v, noms) => { V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); }),
+    'vo-jour-suivant': () => faireVoyage((v, noms) => { passerTemps(6); V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); }),
     'vo-rencontre': () => faire((et) => {
       const v = G.camp.voyage; if (!v.tirages.includes(v.q)) v.tirages.push(v.q);
       et.panneau = 'rencontre'; et.fiche = null; et.cote = null; et.rencontre = { table: null, choix: null, voyage: true };
@@ -2219,6 +2352,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       el.parentElement.querySelector('output').textContent = el.value;
       ecrireJ(K.volumes, { bruit: S.volume('bruit'), ambiance: S.volume('ambiance') });
     }
+    if (el.dataset && el.dataset.a === 'bl-texte') { // le bouton d'enregistrement suit sans redessiner, le clavier reste ouvert
+      const vide = !G.camp.saisie.main.nom; G.camp.saisie.main[el.dataset.k] = el.value;
+      if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp);
+      if (vide !== !G.camp.saisie.main.nom) { const p = el.selectionStart; rendre(); const n = document.getElementById(el.id); n.focus(); n.setSelectionRange(p, p); }
+    }
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
     if (el.dataset && el.dataset.a === 'requete-regle') { G.ui.regles.q = el.value; $('[data-regles]').innerHTML = listeRegles(); document.querySelectorAll('.ru-sections .btn').forEach((b) => b.setAttribute('aria-pressed', !el.value && b.dataset.v === G.ui.regles.sec)); }
     if (el.dataset && el.dataset.a === 'requete') {
@@ -2262,7 +2400,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   garderSons();
   G.musique = M.etat();
   try { const t = sessionStorage.getItem(MEM + 'message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem(MEM + 'message'); } } catch (e) {}
-  G.camp = lireCampagne(); lireFil();
+  G.camp = lireCampagne(); lireFil(); if (G.camp.saisie) G.ui.camp.onglet = 'blessures';
   const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);
   if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();
