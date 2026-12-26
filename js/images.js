@@ -1,6 +1,6 @@
 // Les images des notes (vues, plans, portraits), gardées sur l'appareil pour marcher hors ligne.
 // Elles vont dans la base du navigateur (IndexedDB) : la mémoire des notes (localStorage) est bien trop petite.
-// Elles ne quittent jamais l'appareil, sauf dans la sauvegarde que le MJ télécharge.
+// Elles ne quittent l'appareil que pour le coffre privé du MJ (js/coffre.js) ou la sauvegarde qu'il télécharge.
 (function (root) {
   'use strict';
   const I = {};
@@ -37,6 +37,8 @@
   I.garder = (ep, liste) => avec('readwrite', (s) => { liste.forEach((x) => s.put(Object.assign({}, x, { ep, id: ep + '|' + x.cle }))); });
   // Retire les images d'un épisode, sauf celles dont la clé est dans « sauf »
   I.oter = (ep, sauf) => avec('readwrite', (s) => { const r = s.getAllKeys(plage(ep)); r.onsuccess = () => r.result.forEach((id) => { if (!sauf || !sauf.has(id.slice(ep.length + 1))) s.delete(id); }); });
+  // Efface toutes les images de l'appareil, sauf celles d'un épisode (le coffre les a déjà)
+  I.vider = (sauf) => avec('readwrite', (s) => { const r = s.getAllKeys(); r.onsuccess = () => r.result.forEach((id) => { if (!sauf || !id.startsWith(sauf + '|')) s.delete(id); }); });
 
   // Les images d'un site vers l'autre (dev → stable)
   I.copier = async (de, vers) => { const l = await avec('readonly', (s) => s.getAll(), de); await avec('readwrite', (s) => { l.forEach((x) => s.put(x)); }, vers); return l.length; };

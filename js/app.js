@@ -14,21 +14,22 @@
   const W = window.Blessures;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.23.0';
+  const VERSION = '1.24.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const Co = window.Coffre; // garde les données : dans le navigateur, ou dans le coffre en ligne du MJ
   const MEM = Canal.memoire;
   const K = { liste: MEM + 'paquets', paquet: (id) => MEM + 'paquet/' + id, etat: (id, rep) => MEM + 'etat/' + id + (rep ? '#repetition' : ''), dernier: MEM + 'dernier', campagne: MEM + 'campagne', volumes: MEM + 'volumes-sons', sauvegarde: MEM + 'derniere-sauvegarde' };
-  const lireJ = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
-  const ecrireJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
+  const lireJ = (k, d) => { try { const v = Co.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const ecrireJ = (k, v) => { try { Co.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
   function alerteStockage() { G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine : la dernière action n\'a pas pu être gardée.' }; }
 
   // ---------- État global ----------
   const G = {
     images: {}, imagesDe: null, imagesLues: false,
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { coffre: { cle: '', question: null, enCours: false, erreur: null }, voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -66,7 +67,7 @@
   function listePaquets() { return lireJ(K.liste, []); }
   function ouvrirEpisode(id, rep) {
     const p = lireJ(K.paquet(id), null);
-    if (!p) { G.message = { type: 'alerte', texte: 'Épisode introuvable sur cet appareil.' }; G.ecran = 'accueil'; rendre(); return; }
+    if (!p) { G.message = { type: 'alerte', texte: Co.actif ? 'Épisode introuvable dans le coffre.' : 'Épisode introuvable sur cet appareil.' }; G.ecran = 'accueil'; rendre(); return; }
     let ep;
     try { ep = A.episode(p); } catch (e) { G.message = { type: 'alerte', texte: 'Ce paquet n\'a pas pu être lu : ' + e.message }; rendre(); return; }
     G.paquet = p; G.ep = ep; G.repetition = !!rep; G.hist = [];
@@ -78,7 +79,7 @@
     ouvrirCampagne(id, rep);
     if (!rep) ouvrirPrecedemment();
     if (rep) sauver();
-    localStorage.setItem(K.dernier, id);
+    Co.setItem(K.dernier, id);
     G.ecran = 'seance'; G.ui.image = null;
     chargerImages();
     if (et.ecranAllume) M.ecranAllume(true);
@@ -93,7 +94,7 @@
     ep.diff = ancien ? changements(ancien.notes, p.notes) : null;
     if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
     const l = listePaquets().filter((x) => x.id !== p.id);
-    l.unshift({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now(), diff: ep.diff });
+    l.unshift({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now(), depuis: Co.nom() || undefined, diff: ep.diff });
     ecrireJ(K.liste, l); lireFil();
     return ep;
   }
@@ -116,7 +117,7 @@
   // ---------- Sauvegarde ----------
   // Un seul fichier avec tout ce que l'appli garde sur l'appareil : épisodes, séances, journal, volumes, positions des morceaux.
   const FORMAT_SAUV = 'ecran-mj/sauvegarde-1';
-  const aSauver = (k) => k.startsWith(MEM) && k !== K.sauvegarde && !k.endsWith('#repetition');
+  const aSauver = (k) => k.startsWith(MEM) && !/^(local|secours)\//.test(k.slice(MEM.length)) && k !== K.sauvegarde && !k.endsWith('#repetition');
   async function sauvegarder() {
     if (G.ecran === 'seance') sauver();
     let images = []; let sansImages = false;
@@ -228,8 +229,10 @@
     return { notes: notes.map((n) => ({ chemin: nom + '/' + n.chemin, texte: n.texte })), images: images(nom + '/') };
   }
   async function tenter(fn) {
-    try { await fn(); } catch (e) { G.message = { type: 'alerte', texte: 'Import impossible : ' + e.message }; }
+    Co.retenir(true);
+    try { await fn(); } catch (e) { G.message = { type: 'alerte', texte: 'Import impossible : ' + (e.code ? RAISONS[e.code] || e.message : e.message) }; } finally { Co.retenir(false); }
     rendre();
+    if (Co.actif) Co.accorder().catch(() => {}); // un import part tout de suite dans le coffre
   }
   function importer(liste, cible) {
     const fichiers = Array.from(liste).map((f) => ({ chemin: f.webkitRelativePath || f.name, ouvrir: () => f }));
@@ -287,7 +290,7 @@
     return Object.assign(A.routeProvisoire(dossier, nom, [...noms]), { episode: nom });
   }
   const idEpisode = (nom) => A.norm(nom).replace(/\W+/g, '-');
-  const dernierPaquet = () => localStorage.getItem(K.dernier) || (listePaquets()[0] || {}).id;
+  const dernierPaquet = () => Co.getItem(K.dernier) || (listePaquets()[0] || {}).id;
   // Les notes rangées dans le dossier d'un épisode passent après les autres : à nom égal, la fiche générale gagne.
   function candidates(notes, routes) {
     const ep = (n) => routes.some((r) => dansDossier(n, dossierDe(r)));
@@ -356,6 +359,7 @@
     const parNom = new Map();
     candidates.forEach((c) => { const cle = A.cleImage(c.chemin); const n = cle.split('/').pop(); parNom.set(n, (parNom.get(n) || []).concat({ cle, c })); });
     const res = { ajoutees: 0, illisibles: [], perdues: false };
+    if ((p.images || []).length) await Co.amenerImages(p.id); // celles déjà reçues restent
     const trouvees = A.episode(p).images.map((x) => {
       const l = parNom.get(x.cle.split('/').pop()) || [];
       const chemin = (y) => y.cle === x.cle || y.cle.endsWith('/' + x.cle);
@@ -375,19 +379,32 @@
   // Oublie les images que l'épisode ne cite plus, et montre tout de suite les nouvelles si l'épisode est ouvert.
   async function rangerImages(ep) {
     try { await Im.oter(ep.id, new Set(ep.images.map((x) => x.cle))); } catch (e) {}
+    Co.imagesChangees(ep.id);
     if (G.ep && G.ep.id === ep.id) await chargerImages();
   }
   // Les images de l'épisode ouvert : G.images dit où les afficher. Si l'appareil en a perdu, le paquet est corrigé.
   async function chargerImages() {
-    const id = G.ep.id; let l;
+    const id = G.ep.id;
     if (G.imagesDe !== id) { oublierImages(); G.imagesDe = id; }
-    try { l = await Im.lister(id); } catch (e) { return; }
-    if (!G.ep || G.ep.id !== id) return;
-    oublierImages(); G.imagesDe = id; G.imagesLues = true;
-    l.forEach((x) => { G.images[x.cle] = { src: URL.createObjectURL(x.blob), mini: URL.createObjectURL(x.mini), l: x.l, h: x.h }; });
+    const montrer = async () => {
+      const l = await Im.lister(id); if (!G.ep || G.ep.id !== id) return null;
+      oublierImages(); G.imagesDe = id;
+      l.forEach((x) => { G.images[x.cle] = { src: URL.createObjectURL(x.blob), mini: URL.createObjectURL(x.mini), l: x.l, h: x.h }; });
+      return l;
+    };
+    let l;
+    try {
+      if (Co.actif) { // d'abord celles de l'appareil, puis celles du coffre
+        G.imagesAttendues = true; if (!(await montrer())) return; if (G.ecran === 'seance' && G.ep.images.length) rendreCalme();
+        await Co.amenerImages(id); G.imagesAttendues = false;
+      }
+      l = await montrer();
+    } catch (e) { return; }
+    if (!l) return;
+    G.imagesLues = true;
     const p = lireJ(K.paquet(id), null); const la = l.map((x) => x.cle).sort();
     if (p && la.join('|') !== (p.images || []).slice().sort().join('|')) { p.images = la; if (ecrireJ(K.paquet(id), p)) { G.paquet = p; G.ep = A.episode(p); } }
-    if (G.ecran === 'seance' && G.ep.images.length) rendre();
+    if (G.ecran === 'seance' && G.ep.images.length) rendreCalme();
   }
   function oublierImages() { Object.values(G.images || {}).forEach((x) => { URL.revokeObjectURL(x.src); URL.revokeObjectURL(x.mini); }); G.images = {}; G.imagesDe = null; G.imagesLues = false; }
   function annoncer(p, ep, d) {
@@ -415,6 +432,7 @@
   function rendreMessage() {
     const m = G.message;
     if (!m) return '';
+    if (m.type === 'ailleurs') return `<div class="message alerte" role="status"><p>${phraseAilleurs(m.v)}</p><div class="duo"><button class="btn" data-a="restaurer-non">Ne rien faire</button><button class="btn or" data-a="forcer">Continuer ici</button></div></div>`;
     if (m.type === 'choix') return `<div class="message" role="status"><p><b>${esc(m.texte)}</b> Ce ${m.o.zip ? 'zip' : 'dossier'} en contient ${m.routes.length}.</p><div class="duo">${m.routes.map((r, i) => `<button class="btn or" data-a="choisir-episode" data-i="${i}">${esc(nomEpisode(r))}</button>`).join('')}</div></div>`;
     if (m.type === 'restaurer') return `<div class="message alerte" role="status"><p><b>Restaurer la sauvegarde du ${esc(dateHeure(m.date))} ?</b> ${m.episodes.length > 1 ? 'Ces épisodes reviennent' : 'Cet épisode revient'} comme ce jour-là, avec journal et séance : ${esc(m.episodes.map((e) => '« ' + e.titre + ' »').join(', '))}. Les autres épisodes de l'appareil ne bougent pas.</p>
       ${m.recents.length ? `<p><b>Attention :</b> tu as joué depuis cette sauvegarde. Ce qui a été noté après sera perdu pour ${esc(m.recents.map((t) => '« ' + t + ' »').join(', '))}.</p>` : ''}
@@ -512,8 +530,10 @@
 
   // ---------- Rendu : accueil ----------
   function rendreAccueil() {
-    const l = listePaquets();
-    const dernierId = localStorage.getItem(K.dernier);
+    if (G.ecran === 'coffre') return rendreBranchement();
+    if (G.ecran === 'ouverture') return rendreOuverture();
+    const l = listePaquets(); const ici = !Co.actif; const v = Co.ailleurs();
+    const dernierId = Co.getItem(K.dernier);
     const dernier = l.find((x) => x.id === dernierId) || l[0];
     let rep = '';
     if (dernier) {
@@ -525,40 +545,122 @@
         try { const ep = A.episode(p); const s = ep.scenes.find((x) => x.id === et.scene); if (s) titreSc = 'Scène ' + s.num + ' · ' + s.titre; } catch (e) {}
         ligne = titreSc + ' · ' + depuis(et.maj);
       }
-      rep = `<button class="reprendre" data-a="ouvrir" data-id="${esc(dernier.id)}">
-        <span class="lbl" style="color:#d8b865">Reprendre la séance en cours</span>
+      rep = `<button class="reprendre" data-a="ouvrir" data-id="${esc(dernier.id)}" ${v ? 'data-force="1"' : ''}>
+        <span class="lbl" style="color:#d8b865">${v ? 'Séance ouverte ailleurs' : 'Reprendre la séance en cours'}</span>
         <span style="display:flex;flex-direction:column;gap:8px"><span class="ep">${esc(dernier.titre)}</span><span style="font-size:20px;color:#e6d8b8">${esc(ligne)}</span>
-        <span class="petit">Tout est gardé sur cet appareil : lecture, choix, combat ouvert.</span></span>
-        <span class="go" style="display:flex;align-items:center;gap:12px">${I.fleche}<span>Reprendre</span></span></button>`;
+        <span class="petit">${ici ? 'Tout est gardé sur cet appareil : lecture, choix, combat ouvert.' : v ? `${esc(maj(v.nom))} la joue depuis ${hhmm(v.depuis)}.` : 'Tout est gardé dans ton coffre : lecture, choix, combat ouvert.'}</span></span>
+        <span class="go" style="display:flex;align-items:center;gap:12px">${I.fleche}<span>${v ? 'Continuer ici' : 'Reprendre'}</span></span></button>`;
     }
     const eps = l.map((p) => `<div class="ligne-ep">
-        <button class="carte-ep" data-a="ouvrir" data-id="${esc(p.id)}"><b>${esc(p.titre)}</b><span>${pl(p.scenes, 'scène')} · ${pl(p.fiches, 'fiche')} · importé ${depuis(p.importe)}</span></button>
+        <button class="carte-ep" data-a="ouvrir" data-id="${esc(p.id)}"><b>${esc(p.titre)}</b><span>${pl(p.scenes, 'scène')} · ${pl(p.fiches, 'fiche')} · importé ${depuis(p.importe)}${p.depuis ? ', depuis ' + esc(p.depuis) : ''}</span></button>
         ${G.suppr === p.id ? `<button class="btn rouge" data-a="supprimer" data-id="${esc(p.id)}">Toucher encore pour supprimer</button><button class="btn" data-a="annuler-suppr">Garder</button>` : `<button class="btn" data-a="supprimer" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.titre)}">${I.croix}</button>`}
       </div>`).join('');
     return `<div class="accueil">
       <div><h1>${Canal.nom}</h1><div class="sous">Version ${VERSION}${Canal.stable ? '' : ' · site de dev'}</div></div>
-      <div data-message>${rendreMessage()}</div>
+      <div data-message>${v && !G.message ? `<div class="message alerte" role="status"><p>${phraseAilleurs(v)}</p></div>` : rendreMessage()}</div>
       <div class="cols">
-        ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le dossier de ton épisode, ou tout ton coffre, tel quel ou en zip : l'appli prend les scènes et les fiches qu'elles citent. Tout reste sur cet appareil.</span><span></span></div>`}
+        ${rep || `<div class="reprendre" style="cursor:default"><span class="lbl" style="color:#d8b865">Premier pas</span><span style="font-size:20px;line-height:1.45">Importe le dossier de ton épisode, ou tout ton coffre, tel quel ou en zip : l'appli prend les scènes et les fiches qu'elles citent. ${ici ? 'Tout reste sur cet appareil.' : 'Tu le retrouveras sur tous tes appareils.'}</span><span></span></div>`}
         <div class="liste">
+          ${ici ? '' : `<div data-coffre>${ligneCoffre()}</div>`}
           ${dernier ? `<div class="duo">
             <button class="grand-choix violet" data-a="repeter" data-id="${esc(dernier.id)}"><b>Répéter l'épisode</b><span>La veille : tout se parcourt, rien ne compte comme joué.</span></button>
             <button class="grand-choix verdure" data-a="verifier" data-id="${esc(dernier.id)}"><b>Vérifier l'épisode</b><span>Ce qui manque dans les notes</span></button>
           </div>
           <button class="grand-choix or" data-a="campagne"><b>Campagne</b><span>${esc(resumeCampagne())}</span></button>` : ''}
           <div class="lbl">${l.length ? 'Ou choisir un épisode' : 'Épisodes'}</div>
-          ${eps || '<div class="petit">Aucun épisode sur cet appareil.</div>'}
+          ${eps || `<div class="petit">${ici ? 'Aucun épisode sur cet appareil.' : 'Ton coffre est vide.'}</div>`}
           <div class="lbl">Importer un épisode</div>
-          <div class="duo"><button class="btn or" data-a="dossier">Depuis un dossier du coffre</button><label class="btn or">Depuis un zip${inputFichiers('importer-zip')}</label><label class="btn">Choisir des fichiers (.json, .md)${inputFichiers('importer')}</label></div>
+          <div class="duo"><button class="btn or" data-a="dossier">Depuis un dossier d'Obsidian</button><label class="btn or">Depuis un zip${inputFichiers('importer-zip')}</label><label class="btn">Choisir des fichiers (.json, .md)${inputFichiers('importer')}</label></div>
           ${!l.length && Canal.stable && lireJ(Canal.neutre + 'paquets', []).length ? '<button class="grand-choix or" data-a="reprendre-dev"><b>Reprendre mes données du site de dev</b><span>Épisodes, journal et campagne sont copiés ici. Le site de dev garde les siens.</span></button>' : ''}
+          ${ici ? `<div class="lbl">Tous tes appareils</div>
+          <button class="grand-choix or" data-a="vers-coffre"><b>Tout ranger en ligne</b><span>Les mêmes épisodes sur le téléphone, la tablette et le PC</span></button>
           <div class="lbl">Sauvegarde</div>
           <div class="duo">${l.length ? `<button class="btn or" data-a="sauvegarder">Tout sauvegarder</button>` : ''}<label class="btn">Restaurer une sauvegarde${inputFichiers('importer-sauvegarde')}</label></div>
-          ${l.length ? `<div class="petit">${lireJ(K.sauvegarde, 0) ? 'Dernière sauvegarde : ' + depuis(lireJ(K.sauvegarde, 0)) + '.' : 'Jamais sauvegardé. Si la tablette tombe en panne, épisodes et journal sont perdus.'}</div>` : ''}
-          <div class="petit">${navigator.onLine === false ? 'Hors ligne : tout marche sauf la musique.' : 'En ligne.'} Les notes ne quittent jamais cet appareil.</div>
+          ${l.length ? `<div class="petit">${lireJ(K.sauvegarde, 0) ? 'Dernière sauvegarde : ' + depuis(lireJ(K.sauvegarde, 0)) + '.' : 'Jamais sauvegardé. Si la tablette tombe en panne, épisodes et journal sont perdus.'}</div>` : ''}` : `<div class="lbl">Cet appareil</div>
+          <div class="duo"><button class="btn" data-a="debrancher">Se déconnecter du coffre</button></div>`}
+          <div class="petit">${navigator.onLine === false ? 'Hors ligne : tout marche sauf la musique.' : 'En ligne.'}${ici ? ' Les notes ne quittent jamais cet appareil.' : ''}</div>
         </div>
       </div>
     </div>`;
   }
+  // ---------- Le coffre en ligne (js/coffre.js) ----------
+  const RAISONS = {
+    reseau: 'pas d\'Internet, ou GitHub ne répond pas.', attendre: 'GitHub demande de patienter une minute.', cle: 'cette clé n\'est pas acceptée. Recopie-la en entier, ou crée-en une autre.',
+    droits: 'cette clé ne permet pas d\'écrire. Crée-en une autre avec le bouton de l\'étape 2, sans changer les réglages.', 'pas-de-coffre': 'la clé marche, mais elle n\'ouvre pas le coffre. Vérifie qu\'il est créé (étape 1) et choisi dans la liste de la clé (étape 2).',
+    public: 'ce coffre est public : tout le monde pourrait lire tes notes. Rends-le privé sur GitHub, puis recommence.', relecture: 'le coffre relu n\'est pas identique à ce qui est ici.', 'autre-compte': 'cette clé vient d\'un autre compte GitHub.', absent: 'le coffre est introuvable. A-t-il été supprimé ou renommé ?', vide: 'le coffre est vide ou abîmé.', course: 'le coffre a refusé cet envoi.',
+  };
+  const raison = (e) => RAISONS[e.code] || 'erreur inattendue (' + e.message + ').';
+  const phraseAilleurs = (v) => { const p = v.ep && listePaquets().find((x) => x.id === v.ep); return `<b>${p ? '« ' + esc(p.titre) + ' » est ouvert' : 'La campagne est ouverte'} sur ${esc(v.nom)}.</b> Si tu continues ici, ${esc(v.nom)} passe en lecture seule.`; };
+  function ligneCoffre() {
+    const e = Co.etat; const l = (t, no) => `<div class="ligne-coffre ${no ? 'no' : ''}">${t}</div>`;
+    if (e.envoi) return l('Envoi dans le coffre…');
+    if (e.ok) return l(Co.enAttente() ? 'Envoi dans le coffre…' : 'Coffre à jour. Aucune note n\'est gardée sur cet appareil.');
+    return l(`Coffre injoignable : ${raison({ code: e.raison })} ${Co.enCopie() ? 'La copie de la séance reste ici, puis s\'effacera une fois envoyée.' : Co.enAttente() ? 'N\'éteins pas l\'appli : ce que tu viens de faire n\'est pas encore envoyé.' : ''}`, true) + (/^(cle|droits|absent)$/.test(e.raison) ? '<button class="btn or plein" style="margin-top:10px" data-a="vers-coffre">Donner une nouvelle clé</button>' : '');
+  }
+  // En haut de la scène : rien quand tout va bien.
+  function pastilleCoffre() {
+    if (!Co.actif || G.repetition) return '';
+    if (Co.lecture) return `<button class="pastille-coffre" data-a="continuer-ici">Lecture seule : joué sur ${esc(Co.lecture)} · Continuer ici</button>`;
+    if (Co.etat.ok) return '';
+    const n = Math.max(0, G.etat.journal.length - (G.envoyees || 0));
+    return `<span class="pastille-coffre">${Co.etat.raison === 'reseau' ? 'Pas d\'Internet' : 'Coffre injoignable'}${n ? ' · ' + pl(n, 'note') + ' à envoyer' : ''}</span>`;
+  }
+  function rendreBranchement() {
+    const n = Co.actif ? 0 : Co.aRanger(); const b = G.ui.coffre; const q = b.question;
+    const etape = (i, t, corps) => `<section class="etape"><h2><i>${i}</i>${t}</h2>${corps}</section>`;
+    return `<div class="accueil">
+      <div><h1>${Canal.nom}</h1><div class="sous">Version ${VERSION}${Canal.stable ? '' : ' · site de dev'}</div></div>
+      <div class="intro">Tes épisodes, ton journal et ta campagne sont rangés dans un coffre privé sur ton compte GitHub. Toi seul peux l'ouvrir.${n ? ` <b>${n > 1 ? 'Les ' + n + ' épisodes' : 'L\'épisode'} de cet appareil ${n > 1 ? 'y seront envoyés' : 'y sera envoyé'}.</b>` : ''}</div>
+      <div data-message>${q ? `<div class="message alerte" role="status"><p><b>Le coffre et cet appareil ont chacun leur version</b> de : ${esc(q.titres.map((t) => '« ' + t + ' »').concat(q.campagne ? 'la campagne' : []).join(', '))}. Laquelle garder ? L'autre est mise à part dans le coffre, pas effacée.</p><div class="duo"><button class="btn or" data-a="brancher" data-choix="coffre">Celle du coffre</button><button class="btn or" data-a="brancher" data-choix="appareil">Celle de cet appareil</button></div></div>` : rendreMessage()}</div>
+      <div class="etapes">
+        ${etape(1, 'Créer le coffre', `<p>GitHub s'ouvre, nom et réglage « privé » déjà remplis. Touche « Create repository ».</p><small>Déjà fait sur un autre appareil ? Passe à l'étape 2.</small><a class="btn or" href="${esc(Co.liens.depot)}" target="_blank" rel="noopener">Ouvrir GitHub</a>`)}
+        ${etape(2, 'Créer la clé', `<p>GitHub s'ouvre encore. Sous « Repository access », touche « Only select repositories » et choisis <b>${esc(Co.depot)}</b>. Puis « Generate token », et copie la clé.</p><small>Elle n'ouvre que ce coffre, rien d'autre sur ton compte. Une clé par appareil.</small><a class="btn or" href="${esc(Co.liens.cle)}" target="_blank" rel="noopener">Créer ma clé</a>`)}
+        ${etape(3, 'Coller la clé', `<p>L'appli vérifie que le coffre s'ouvre et qu'il est bien privé.</p><input id="cle-coffre" data-a="cle-coffre" type="password" autocomplete="off" aria-label="Clé du coffre" placeholder="Coller ici" value="${esc(b.cle)}"><button class="btn or" data-a="brancher" ${b.enCours ? 'disabled' : ''}>Ouvrir mon coffre</button>`)}
+      </div>
+      <div class="duo"><button class="btn" data-a="sans-coffre">${Co.actif ? 'Retour' : 'Plus tard : continuer sur cet appareil seulement'}</button></div>
+    </div>`;
+  }
+  function rendreOuverture() {
+    const e = G.ui.coffre.erreur;
+    return `<div class="accueil"><div><h1>${Canal.nom}</h1><div class="sous">Version ${VERSION}${Canal.stable ? '' : ' · site de dev'}</div></div>
+      ${e ? `<div class="message alerte" role="status"><p><b>Le coffre ne s'ouvre pas</b> : ${esc(raison(e))} Tes épisodes y sont toujours.</p><div class="duo"><button class="btn or" data-a="rouvrir">Réessayer</button><button class="btn" data-a="vers-coffre">Donner une nouvelle clé</button></div></div>` : '<div class="message" role="status"><p>Ouverture du coffre…</p></div>'}</div>`;
+  }
+  function relireTout() { G.camp = lireCampagne(); lireFil(); M.relire(); G.musique = M.etat(); if (G.camp.saisie) G.ui.camp.onglet = 'blessures'; }
+  async function ouvrirCoffre(finir) {
+    G.ecran = 'ouverture'; G.ui.coffre.erreur = null; rendre();
+    try { await (finir ? Co.finir() : Co.accorder()); G.ecran = 'accueil'; } catch (e) { if (finir) G.ecran = 'accueil'; else G.ui.coffre.erreur = e; }
+    relireTout(); rendre();
+  }
+  // Avant une séance : l'état du coffre d'abord, puis le verrou. Sans Internet, on joue avec ce qui est déjà lu.
+  async function entrer(ep, o, fn) {
+    if (!Co.actif) { fn(); return; }
+    if (G.entree) return; G.entree = true; attente('Ouverture…');
+    try { await Promise.race([Co.accorder(), new Promise((f) => setTimeout(f, 8000))]); } catch (e) {} finally { G.entree = false; }
+    const v = Co.ailleurs();
+    if (v && !o.force && !o.rep) { G.forcer = () => entrer(ep, { force: true }, fn); G.message = { type: 'ailleurs', v }; rendre(); return; }
+    G.message = null; relireTout();
+    if (ep && !Co.getItem(K.paquet(ep))) { G.message = { type: 'alerte', texte: 'Cet épisode n\'est plus dans le coffre.' }; rendre(); return; }
+    Co.prendre(ep, o.rep); fn(); G.envoyees = G.etat ? G.etat.journal.length : 0;
+    Co.accorder().catch(() => {});
+  }
+  // Retour à l'accueil : tout part, puis la copie de l'appareil est effacée.
+  function quitter() {
+    G.ep = null; G.etat = null; G.repetition = false; oublierImages(); relireTout(); rendre();
+    const dire = (type, texte) => { if (G.ecran === 'accueil' && (!G.message || G.message.fin)) { G.message = { type, texte, fin: true }; rendre(); } };
+    Co.finir().then(() => { if (!Co.enCopie()) dire('ok', 'Tout est rangé dans ton coffre, journal et combat compris. La copie de cet appareil est effacée.'); }, (e) => dire('alerte', 'Pas encore envoyé : ' + raison(e) + ' La copie de la séance reste sur cet appareil. Elle partira toute seule, puis s\'effacera.'));
+  }
+  Co.surChangement((e) => {
+    if (G.ecran === 'seance' && G.ep) {
+      if (e.recu) lireFil();
+      if (Co.etat.ok && !Co.enAttente()) G.envoyees = G.etat.journal.length;
+      if (Co.etat.ok && G.imagesAttendues && !Co.etat.envoi) { G.imagesAttendues = false; chargerImages(); }
+      const z = $('[data-pastille]'); if (z) z.innerHTML = pastilleCoffre();
+    } else if (G.ecran === 'campagne' && e.perdu) { G.ecran = 'accueil'; G.message = { type: 'alerte', texte: 'La campagne a été reprise sur ' + e.perdu + '.' }; quitter(); } else if (G.ecran === 'accueil') {
+      if (G.message && G.message.fin && G.message.type === 'alerte' && !Co.enCopie()) G.message = { type: 'ok', fin: true, texte: 'Tout est rangé dans ton coffre. La copie de cet appareil est effacée.' };
+      else if (!e.recu) { const z = $('[data-coffre]'); if (z) z.innerHTML = ligneCoffre(); return; }
+      relireTout(); rendre();
+    }
+  });
   function depuis(t) {
     if (!t) return '';
     const m = Math.round((Date.now() - t) / 60000);
@@ -624,7 +726,7 @@
     const corps = sc.blocs.map((b, i) => bloc(b, sc.id + ':' + i, ctx)).join('');
     const lieu = sc.lieu ? inl(sc.lieu) + ' · ' : '';
     return `<main class="scene defile ${et.panneau === 'scene' ? '' : 'masque'}" data-garde="scene:${esc(sc.id)}" style="--zt:${ZS[z]}">
-      <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span></div>
+      <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span><span data-pastille>${pastilleCoffre()}</span></div>
       <div class="scene-titre"><button class="rond" data-a="jouee" aria-pressed="${jouee}" aria-label="${jouee ? 'Scène jouée : toucher pour annuler' : 'Marquer la scène comme jouée'}">${jouee ? '✓' : ''}</button><h1>${esc(sc.titre)}</h1></div>
       ${rendreTete(sc)}
       <div class="barre" data-barre>
@@ -1182,7 +1284,7 @@
     return retour + (rep && G.etat.pj.length ? `<div class="xp-tot">${G.etat.pj.map((n) => `<div>${esc(n)}<b>${X.oui(rep, j, 'present', n) ? '+' + X.total(rep, j, n) : 'absent'}</b></div>`).join('')}</div>` : '') + `<p class="petit" style="margin:0 0 12px">Copie le bilan, puis colle-le dans Obsidian. L'appli n'écrit jamais dans ton coffre.</p>
       <button class="btn or plein" style="min-height:72px;font-size:20px" data-a="copier-bilan">${G.ui.copie ? 'Copié ✓ · colle-le dans Obsidian' : 'Copier le bilan (Markdown)'}</button>
       ${G.etat.journal.length ? '<button class="btn plein" style="margin-top:10px" data-a="prec-preparer">Préparer le prochain « Précédemment »</button>' : ''}
-      ${G.repetition ? '' : `<button class="btn plein" style="margin-top:10px" data-a="sauvegarder">Tout sauvegarder</button>${G.ui.sauve ? `<div class="message ok" role="status" style="margin-top:10px"><p>${esc(G.ui.sauve)}</p></div>` : ''}`}
+      ${G.repetition || Co.actif ? '' : `<button class="btn plein" style="margin-top:10px" data-a="sauvegarder">Tout sauvegarder</button>${G.ui.sauve ? `<div class="message ok" role="status" style="margin-top:10px"><p>${esc(G.ui.sauve)}</p></div>` : ''}`}
       <pre class="md">${esc(bilanMd())}</pre>`;
   }
 
@@ -2026,6 +2128,12 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (focus === 'requete') { const i = $('#cherche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     surlignerSommaire(); montrerOnglet(); brancherVues(); poserSchema();
   }
+  // Ce qui arrive tout seul (images, retour d'Internet) attend la fin de la frappe : redessiner effacerait la note en cours.
+  let calme = null;
+  function rendreCalme() {
+    clearTimeout(calme); const f = document.activeElement;
+    if (f && f.matches('#app textarea, #app input:not([type="file"]):not([type="range"])')) calme = setTimeout(rendreCalme, 400); else rendre();
+  }
   // Sur téléphone, les rubriques de la campagne défilent : celle qui est ouverte reste visible.
   function montrerOnglet() { const o = $('.fil-onglets [aria-pressed="true"]'); if (o) { const c = o.parentElement; c.scrollLeft = o.offsetLeft - c.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; } }
   function majBandeau() { const f = $('footer.bandeau'); if (f && G.ep) { f.innerHTML = rendreBandeau(); $('[data-volet]').innerHTML = rendreVolet(); } }
@@ -2101,19 +2209,43 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   // La règle ouverte remonte en haut de la colonne, pour se lire d'un coup.
   function montrerRegle() { const o = $('.ru.ouv'); const c = $('[data-regles]'); if (o && c) c.scrollTop += o.getBoundingClientRect().top - c.getBoundingClientRect().top - 4; }
   const ACT = {
-    ouvrir: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); },
-    repeter: (el) => { G.message = null; ouvrirEpisode(el.dataset.id, true); },
-    verifier: (el) => { G.message = null; ouvrirEpisode(el.dataset.id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); },
-    'fin-repetition': () => { localStorage.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.camp = lireCampagne(); G.ecran = 'accueil'; G.ep = null; M.silence(); S.toutArreter(); rendre(); },
+    ouvrir: (el) => { const { id, force } = el.dataset; G.message = null; entrer(id, { force }, () => ouvrirEpisode(id)); },
+    repeter: (el) => { const { id } = el.dataset; G.message = null; entrer(id, { rep: true }, () => ouvrirEpisode(id, true)); },
+    verifier: (el) => { const { id } = el.dataset; G.message = null; entrer(id, {}, () => { ouvrirEpisode(id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); }); },
+    forcer: () => { G.message = null; G.forcer(); },
+    'continuer-ici': () => { const { id } = G.ep; const et = G.etat; entrer(id, { force: true }, () => { et.panneau = 'scene'; ouvrirEpisode(id); }); },
+    'vers-coffre': () => { G.ecran = 'coffre'; G.message = null; rendre(); },
+    'sans-coffre': () => { if (!Co.actif) Co.sansCoffre(true); G.ui.coffre.question = null; G.ui.coffre.cle = ''; G.message = null; G.ecran = Co.actif && G.ui.coffre.erreur ? 'ouverture' : 'accueil'; rendre(); },
+    rouvrir: () => ouvrirCoffre(),
+    brancher: async (el) => {
+      const b = G.ui.coffre; if (b.enCours) return; b.question = null;
+      if (!b.cle.trim()) { G.message = { type: 'alerte', texte: 'Colle d\'abord la clé dans la case de l\'étape 3.' }; rendre(); return; }
+      b.enCours = true; G.message = { type: 'attente', texte: 'Vérification de la clé…' }; rendre();
+      const { choix } = el.dataset;
+      try {
+        if (Co.actif) { await Co.changerCle(b.cle); G.message = { type: 'ok', texte: 'Nouvelle clé acceptée.' }; G.ecran = 'accueil'; } else {
+          const x = await Co.brancher(b.cle, choix, attente);
+          if (x.question) { b.question = x.question; G.message = null; } else { G.ecran = 'accueil'; G.message = { type: 'ok', texte: x.ranges ? 'Coffre ouvert. ' + (x.ranges > 1 ? 'Les ' + x.ranges + ' épisodes de cet appareil y sont rangés' : 'L\'épisode de cet appareil y est rangé') + ', et rien n\'est resté ici.' : 'Coffre ouvert.' }; }
+        }
+        if (!b.question) { b.cle = ''; b.erreur = null; relireTout(); }
+      } catch (e) { G.message = { type: 'alerte', texte: 'Le coffre ne s\'ouvre pas : ' + raison(e) + (Co.actif ? '' : ' Rien n\'a changé sur cet appareil.') }; }
+      b.enCours = false; rendre();
+    },
+    debrancher: async () => {
+      attente('Déconnexion…');
+      try { await Co.debrancher(); location.replace(location.pathname); } catch (e) { G.message = { type: 'alerte', texte: 'Pas de déconnexion : ce qui attend n\'a pas pu être envoyé, ' + raison(e) }; rendre(); }
+    },
+    'fin-repetition': () => { Co.removeItem(K.etat(G.ep.id, true)); G.repetition = false; G.camp = lireCampagne(); G.ecran = 'accueil'; G.ep = null; M.silence(); S.toutArreter(); if (Co.actif) quitter(); else rendre(); },
     supprimer: (el) => {
-      const id = el.dataset.id;
+      const id = el.dataset.id; const v = Co.ailleurs();
+      if (v) { G.message = { type: 'alerte', texte: 'Une séance est ouverte sur ' + v.nom + ' : termine-la avant de supprimer un épisode.' }; rendre(); return; }
       if (G.suppr !== id) { G.suppr = id; rendre(); return; }
       reporterIndices(id); garderNotesFil(id); ecrireJ(K.campagne, G.camp);
-      localStorage.removeItem(K.paquet(id)); localStorage.removeItem(K.etat(id)); localStorage.removeItem(K.etat(id, true));
+      Co.removeItem(K.paquet(id)); Co.removeItem(K.etat(id)); Co.removeItem(K.etat(id, true));
       ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
-      if (localStorage.getItem(K.dernier) === id) localStorage.removeItem(K.dernier);
+      if (Co.getItem(K.dernier) === id) Co.removeItem(K.dernier);
       Im.oter(id).catch(() => {}); if (G.imagesDe === id) oublierImages();
-      lireFil(); G.suppr = null; G.message = { type: 'ok', texte: 'Épisode supprimé de cet appareil.' }; rendre();
+      lireFil(); G.suppr = null; G.message = { type: 'ok', texte: Co.actif ? 'Épisode supprimé du coffre.' : 'Épisode supprimé de cet appareil.' }; rendre();
     },
     dossier: (el) => { choisirDossier(el.dataset.cible); },
     'choisir-episode': (el) => { const m = G.message; tenter(async () => importerEpisode(m.notes, m.routes, m.routes[+el.dataset.i], m.o)); },
@@ -2126,7 +2258,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'restaurer-non': () => { G.message = null; rendre(); },
     'restaurer-oui': () => { const m = G.message; try { restaurer(m); } catch (e) { G.message = { type: 'alerte', texte: 'Restauration impossible : ' + e.message }; rendre(); } },
     'annuler-suppr': () => { G.suppr = null; rendre(); },
-    accueil: () => { G.ui.volet = false; G.ui.voirRoute = false; if (G.ecran === 'seance') sauver(); if (G.repetition) G.camp = lireCampagne(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; rendre(); },
+    accueil: () => { G.ui.volet = false; G.ui.voirRoute = false; if (G.ecran === 'seance') sauver(); if (G.repetition) G.camp = lireCampagne(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; if (Co.actif) quitter(); else rendre(); },
     aller: (el) => allerScene(el.dataset.id, false),
     passage: (el) => {
       const { id, k, f } = el.dataset;
@@ -2158,7 +2290,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }),
     indice: (el) => faire((et) => basculerIndice(et, el.dataset.k)),
     'reprendre-dev': () => {
-      const cles = Object.keys(localStorage).filter((k) => k.startsWith(Canal.neutre) && !k.endsWith('#repetition'));
+      const cles = Object.keys(localStorage).filter((k) => k.startsWith(Canal.neutre) && !/^(local|secours)\//.test(k.slice(Canal.neutre.length)) && !k.endsWith('#repetition'));
       try { cles.forEach((k) => localStorage.setItem(MEM + k.slice(Canal.neutre.length), localStorage.getItem(k))); } catch (e) {
         cles.forEach((k) => localStorage.removeItem(MEM + k.slice(Canal.neutre.length)));
         G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine. Rien n\'a été copié.' }; rendre(); return;
@@ -2166,7 +2298,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const finir = (plus) => { try { sessionStorage.setItem(MEM + 'message', 'Données du site de dev copiées ici.' + plus); } catch (e) {} location.replace(location.pathname); };
       Im.copier(Canal.neutre, MEM).then(() => finir(''), () => finir(' Les images n\'ont pas pu être copiées : importe à nouveau le dossier.'));
     },
-    campagne: () => { G.ecran = 'campagne'; G.message = null; G.suppr = null; rendre(); },
+    campagne: () => { G.message = null; G.suppr = null; entrer(null, {}, () => { G.ecran = 'campagne'; rendre(); }); },
     'camp-indice': (el) => faire((et) => { basculerIndice(et, el.dataset.k); basculerRegle(el.dataset.k); }),
     'camp-regler': (el) => faireCampagne(() => {
       const l = G.camp.tenir.concat(G.camp.indices).find((x) => x.id === el.dataset.id); if (!l) return;
@@ -2474,7 +2606,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (G.ui.volet && !ev.target.closest('.volet, [data-a="volet"]')) { G.ui.volet = false; const v = $('.volet'); if (v) v.remove(); const b = $('[data-a="volet"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
     const el = ev.target.closest('[data-a]');
     if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'file')) return;
-    if (el.tagName === 'INPUT' && el.type === 'file') return;
+    if (el.tagName === 'INPUT' && el.type === 'file') { // l'accueil peut être redessiné pendant que le choix de fichier est ouvert
+      el.onchange = () => { if (!el.isConnected && el.files.length) { importer(el.files, el.dataset.cible); el.value = ''; } }; return;
+    }
     const f = ACT[el.dataset.a];
     // Sous une image agrandie, un outil du bandeau referme d'abord l'image ; la musique et les ambiances la laissent.
     if (G.ui.image && /^(outil|tiroir)$/.test(el.dataset.a)) { G.ui.image = null; if (el.getAttribute('aria-pressed') === 'true') { rendre(); return; } }
@@ -2509,6 +2643,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp);
       if (vide !== !G.camp.saisie.main.nom) { const p = el.selectionStart; rendre(); const n = document.getElementById(el.id); n.focus(); n.setSelectionRange(p, p); }
     }
+    if (el.dataset && el.dataset.a === 'cle-coffre') G.ui.coffre.cle = el.value;
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
     if (el.dataset && el.dataset.a === 'requete-regle') { G.ui.regles.q = el.value; $('[data-regles]').innerHTML = listeRegles(); document.querySelectorAll('.ru-sections .btn').forEach((b) => b.setAttribute('aria-pressed', !el.value && b.dataset.v === G.ui.regles.sec)); }
     if (el.dataset && el.dataset.a === 'requete') {
@@ -2535,14 +2670,14 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (!el.matches || !el.matches('main.scene')) return;
     surlignerSommaire();
     clearTimeout(minuterieDefil);
-    minuterieDefil = setTimeout(() => { if (G.etat) { G.etat.defil[scene().id] = Math.round(el.scrollTop); sauver(); } }, 400);
+    minuterieDefil = setTimeout(() => { if (G.ep && G.etat) { G.etat.defil[scene().id] = Math.round(el.scrollTop); sauver(); } }, 400);
   }, true);
   window.addEventListener('resize', brancherVues);
   window.addEventListener('pagehide', sauver);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
   window.addEventListener('resize', () => { if ($('[data-schema]')) { G.ui.schema.z = null; rendre(); } });
-  window.addEventListener('online', () => rendre());
-  window.addEventListener('offline', () => rendre());
+  window.addEventListener('online', () => rendreCalme());
+  window.addEventListener('offline', () => rendreCalme());
   setInterval(() => { if (G.ecran === 'seance' && G.etat && G.etat.debut) { const r = $('nav.route'); if (r) { const p = r.querySelector('[data-garde]'); const y = p ? p.scrollTop : 0; r.innerHTML = rendreRoute(); const q = r.querySelector('[data-garde]'); if (q) q.scrollTop = y; } } }, 30000);
 
   // ---------- Démarrage ----------
@@ -2553,10 +2688,18 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   garderSons();
   G.musique = M.etat();
   try { const t = sessionStorage.getItem(MEM + 'message'); if (t) { G.message = { type: 'ok', texte: t }; sessionStorage.removeItem(MEM + 'message'); } } catch (e) {}
-  G.camp = lireCampagne(); lireFil(); if (G.camp.saisie) G.ui.camp.onglet = 'blessures';
-  const dernier = localStorage.getItem(K.dernier);
   const params = new URLSearchParams(location.search);
-  if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();
+  const coffre = Co.demarrer();
+  if (!coffre) {
+    if (params.has('local')) Co.sansCoffre(true);
+    relireTout(); if (!Co.sansCoffre()) G.ecran = 'coffre';
+    const dernier = Co.getItem(K.dernier);
+    if (params.has('reprendre') && dernier) ouvrirEpisode(dernier); else rendre();
+  } else {
+    // Une séance interrompue il y a peu reprend tout de suite, même sans Internet ; une vieille copie part au coffre et s'efface.
+    const c = coffre.copie; const et = c && c.ep && !c.rep && !coffre.finie && lireJ(K.etat(c.ep), null);
+    if (et && Date.now() - et.maj < PAUSE) { relireTout(); ouvrirEpisode(c.ep); G.envoyees = et.journal.length; Co.accorder().catch(() => {}); } else ouvrirCoffre(!!c);
+  }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
   document.fonts.addEventListener('loadingdone', () => { const c = $('[data-schema]') && G.ui.schema.carte; if (c && c.cle.endsWith('false') && policesSchema()) rendre(); }); // les cases se mesurent avec les vraies polices
   window.__ecran = G; // pour les tests

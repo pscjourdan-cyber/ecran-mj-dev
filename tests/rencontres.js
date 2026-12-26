@@ -6,7 +6,7 @@ const path = require('path');
 const A = require('../js/analyse.js');
 require('../js/voyage.js');
 const V = globalThis.Voyage;
-const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/';
+const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/?local';
 const SORTIE = process.env.SORTIE || '/tmp/captures';
 fs.mkdirSync(SORTIE, { recursive: true });
 let echecs = 0;
