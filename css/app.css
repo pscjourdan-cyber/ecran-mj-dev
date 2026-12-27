@@ -707,6 +707,7 @@ small.mj, .im small.mj { display: flex; align-items: center; gap: 6px; font-size
 .ligne-coffre::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--vert); } .ligne-coffre.no::before { background: var(--orange); }
 [data-pastille] { margin-left: auto; } [data-pastille]:empty { display: none; }
 .pastille-coffre { display: inline-flex; align-items: center; border: 1.5px solid var(--orange); background: var(--orange-fond); color: #ffd9ad; border-radius: 18px; min-height: 36px; padding: 2px 14px; font: 700 16px/1.25 var(--corps); text-align: left; } button.pastille-coffre { min-height: 44px; }
+.pastille-coffre.maj { border-color: var(--or); background: var(--or-fond2); color: var(--or-clair); }
 @media (max-width: 999px) { .etapes { grid-template-columns: minmax(0, 1fr); } [data-pastille] { margin-left: 0; } }
 /* ---------- « Étoffer » : trois cartes en colonne droite ; ce qui est né en séance, depuis l'accueil ---------- */
 .et-lieux { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; } .et-lieux::-webkit-scrollbar { display: none; } .et-lieux .btn { flex: none; min-height: 46px; padding: 0 14px; font-size: 16px; font-weight: 700; }

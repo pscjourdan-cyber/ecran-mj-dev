@@ -24,6 +24,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
   - `js/coffre.js` : le coffre en ligne (voir plus bas). Il a la même interface que `localStorage`, que l'appli n'appelle plus directement pour les données.
   - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
 - `outils/publier.mjs` : fabrique la copie stable (`node outils/publier.mjs <dossier>`), à verser dans le dépôt du site stable après accord du MJ.
+- `outils/coffre.mjs` : lit et écrit un épisode dans une copie du coffre en ligne (`liste`, `sortir`, `deposer`). L'appli l'affiche sans import, même pendant une séance, dont rien n'est perdu.
 - `outils/fabriquer-paquet.mjs` : fabrique un paquet à partir du dossier d'un épisode et des dossiers de fiches.
 - `tests/essai.js` : essai de bout en bout en tablette (1280 × 800) et téléphone (390 × 844), avec un paquet donné par `PAQUET=…`.
 - `tests/indices.js` : indices, but et présents, avec un épisode inventé.

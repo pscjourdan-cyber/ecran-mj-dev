@@ -167,6 +167,28 @@ const TAB = { viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: 
   await tel.evaluate(() => { window.Coffre.accorder = window.__envoi; }); await envoyer(tel); await vider(tel); const l = JSON.parse(g.lire('dev/paquets.json')).map((x) => x.id).sort().join();
   ok(l === 'le-bac,le-moulin' && !(await tel.$('[data-id="la-foire"]')), 'l\'ajout de l\'un et la suppression de l\'autre sont tous deux gardés : ' + l);
 
+  console.log('Épisode écrit dans le coffre depuis l\'extérieur (outils/coffre.mjs)');
+  const fs = require('fs'); const path = require('path'); const { execFileSync } = require('child_process');
+  const dossier = fs.mkdtempSync(path.join(require('os').tmpdir(), 'coffre-')); const copie = path.join(dossier, 'copie'); const n = path.join(dossier, 'notes');
+  const outil = (...a) => execFileSync('node', [path.join(__dirname, '../outils/coffre.mjs'), ...a, '--coffre', copie], { encoding: 'utf8' });
+  const cloner = () => { fs.rmSync(copie, { recursive: true, force: true }); [...g.fichiers()].forEach(([f, s]) => { fs.mkdirSync(path.dirname(path.join(copie, f)), { recursive: true }); fs.writeFileSync(path.join(copie, f), g.blobs.get(s)); }); };
+  const pousser = () => { const touches = []; fs.readdirSync(copie, { recursive: true }).map(String).forEach((f) => { const c = path.join(copie, f); if (!fs.statSync(c).isFile()) return; const t = fs.readFileSync(c); if (sha('blob', t) !== g.fichiers().get(f)) { g.modifier(f, t); touches.push(f); } }); return touches.sort().join(); };
+  await p2.click('.reprendre[data-id="le-moulin"]'); await p2.waitForSelector('.seance'); await noter(p2, 'Avant la réécriture'); await envoyer(p2); await vider(p2);
+  await p2.evaluate(() => { window.__ecran.etat.scene = '2. La Nuit'; window.__ecran.etat.jouees = ['1. Le Pont']; }); await noter(p2, 'Scène deux'); await envoyer(p2); await vider(p2);
+  cloner(); ok(/le-moulin/.test(outil('liste')) && /Séance ouverte/.test(outil('liste')), 'liste : épisodes et séance ouverte'); outil('sortir', '--id', 'le-moulin', '--dossier', n);
+  const trouver = (nom) => path.join(n, fs.readdirSync(n, { recursive: true }).map(String).find((f) => f.endsWith(nom)));
+  fs.appendFileSync(trouver('2. La Nuit.md'), '\n\nUne cloche sonne sous l\'eau.\n'); outil('deposer', '--id', 'le-moulin', '--dossier', n);
+  const touches = pousser(); ok(touches === 'dev/paquet/le-moulin.json,dev/paquets.json', 'seuls l\'épisode et la liste changent : ' + touches);
+  if (await p2.isVisible('#note-rapide')) await p2.click('.outil[data-p="journal"]');
+  await envoyer(p2); await p2.waitForFunction(() => /cloche sonne/.test(document.querySelector('main.scene').textContent));
+  ok(/mis à jour · 2\. La Nuit/.test(await p2.textContent('.pastille-coffre.maj')), 'le nouveau texte s\'affiche dans la séance ouverte, et c\'est dit'); await photo(p2, 'tab-mis-a-jour');
+  // La scène en cours change de nom : la partie reste
+  const route = trouver('Route.md'); fs.writeFileSync(route, fs.readFileSync(route, 'utf8').replace('2. La Nuit', '2. La Longue Nuit')); fs.renameSync(trouver('2. La Nuit.md'), trouver('2. La Nuit.md').replace('La Nuit', 'La Longue Nuit'));
+  cloner(); outil('deposer', '--id', 'le-moulin', '--dossier', n); pousser(); await accueil(p2); await envoyer(p2); await vider(p2); await p2.click('.reprendre[data-id="le-moulin"]'); await p2.waitForSelector('.seance');
+  ok(await p2.evaluate(() => { const e = window.__ecran.etat; return e.scene === '2. La Longue Nuit' && e.journal.some((l) => l.t === 'Avant la réécriture') && e.jouees.length === 1; }), 'scène renommée : reprise à la suivante, journal gardé');
+  await accueil(p2); await envoyer(p2); await vider(p2); ok(/depuis Claude/.test(await p2.textContent('.carte-ep[data-id="le-moulin"]')), 'l\'accueil dit d\'où vient l\'épisode');
+  fs.rmSync(dossier, { recursive: true, force: true });
+
   console.log('Répétition');
   await p2.click('[data-a="repeter"]'); await p2.waitForSelector('.repetition'); await noter(p2, 'Pour essayer'); await envoyer(p2);
   ok(!/Pour essayer/.test(g.lire('dev/etat/le-moulin.json')) && ![...g.fichiers().keys()].some((f) => /repetition/.test(f)) && !g.lire('dev/verrou.json'), 'rien n\'est envoyé ni bloqué'); await p2.click('[data-a="fin-repetition"]'); await vider(p2); await p2.waitForSelector('.reprendre'); await p2.waitForTimeout(200); ok((await cles(p2)).length === 0, 'rien ne reste');
