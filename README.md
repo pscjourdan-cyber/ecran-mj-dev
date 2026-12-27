@@ -55,7 +55,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 node outils/fabriquer-paquet.mjs --episode "Épisode N" --dossier "<coffre>/…/Épisode N" \
   --fiches "<coffre>/Général" --boite "<coffre>/…/00.À compléter - Écran du MJ.md" --pj "Nom1,Nom2" --sortie episode-n.json
 ```
-L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode, les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil) et le fil de la campagne (`Fil.concerne`), et propose d'ajouter celles qui manquent. Sans fiche de route, elle reconnaît les scènes (`Analyse.estScene`) et en fait une provisoire, gardée dans l'appli seulement.
+L'appli sait aussi importer directement les notes `.md` : un dossier entier (celui de l'épisode ou tout le coffre), le même en `.zip`, ou des fichiers choisis. Elle garde l'épisode, les fiches qu'il cite (`Analyse.citees`, la même règle que l'outil) et le fil de la campagne (`Fil.concerne`), et propose d'ajouter celles qui manquent. Sans fiche de route, elle reconnaît les scènes (`Analyse.estScene`) et en fait une provisoire, gardée dans l'appli seulement. Les tables qui ne sont pas propres à un épisode (rencontres, incidents, blessures) suivent au prochain épisode importé, avec leurs adversaires.
 
 ## Coffre en ligne
 Dépôt privé `ecran-mj-donnees` du compte du MJ, ouvert par une clé limitée à ce dépôt (droit « Contents » en écriture), une par appareil. Le site de dev écrit dans `dev/`, le stable dans `stable/`.
