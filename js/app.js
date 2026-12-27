@@ -14,7 +14,7 @@
   const W = window.Blessures; const Fo = window.Fort;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.27.0';
+  const VERSION = '1.28.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
