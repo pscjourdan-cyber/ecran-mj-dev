@@ -8,7 +8,7 @@
 //        [--pj "Nom1,Nom2"] --sortie paquet.json
 //
 // Seules les fiches liées par les notes de l'épisode (et, d'un cran, par ces fiches) sont gardées,
-// plus le fil de la campagne (légendes, factions, artefacts, déguisements).
+// plus le fil de la campagne (légendes, factions, artefacts, déguisements), la table des blessures et la note du fort.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -16,6 +16,7 @@ const require = createRequire(import.meta.url);
 const A = require('../js/analyse.js');
 const F = require('../js/fil.js');
 const W = require('../js/blessures.js');
+const Fo = require('../js/fort.js');
 
 const args = process.argv.slice(2);
 const opt = { fiches: [] };
@@ -35,7 +36,7 @@ const lire = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
 const notesEpisode = lire(opt.dossier).map((p) => ({ chemin: path.relative(path.dirname(opt.dossier), p).split(path.sep).join('/'), texte: fs.readFileSync(p, 'utf8') }));
 const candidates = opt.fiches.flatMap((d) => lire(d).map((p) => ({ chemin: path.relative(path.dirname(d), p).split(path.sep).join('/'), texte: fs.readFileSync(p, 'utf8') })));
 const citees = A.citees(notesEpisode, candidates);
-const gardees = citees.concat(candidates.filter((n) => (F.concerne(n) || W.estTable(n)) && !citees.some((x) => A.norm(A.base(x.chemin)) === A.norm(A.base(n.chemin)))));
+const gardees = citees.concat(candidates.filter((n) => (F.concerne(n) || W.estTable(n) || Fo.estNote(n)) && !citees.some((x) => A.norm(A.base(x.chemin)) === A.norm(A.base(n.chemin)))));
 
 const notes = notesEpisode.concat(gardees);
 if (opt.boite && fs.existsSync(opt.boite)) notes.push({ chemin: path.basename(opt.boite), texte: fs.readFileSync(opt.boite, 'utf8') });
