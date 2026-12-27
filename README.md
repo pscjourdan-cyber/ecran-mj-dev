@@ -51,7 +51,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
 - `test/` : la page de test v0 (musique et dossier).
-- `polices/` : Cinzel, Alegreya, Alegreya Sans (licence SIL OFL, fichiers `OFL-*.txt`), pour marcher hors ligne.
+- `polices/` : Uncial Antiqua (grands titres), Alegreya, Alegreya Sans (licence SIL OFL, fichiers `OFL-*.txt`), pour marcher hors ligne.
 
 ## Fabriquer un paquet
 ```

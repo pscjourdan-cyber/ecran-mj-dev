@@ -1,12 +1,16 @@
 /* Écran du MJ · styles. Sombre, lisible à bout de bras, gros boutons. */
 :root {
-  --fond: #100d0b; --panneau: #17130f; --carte: #1f1a15; --bouton: #221d18; --trait: #3a322a; --trait2: #2f2820;
-  --texte: #ece4d6; --doux: #a8998a; --or: #c9a24a; --or-clair: #f6e7bf; --or-fond: #3a2c14; --or-fond2: #2a2112;
+  --fond: #1b130c; --panneau: #130d08; --carte: #271c12; --bouton: #2b2015; --trait: #4a3823; --trait2: #3a2b1a; --trait-net: #6b5334;
+  --texte: #f3e9d6; --doux: #bda98a; --or: #dcb04e; --or-clair: #fbeabd; --or-fond: #49340f; --or-fond2: #33250f;
   --rouge: #b0504a; --rouge-fond: #2a1517; --rouge-clair: #f6dcd8;
   --bleu-fond: #141d27; --bleu-trait: #3d5a78; --bleu-clair: #cfe3f7;
   --vert: #7fc18a; --vert-fond: #1f3a24; --orange: #e08a2e; --orange-fond: #4a2a0e;
   --zt: 1; --bandeau: 92px; --route: 280px; --fiche: 380px;
-  --titre: 'Cinzel', Georgia, serif; --lire: 'Alegreya', Georgia, serif; --corps: 'Alegreya Sans', system-ui, sans-serif;
+  --grand: 'Uncial Antiqua', 'Alegreya', Georgia, serif; --titre: 'Alegreya', Georgia, serif; --lire: 'Alegreya', Georgia, serif; --corps: 'Alegreya Sans', system-ui, sans-serif;
+  --entrelacs-bande: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2216%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M-4.0%2010.6L-2.1%209.4L-0.3%208.2L1.6%206.9L3.4%205.7L5.3%204.7L7.1%203.9L9.0%203.4L10.9%203.2L12.7%203.3L14.6%203.8L16.4%204.6L18.3%205.6L20.1%206.7L22.0%208.0L23.9%209.3L25.7%2010.4L27.6%2011.4L29.4%2012.2L31.3%2012.7L33.1%2012.8L35.0%2012.6L36.9%2012.1L38.7%2011.3L40.6%2010.3L42.4%209.1L44.3%207.8L46.1%206.6L48.0%205.4%22%20stroke%3D%22%23130d08%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M-4.0%2010.6L-2.1%209.4L-0.3%208.2L1.6%206.9L3.4%205.7L5.3%204.7L7.1%203.9L9.0%203.4L10.9%203.2L12.7%203.3L14.6%203.8L16.4%204.6L18.3%205.6L20.1%206.7L22.0%208.0L23.9%209.3L25.7%2010.4L27.6%2011.4L29.4%2012.2L31.3%2012.7L33.1%2012.8L35.0%2012.6L36.9%2012.1L38.7%2011.3L40.6%2010.3L42.4%209.1L44.3%207.8L46.1%206.6L48.0%205.4%22%20stroke%3D%22%23b48b3c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M-4.0%205.4L-2.1%206.6L-0.3%207.8L1.6%209.1L3.4%2010.3L5.3%2011.3L7.1%2012.1L9.0%2012.6L10.9%2012.8L12.7%2012.7L14.6%2012.2L16.4%2011.4L18.3%2010.4L20.1%209.3L22.0%208.0L23.9%206.7L25.7%205.6L27.6%204.6L29.4%203.8L31.3%203.3L33.1%203.2L35.0%203.4L36.9%203.9L38.7%204.7L40.6%205.7L42.4%206.9L44.3%208.2L46.1%209.4L48.0%2010.6%22%20stroke%3D%22%23130d08%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M-4.0%205.4L-2.1%206.6L-0.3%207.8L1.6%209.1L3.4%2010.3L5.3%2011.3L7.1%2012.1L9.0%2012.6L10.9%2012.8L12.7%2012.7L14.6%2012.2L16.4%2011.4L18.3%2010.4L20.1%209.3L22.0%208.0L23.9%206.7L25.7%205.6L27.6%204.6L29.4%203.8L31.3%203.3L33.1%203.2L35.0%203.4L36.9%203.9L38.7%204.7L40.6%205.7L42.4%206.9L44.3%208.2L46.1%209.4L48.0%2010.6%22%20stroke%3D%22%23b48b3c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M14.5%203.8L16.0%204.4L17.5%205.1L19.0%206.0L20.5%207.0L22.0%208.0L23.5%209.0L25.0%2010.0L26.5%2010.9L28.0%2011.6L29.5%2012.2%22%20stroke%3D%22%23130d08%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M14.5%203.8L16.0%204.4L17.5%205.1L19.0%206.0L20.5%207.0L22.0%208.0L23.5%209.0L25.0%2010.0L26.5%2010.9L28.0%2011.6L29.5%2012.2%22%20stroke%3D%22%23b48b3c%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E");
+  --entrelacs-cote: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2244%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M10.6%20-4.0L9.4%20-2.1L8.2%20-0.3L6.9%201.6L5.7%203.4L4.7%205.3L3.9%207.1L3.4%209.0L3.2%2010.9L3.3%2012.7L3.8%2014.6L4.6%2016.4L5.6%2018.3L6.7%2020.1L8.0%2022.0L9.3%2023.9L10.4%2025.7L11.4%2027.6L12.2%2029.4L12.7%2031.3L12.8%2033.1L12.6%2035.0L12.1%2036.9L11.3%2038.7L10.3%2040.6L9.1%2042.4L7.8%2044.3L6.6%2046.1L5.4%2048.0%22%20stroke%3D%22%23130d08%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M10.6%20-4.0L9.4%20-2.1L8.2%20-0.3L6.9%201.6L5.7%203.4L4.7%205.3L3.9%207.1L3.4%209.0L3.2%2010.9L3.3%2012.7L3.8%2014.6L4.6%2016.4L5.6%2018.3L6.7%2020.1L8.0%2022.0L9.3%2023.9L10.4%2025.7L11.4%2027.6L12.2%2029.4L12.7%2031.3L12.8%2033.1L12.6%2035.0L12.1%2036.9L11.3%2038.7L10.3%2040.6L9.1%2042.4L7.8%2044.3L6.6%2046.1L5.4%2048.0%22%20stroke%3D%22%23b48b3c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.4%20-4.0L6.6%20-2.1L7.8%20-0.3L9.1%201.6L10.3%203.4L11.3%205.3L12.1%207.1L12.6%209.0L12.8%2010.9L12.7%2012.7L12.2%2014.6L11.4%2016.4L10.4%2018.3L9.3%2020.1L8.0%2022.0L6.7%2023.9L5.6%2025.7L4.6%2027.6L3.8%2029.4L3.3%2031.3L3.2%2033.1L3.4%2035.0L3.9%2036.9L4.7%2038.7L5.7%2040.6L6.9%2042.4L8.2%2044.3L9.4%2046.1L10.6%2048.0%22%20stroke%3D%22%23130d08%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M5.4%20-4.0L6.6%20-2.1L7.8%20-0.3L9.1%201.6L10.3%203.4L11.3%205.3L12.1%207.1L12.6%209.0L12.8%2010.9L12.7%2012.7L12.2%2014.6L11.4%2016.4L10.4%2018.3L9.3%2020.1L8.0%2022.0L6.7%2023.9L5.6%2025.7L4.6%2027.6L3.8%2029.4L3.3%2031.3L3.2%2033.1L3.4%2035.0L3.9%2036.9L4.7%2038.7L5.7%2040.6L6.9%2042.4L8.2%2044.3L9.4%2046.1L10.6%2048.0%22%20stroke%3D%22%23b48b3c%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M3.8%2014.5L4.4%2016.0L5.1%2017.5L6.0%2019.0L7.0%2020.5L8.0%2022.0L9.0%2023.5L10.0%2025.0L10.9%2026.5L11.6%2028.0L12.2%2029.5%22%20stroke%3D%22%23130d08%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M3.8%2014.5L4.4%2016.0L5.1%2017.5L6.0%2019.0L7.0%2020.5L8.0%2022.0L9.0%2023.5L10.0%2025.0L10.9%2026.5L11.6%2028.0L12.2%2029.5%22%20stroke%3D%22%23b48b3c%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E");
+  --entrelacs-titre: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2233%22%20height%3D%2212%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M-4.0%207.9L-2.5%207.3L-1.1%206.6L0.4%205.8L1.9%205.0L3.3%204.3L4.8%203.8L6.3%203.4L7.7%203.2L9.2%203.2L10.6%203.5L12.1%203.9L13.6%204.5L15.0%205.2L16.5%206.0L18.0%206.8L19.4%207.5L20.9%208.1L22.4%208.5L23.8%208.8L25.3%208.8L26.8%208.6L28.2%208.2L29.7%207.7L31.1%207.0L32.6%206.2L34.1%205.4L35.5%204.7L37.0%204.1%22%20stroke%3D%22%231b130c%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M-4.0%207.9L-2.5%207.3L-1.1%206.6L0.4%205.8L1.9%205.0L3.3%204.3L4.8%203.8L6.3%203.4L7.7%203.2L9.2%203.2L10.6%203.5L12.1%203.9L13.6%204.5L15.0%205.2L16.5%206.0L18.0%206.8L19.4%207.5L20.9%208.1L22.4%208.5L23.8%208.8L25.3%208.8L26.8%208.6L28.2%208.2L29.7%207.7L31.1%207.0L32.6%206.2L34.1%205.4L35.5%204.7L37.0%204.1%22%20stroke%3D%22%238d7038%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M-4.0%204.1L-2.5%204.7L-1.1%205.4L0.4%206.2L1.9%207.0L3.3%207.7L4.8%208.2L6.3%208.6L7.7%208.8L9.2%208.8L10.6%208.5L12.1%208.1L13.6%207.5L15.0%206.8L16.5%206.0L18.0%205.2L19.4%204.5L20.9%203.9L22.4%203.5L23.8%203.2L25.3%203.2L26.8%203.4L28.2%203.8L29.7%204.3L31.1%205.0L32.6%205.8L34.1%206.6L35.5%207.3L37.0%207.9%22%20stroke%3D%22%231b130c%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M-4.0%204.1L-2.5%204.7L-1.1%205.4L0.4%206.2L1.9%207.0L3.3%207.7L4.8%208.2L6.3%208.6L7.7%208.8L9.2%208.8L10.6%208.5L12.1%208.1L13.6%207.5L15.0%206.8L16.5%206.0L18.0%205.2L19.4%204.5L20.9%203.9L22.4%203.5L23.8%203.2L25.3%203.2L26.8%203.4L28.2%203.8L29.7%204.3L31.1%205.0L32.6%205.8L34.1%206.6L35.5%207.3L37.0%207.9%22%20stroke%3D%22%238d7038%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M10.9%203.5L12.0%203.9L13.1%204.3L14.3%204.8L15.4%205.4L16.5%206.0L17.6%206.6L18.7%207.2L19.9%207.7L21.0%208.1L22.1%208.5%22%20stroke%3D%22%231b130c%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M10.9%203.5L12.0%203.9L13.1%204.3L14.3%204.8L15.4%205.4L16.5%206.0L17.6%206.6L18.7%207.2L19.9%207.7L21.0%208.1L22.1%208.5%22%20stroke%3D%22%238d7038%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E");
+  --entrelacs-carte: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2216%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M-4.0%2010.6L-2.1%209.4L-0.3%208.2L1.6%206.9L3.4%205.7L5.3%204.7L7.1%203.9L9.0%203.4L10.9%203.2L12.7%203.3L14.6%203.8L16.4%204.6L18.3%205.6L20.1%206.7L22.0%208.0L23.9%209.3L25.7%2010.4L27.6%2011.4L29.4%2012.2L31.3%2012.7L33.1%2012.8L35.0%2012.6L36.9%2012.1L38.7%2011.3L40.6%2010.3L42.4%209.1L44.3%207.8L46.1%206.6L48.0%205.4%22%20stroke%3D%22%2333250f%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M-4.0%2010.6L-2.1%209.4L-0.3%208.2L1.6%206.9L3.4%205.7L5.3%204.7L7.1%203.9L9.0%203.4L10.9%203.2L12.7%203.3L14.6%203.8L16.4%204.6L18.3%205.6L20.1%206.7L22.0%208.0L23.9%209.3L25.7%2010.4L27.6%2011.4L29.4%2012.2L31.3%2012.7L33.1%2012.8L35.0%2012.6L36.9%2012.1L38.7%2011.3L40.6%2010.3L42.4%209.1L44.3%207.8L46.1%206.6L48.0%205.4%22%20stroke%3D%22%23dcb04e%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M-4.0%205.4L-2.1%206.6L-0.3%207.8L1.6%209.1L3.4%2010.3L5.3%2011.3L7.1%2012.1L9.0%2012.6L10.9%2012.8L12.7%2012.7L14.6%2012.2L16.4%2011.4L18.3%2010.4L20.1%209.3L22.0%208.0L23.9%206.7L25.7%205.6L27.6%204.6L29.4%203.8L31.3%203.3L33.1%203.2L35.0%203.4L36.9%203.9L38.7%204.7L40.6%205.7L42.4%206.9L44.3%208.2L46.1%209.4L48.0%2010.6%22%20stroke%3D%22%2333250f%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M-4.0%205.4L-2.1%206.6L-0.3%207.8L1.6%209.1L3.4%2010.3L5.3%2011.3L7.1%2012.1L9.0%2012.6L10.9%2012.8L12.7%2012.7L14.6%2012.2L16.4%2011.4L18.3%2010.4L20.1%209.3L22.0%208.0L23.9%206.7L25.7%205.6L27.6%204.6L29.4%203.8L31.3%203.3L33.1%203.2L35.0%203.4L36.9%203.9L38.7%204.7L40.6%205.7L42.4%206.9L44.3%208.2L46.1%209.4L48.0%2010.6%22%20stroke%3D%22%23dcb04e%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M14.5%203.8L16.0%204.4L17.5%205.1L19.0%206.0L20.5%207.0L22.0%208.0L23.5%209.0L25.0%2010.0L26.5%2010.9L28.0%2011.6L29.5%2012.2%22%20stroke%3D%22%2333250f%22%20stroke-width%3D%226.4%22%2F%3E%3Cpath%20d%3D%22M14.5%203.8L16.0%204.4L17.5%205.1L19.0%206.0L20.5%207.0L22.0%208.0L23.5%209.0L25.0%2010.0L26.5%2010.9L28.0%2011.6L29.5%2012.2%22%20stroke%3D%22%23dcb04e%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E");
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: var(--corps); font-size: 18px; }
@@ -757,4 +761,59 @@ small.mj, .im small.mj { display: flex; align-items: center; gap: 6px; font-size
 }
 @media (max-width: 600px) {
   .fo-plan svg { width: 640px; } .fo-experts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fo-deux { grid-template-columns: minmax(0, 1fr); } .fo-jet { grid-template-columns: minmax(0, 1fr); } .fo-jet .fo-nombres { grid-template-columns: repeat(var(--k), minmax(0, 1fr)); gap: 5px; }
+}
+
+/* ---------- Enluminure : l'habillage choisi par Pascal (27/12). Il passe après tout le reste. ----------
+   Onciale (--grand) pour les grands titres seulement ; Alegreya droite (--titre) pour les autres : en onciale, « À tenir » se lisait « cenir ».
+   L'or plein est réservé à ce qui compte maintenant ; les actions répétées ont un bord neutre. Les entrelacs viennent de outils/motifs.mjs. */
+.accueil h1, .scene-titre h1, .reprendre .ep { font-family: var(--grand); font-weight: 400; letter-spacing: 0; }
+.btn, .carte-ep, .grand-choix, .cbt, .cb-fiche, .fo-carte, .fo-choix, .fo-don, .fo-bande { border-radius: 6px; }
+.lbl { letter-spacing: 0; text-transform: none; font-size: 17px; }
+.cle .lbl::first-letter, .fiche-corps > .lbl::first-letter { text-transform: uppercase; }
+.petit, .accueil .petit { font-size: 16px; }
+
+/* Accueil */
+.accueil h1 { font-size: 54px; }
+.accueil .cols { align-items: flex-start; }
+.carte-ep span, .grand-choix span { font-size: 17px; }
+.grand-choix.violet, .grand-choix.verdure, .grand-choix.or { border: 1px solid var(--trait-net); background: var(--carte); color: var(--texte); }
+.liste .btn.or { border: 1px solid var(--trait-net); background: transparent; color: var(--texte); }
+.reprendre { border: 3px double var(--or); border-top: 18px solid transparent; border-radius: 6px; background: var(--entrelacs-carte) repeat-x left top/44px 16px border-box, linear-gradient(var(--or-fond2), var(--or-fond2)) border-box; }
+.reprendre .ep { font-size: 44px; line-height: 1.1; overflow-wrap: anywhere; } .reprendre .go { font-family: var(--titre); font-weight: 700; font-size: 30px; }
+
+/* Route */
+nav.route { border-right: 0; padding-right: 16px; background: var(--entrelacs-cote) repeat-y right top, var(--panneau); }
+.route-tete .accueil-lien { font-size: 17px; } .route-tete .titre-ep { font-size: 22px; }
+.route-haut .btn.or { border: 1px solid var(--trait-net); background: transparent; color: var(--texte); } .route-haut .btn svg { color: var(--or); }
+.debut small { font-size: 15px; }
+.mini button { flex: 1 1 auto; flex-direction: column; gap: 0; min-height: 56px; white-space: nowrap; font-size: 15px; border-color: var(--trait-net); background: transparent; } .mini button[aria-pressed="true"] { border: 1px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
+.sc { flex: none; padding-top: 7px; padding-bottom: 7px; border-color: transparent; background: transparent; } .sc.encours { border: 2px solid var(--or); background: var(--or-fond); } .sc.suivante { border: 2px dashed #8d7038; background: transparent; }
+.sc .t b { font-family: var(--lire); font-size: 21px; font-weight: 700; } .sc .t span { font-size: 16px; }
+
+/* Scène */
+.scene-tete .n { font-size: 20px; font-weight: 700; } .scene-tete .info { font-size: 17px; }
+.scene-titre { margin: 2px 0 8px; flex-wrap: wrap; } .scene-titre h1 { flex: 1 1 320px; min-width: 0; font-size: 36px; line-height: 1.1; overflow-wrap: anywhere; } .scene-titre .tete-ligne { margin-left: auto; }
+.puce-som, .puce-som.etoffe, .puce-som.cale, .puce-som.images { font-size: 17px; border: 1px solid var(--trait-net); background: transparent; color: var(--texte); } .puce-som.etoffe svg, .puce-som.cale svg, .puce-som.images svg { color: var(--or); }
+.b-titre.b-titre { font-size: calc(27px * var(--zt)); font-weight: 700; letter-spacing: 0; }
+.b-titre::after { height: 12px; background: var(--entrelacs-titre) repeat-x left center; -webkit-mask: linear-gradient(90deg, #000 45%, transparent); mask: linear-gradient(90deg, #000 45%, transparent); }
+.b-lire { background: #2d2113; border-color: #c39a45; padding: 18px 24px; } .b-lire p { color: #fbf1dc; }
+.b-lire:not(.pj) p:first-of-type::first-letter { font: 400 54px/62px var(--grand); float: left; margin: 5px 14px 0 0; padding: 0 12px; background: var(--or); color: #23160a; border-radius: 4px; box-shadow: inset 0 0 0 2px #23160a55; }
+.b-note, .b-puces li { font-family: var(--lire); font-size: calc(21px * var(--zt)); color: #eadfc9; }
+
+/* Combat, campagne, panneaux */
+.cb-tete h2 { font-size: 28px; letter-spacing: 0; } .cb-but { font-size: 18px; } .cbt .joue { font-size: 17px; } .attaque .nar { font-size: 20px; }
+.camp-t h2, .panneau .camp-t h2, .fil h2, .panneau .fil h2 { font-size: 24px; font-weight: 700; }
+.camp-l .btn, .camp-l .btn.or { border: 1px solid var(--trait-net); background: transparent; } .camp-tete .btn { white-space: nowrap; flex: none; }
+
+/* Bandeau et lecteur */
+footer.bandeau { border-top: 0; padding-top: 14px; background: var(--entrelacs-bande) repeat-x left top, var(--panneau); }
+.outil, .bandeau .silence { border-color: transparent; background: transparent; } .bandeau .outil, .bandeau .silence { height: 68px; } .bandeau .silence { color: #f0a49c; }
+#lecteur { background: var(--panneau); } #lecteur .vide b { font-family: var(--corps); font-size: 18px; } #lecteur .vide span { font-size: 16px; }
+
+@media (min-width: 1000px) { .reprendre { height: 560px; } .morceau-en-cours span { font-size: 16px; } }
+@media (max-width: 999px) {
+  :root { --bandeau: 160px; } footer.bandeau { padding-top: 18px; } .outil { font-size: 14px; }
+  .accueil .camp-tete h1 { font-size: 36px; }
+  .scene-titre h1 { font-size: 30px; flex: 1; } .scene-titre .tete-ligne { margin-left: 0; width: 100%; }
+  .b-lire:not(.pj) p:first-of-type::first-letter { font-size: 48px; line-height: 58px; }
 }

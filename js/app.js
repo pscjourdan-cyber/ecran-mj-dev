@@ -718,7 +718,7 @@
         <div class="mini">
           <button data-a="annuler" ${G.hist.length ? '' : 'disabled'} aria-label="Annuler le dernier geste"><span style="font-size:18px">↶</span>Annuler</button>
           <button data-a="nuit" aria-pressed="${et.nuit}" aria-label="Mode nuit"><span style="font-size:16px">☾</span>Nuit</button>
-          <button data-a="veille" aria-pressed="${et.ecranAllume}" aria-label="Garder l'écran allumé"><span style="font-size:16px">☀</span>${et.ecranAllume ? 'Allumé' : 'Écran'}</button>
+          <button data-a="veille" aria-pressed="${et.ecranAllume}" aria-label="Sans veille : garder l'écran allumé"><span style="font-size:16px">☀</span>Sans veille</button>
         </div>
       </div>
       <div class="scenes defile" data-garde="route">${scs}</div>`;
@@ -726,15 +726,14 @@
 
   // Première lettre en majuscule, pour un texte qui suit « : » dans la note
   const maj = (t) => String(t).replace(/^[a-zà-ÿ]/, (c) => c.toUpperCase());
-  // En tête de scène : le but, puis les présents (toucher un nom ouvre sa fiche).
-  function rendreTete(sc) {
-    const but = sc.but ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="But de la scène" title="But de la scène">${I.but}</span><p>${inl(maj(sc.but))}</p></div>` : '';
+  // En tête de scène : les présents sur la ligne du titre (toucher un nom ouvre sa fiche), puis le but.
+  const rendreBut = (sc) => (sc.but ? `<div class="scene-but"><div class="tete-ligne"><span class="ic" role="img" aria-label="But de la scène" title="But de la scène">${I.but}</span><p>${inl(maj(sc.but))}</p></div></div>` : '');
+  function rendrePresents(sc) {
     const noms = sc.presents.map((p) => {
       const lib = esc(p.nom) + (p.detail ? ` <small>${esc(p.detail)}</small>` : '');
       return p.fiche ? `<button class="present ${clsMort(p.fiche)}" data-a="fiche" data-id="${esc(p.fiche)}">${lib}</button>` : `<span class="present sans">${lib}</span>`;
     }).join('');
-    const presents = noms ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="Présents" title="Présents">${I.persos}</span><div class="presents">${noms}</div></div>` : '';
-    return but || presents ? `<div class="scene-but">${but}${presents}</div>` : '';
+    return noms ? `<div class="tete-ligne"><span class="ic" role="img" aria-label="Présents" title="Présents">${I.persos}</span><div class="presents">${noms}</div></div>` : '';
   }
 
   // Toujours sous le doigt en haut du texte : rouvre la dernière image vue dans la scène
@@ -750,8 +749,8 @@
     const lieu = sc.lieu ? inl(sc.lieu) + ' · ' : '';
     return `<main class="scene defile ${et.panneau === 'scene' ? '' : 'masque'}" data-garde="scene:${esc(sc.id)}" style="--zt:${ZS[z]}">
       <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span><span data-pastille>${pastilleCoffre()}</span></div>
-      <div class="scene-titre"><button class="rond" data-a="jouee" aria-pressed="${jouee}" aria-label="${jouee ? 'Scène jouée : toucher pour annuler' : 'Marquer la scène comme jouée'}">${jouee ? '✓' : ''}</button><h1>${esc(sc.titre)}</h1></div>
-      ${rendreTete(sc)}
+      <div class="scene-titre"><button class="rond" data-a="jouee" aria-pressed="${jouee}" aria-label="${jouee ? 'Scène jouée : toucher pour annuler' : 'Marquer la scène comme jouée'}">${jouee ? '✓' : ''}</button><h1>${esc(sc.titre)}</h1>${rendrePresents(sc)}</div>
+      ${rendreBut(sc)}
       <div class="barre" data-barre>
         <div class="taille" role="group" aria-label="Taille du texte"><button data-a="zoom" data-d="-1" ${z === 0 ? 'disabled' : ''} aria-label="Agrandir le texte">A▲</button><hr><button data-a="zoom" data-d="1" ${z === ZS.length - 1 ? 'disabled' : ''} aria-label="Réduire le texte" style="font-size:11px">A▼</button></div>
         <div class="sep"></div>
@@ -2232,7 +2231,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     return `<section class="sch" aria-label="Schéma de l'épisode"><div class="sch-cote ${etroit() ? '' : 'defile'}" data-garde="schema:${esc(u.sel || '')}">${cote}</div>
       ${etroit() ? `<div class="sch-haut">${retour}<button class="btn" data-a="sch-filtres" aria-pressed="${u.filtres}">Filtres</button>${zoom}</div>` : ''}${carte}${etroit() && u.filtres ? `<div class="sch-filtres">${genres}</div>` : ''}</section>`;
   }
-  const policesSchema = () => ['700 16px "Alegreya Sans"', '700 20px Cinzel'].every((x) => document.fonts.check(x));
+  const policesSchema = () => ['700 16px "Alegreya Sans"', '700 20px Alegreya'].every((x) => document.fonts.check(x));
   // Après chaque rendu : mesurer les cases, les placer, tracer les liens, puis remettre la carte où elle était.
   function poserSchema() {
     const zone = $('[data-schema]'); if (!zone) return;
