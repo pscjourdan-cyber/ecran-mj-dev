@@ -217,6 +217,16 @@ async function essai(nom, vue) {
   const petit = { format: 'ecran-mj/paquet-1', id: 'episode-1', episode: 'Épisode 1', pj: [], notes: Object.entries(EPISODE).map(([chemin, texte]) => ({ chemin, texte })) };
   await refus('paquet .json zippé', zip({ 'episode-1.json': JSON.stringify(petit) }), /est importé : 2 scènes/);
 
+  // Les tables communes suivent d'un épisode à l'autre ; celle d'un épisode reste chez lui ; la fiche du coffre l'emporte.
+  p = await page(b, vue);
+  await p.setInputFiles(IMPORT, fichierZip('Épisode 1.zip', zip(Object.assign({}, EPISODE, FICHES, { 'Général/Rencontres du pont.md': note('rencontres', 'Rencontres du pont', '| d6 | Rencontre |\n| - | - |\n| 1 | 1 × [[Odile]] |', 'episode: 1\n'), 'Général/Incidents.md': note('incidents', 'Incidents', '## Chasse\n\n| D6 | Incident | Effet |\n| - | - | - |\n| 1 | Chute | Aïe. |') })))); await message(p);
+  await p.setInputFiles(IMPORT, fichierZip('Épisode 2.zip', zip(AUTRE))); await p.waitForFunction(() => /crypte/i.test((document.querySelector('.message') || {}).textContent || ''));
+  const deux = async () => p.evaluate(() => JSON.parse(localStorage.getItem('ecran-mj/paquet/episode-2')).notes.map((n) => [n.chemin.split('/').pop(), n.texte]));
+  let suite = (await deux()).map((x) => x[0]);
+  ok(['Rencontres forêt.md', 'Loups gris.md', 'Incidents.md'].every((x) => suite.includes(x)) && !suite.includes('Rencontres du pont.md') && !suite.includes('Berthe.md'), 'épisode suivant : tables communes et leurs adversaires, rien d\'autre (' + suite.join(', ') + ')');
+  await p.setInputFiles(IMPORT, fichierZip('Épisode 2.zip', zip(Object.assign({}, AUTRE, { 'Général/Rencontres forêt.md': note('rencontres', 'Rencontres forêt', '| d6 | Rencontre |\n| - | - |\n| 1 | 5 × [[Loups gris]] |'), 'Général/Loups gris.md': note('créature', 'Loups gris', '**Force** : 9 / 9') })))); await p.waitForFunction(() => /9 \/ 9/.test(localStorage.getItem('ecran-mj/paquet/episode-2')));
+  suite = await deux(); ok(suite.filter((x) => x[0] === 'Rencontres forêt.md').length === 1 && suite.some((x) => /5 × /.test(x[1])), 'les tables apportées remplacent celles qui suivaient');
+
   if (process.env.PAQUET) {
     const reel = JSON.parse(fs.readFileSync(process.env.PAQUET, 'utf8')); const c = coffreReel(reel);
     p = await page(b, vue);

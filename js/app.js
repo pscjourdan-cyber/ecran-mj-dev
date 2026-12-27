@@ -14,7 +14,7 @@
   const W = window.Blessures;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.25.0';
+  const VERSION = '1.25.1';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -318,7 +318,20 @@
     const pj = (ancien || lireJ(K.paquet(dernierPaquet()), null) || {}).pj || []; // le groupe est le même d'un épisode à l'autre
     const images = ancien ? ancien.images : undefined;
     const deja = (ancien ? ancien.notes : []).filter((n) => !A.estProvisoire(n)); // une vraie fiche de route remplace la provisoire
-    return ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, images, notes: deja }, episode, episode, reste, autres, o);
+    const suivent = tablesQuiSuivent(id, deja.concat(notes)).filter((n) => !deja.some((x) => memeNote(x, n)));
+    return ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, images, notes: deja }, episode, episode, reste.concat(suivent), autres, o);
+  }
+  // Les tables qui ne sont pas propres à un épisode (rencontres, incidents, blessures) passent au suivant avec leurs adversaires, s'il n'apporte pas les siennes.
+  function tablesQuiSuivent(id, recues) {
+    const sortes = [(n) => A.estRencontres(n.chemin, A.typeNote(n)), (n) => A.estIncidents(n.chemin, A.typeNote(n)), W.estTable];
+    const paquets = [...new Set([id, dernierPaquet()].concat(listePaquets().map((e) => e.id)))].map((k) => lireJ(K.paquet(k), null)).filter(Boolean);
+    return sortes.flatMap((sorte) => {
+      const commune = (notes) => { const d = notes.filter(A.estRoute).map(dossierDe).filter(Boolean); return (n) => sorte(n) && !A.entete(n.texte).meta.episode && !d.some((x) => dansDossier(n, x)); };
+      if (recues.some(commune(recues))) return [];
+      const p = paquets.find((x) => x.notes.some(commune(x.notes))); if (!p) return [];
+      const tables = p.notes.filter(commune(p.notes));
+      return tables.concat(sorte === sortes[0] ? A.citees(tables, p.notes.filter((n) => !tables.includes(n))) : []);
+    });
   }
   function completer(notes, routes, o) {
     const p = lireJ(K.paquet(o.cible || dernierPaquet()), null);
