@@ -11,10 +11,10 @@
   const X = window.Experience;
   const F = window.Fil;
   const Rl = window.Relance; const Et = window.Etoffer; const Ca = window.Carnet;
-  const W = window.Blessures;
+  const W = window.Blessures; const Fo = window.Fort;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.25.1';
+  const VERSION = '1.26.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -29,7 +29,7 @@
   const G = {
     images: {}, imagesDe: null, imagesLues: false,
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { coffre: { cle: '', question: null, enCours: false, erreur: null }, voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, carnet: { tout: false, dite: false, dit: '' }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { coffre: { cle: '', question: null, enCours: false, erreur: null }, voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, fort: { sel: null, aj: null, menace: false, tout: false }, carnet: { tout: false, dite: false, dit: '' }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -297,7 +297,7 @@
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
   // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
+  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || Fo.estNote(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = idEpisode(nom);
@@ -752,7 +752,7 @@
         ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
-      ${alertesBlessures()}${rendreRappel(sc)}<div class="blocs">${corps}</div>
+      ${alertesBlessures()}${rappelFort()}${rendreRappel(sc)}<div class="blocs">${corps}</div>
     </main>`;
   }
 
@@ -930,6 +930,7 @@
     const p = G.etat.panneau;
     if (p === 'scene' || p === 'precedemment' || p === 'schema') return '';
     const onglet = (id, lib) => `<button class="btn" data-a="panneau" data-p="${id}" aria-pressed="${p === id}">${lib}</button>`;
+    if (p === 'campagne' && G.ui.camp.onglet === 'fort') return `<section class="panneau defile p-fort" data-garde="panneau:fort">${pageFort()}</section>`;
     const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : p === 'experience' || p === 'bilan' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="journal">‹ Journal</button><h2>Fin de séance</h2>${onglet('experience', 'Expérience')}${onglet('bilan', 'Bilan')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
     const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), experience: panneauExperience, bilan: panneauBilan, verifier: panneauVerifier }[p];
     if (p === 'voyage') return `<section class="panneau voyage">${ecranVoyage()}</section>`;
@@ -1285,7 +1286,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Relance', 'Relances utilisées'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Fort', 'Le fort'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Relance', 'Relances utilisées'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -1308,7 +1309,7 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], carnet: [], idee: '', etoffe: {}, blessures: [], saisie: null }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], carnet: [], idee: '', etoffe: {}, blessures: [], saisie: null, fort: null }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1358,7 +1359,7 @@
     });
   }
   function ouvrirCampagne(id, rep) {
-    const et = G.etat; G.camp = lireCampagne(); G.ui.camp.regles = []; if (G.camp.saisie) G.ui.camp.onglet = 'blessures';
+    const et = G.etat; G.camp = lireCampagne(); G.ui.camp.regles = []; if (G.camp.saisie) G.ui.camp.onglet = 'blessures'; else if (fortAttend() && G.camp.fort.et >= 0) G.ui.camp.onglet = 'fort';
     listePaquets().forEach((p) => { if (p.id !== id) reporterIndices(p.id); });
     // Les indices de l'épisode ouvert se lisent dans ses scènes, pas dans le report.
     G.camp.indices = G.camp.indices.filter((x) => { if (!x.cle.startsWith(id + '|')) return true; const k = x.cle.slice(id.length + 1); if (x.fait && !rep) et.indices[k] = et.indices[k] || hhmm(x.fait); return false; });
@@ -1389,7 +1390,7 @@
     const n = G.camp.tenir.filter((l) => !l.fait).length; const h = G.camp.horloges.length; const p = Object.keys(G.camp.etats).length;
     const lg = G.fil.legendes.filter((x) => !entendue(x)).length;
     const d = W.dangers(G.camp.blessures).length;
-    return [d && d + ' en danger de mort', n && n + ' à tenir', lg && pl(lg, 'légende') + ' à placer', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
+    return [d && d + ' en danger de mort', fortAttend() && 'le fort attend son début de séance', n && n + ' à tenir', lg && pl(lg, 'légende') + ' à placer', h && pl(h, 'horloge'), p && pl(p, 'personnage') + ' suivi' + (p > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Promesses, indices, horloges et personnages, d\'un épisode à l\'autre';
   }
   function personnagesSuivis() {
     const vus = new Map(); const seance = G.ecran === 'seance';
@@ -1403,6 +1404,7 @@
     const u = G.ui.camp; const tenir = lignesTenir(); const indices = lignesIndices(); const finis = tenir.concat(indices).filter((l) => !aVoir(l)); const persos = personnagesSuivis();
     const vide = (t) => `<p class="petit">${t}</p>`;
     if (u.onglet === 'blessures') return G.camp.saisie ? saisieBlessure() : ongletsCampagne() + pageBlessures();
+    if (u.onglet === 'fort') return pageFort();
     if (u.onglet !== 'tenir') return ongletsCampagne() + pageFil(u.onglet);
     return ongletsCampagne() + `<div class="camp">
       <section data-garde="camp:g"><div class="camp-t"><h2>À tenir</h2><button class="btn" data-a="camp-ajout" data-k="tenir" aria-expanded="${u.ajout === 'tenir'}">+ Ajouter</button></div>
@@ -1515,19 +1517,152 @@
   function finirSaisie() { const s = G.camp.saisie; G.camp.saisie = null; if (s && s.retour && G.ecran === 'seance' && G.etat.combat) G.etat.panneau = s.retour; }
   const toucherBlessure = (el, fn) => { G.ui.camp.supprB = null; faireCampagne(() => { const b = trouverBlessure(el.dataset.id); if (b) fn(b); }); };
 
+  // ---------- Le fort : on reçoit, on lance les dés, on choisit deux experts (règles dans js/fort.js) ----------
+  // Les habitants se lisent dans la note du fort (G.noteFort) ; G.camp.fort garde la partie. Rien n'est lancé par l'appli.
+  const gensFort = () => Fo.gens(G.camp.fort, G.noteFort);
+  const desFort = () => Math.max(1, Math.min(6, groupe().length || 4));
+  // Un début de séance attend : jamais commencé, resté au milieu, ou dernier fait il y a plus de 6 h.
+  const fortAttend = () => { const f = G.camp.fort; return !!f && (f.et !== 3 || Date.now() - f.quand > PAUSE); };
+  function allerFort() { const u = G.ui.fort; u.sel = null; u.aj = null; u.menace = null; u.tout = false; G.ui.camp.onglet = 'fort'; if (G.ecran === 'seance') { G.etat.panneau = 'campagne'; G.etat.fiche = null; G.etat.cote = null; } }
+  function rappelFort() {
+    if (!fortAttend()) return '';
+    const f = G.camp.fort; const quoi = f.as || f.men === '?' ? 'Un assaut est en cours' : f.et === 3 || f.et === 0 ? 'Vos experts ont préparé leur envoi' : 'Le début de séance du fort est à faire';
+    return `<button class="fo-bande" data-a="fort-voir"><b>${esc(f.nom)}</b><span>${quoi}</span></button>`;
+  }
+  // Sur la fiche d'un PNJ : l'accueillir au fort, ou le retrouver s'il y est déjà.
+  const memeHabitant = (f, h) => { const n = A.norm(f.nom); return n === h.id || n.split(/[ ,]/)[0] === h.id || f.alias.some((a) => A.norm(a) === h.id); };
+  function boutonFort(f) {
+    if (!G.camp.fort || !/pnj|personnage/i.test(f.type || '')) return '';
+    const h = gensFort().find((x) => memeHabitant(f, x)); const la = h && h.la;
+    return `<button class="btn plein fo-fiche" data-a="fo" data-k="${la ? 'fiche' : 'accueil'}" data-v="${esc(h ? h.id : f.nom)}">${la ? 'Au fort' : 'Accueillir au fort'}</button>`;
+  }
+  const foB = (k, v, t, o) => { o = o || {}; return `<button class="${o.cls || 'btn'}" data-a="fo" data-k="${k}" ${v == null ? '' : `data-v="${esc(v)}"`} ${o.n == null ? '' : `data-n="${esc(o.n)}"`} ${o.on == null ? '' : `aria-pressed="${!!o.on}"`} ${o.lib ? `aria-label="${esc(o.lib)}"` : ''} ${o.non ? 'disabled' : ''}>${t}</button>`; };
+  const foCarte = (k, v, titre, sous, o) => foB(k, v, `<b>${titre}</b><small>${sous}</small>`, Object.assign({ cls: 'fo-choix' }, o));
+  const foCases = (k, n, neuves, cls, lib) => `<div class="fo-cases ${cls || ''}" role="img" aria-label="${lib || ''}${k} cases sur ${n}">${Array.from({ length: n }, (_, j) => `<i class="${j < k ? (j >= k - (neuves || 0) ? 'n' : 'p') : ''}"></i>`).join('')}</div>`;
+  const foMurs = (n, m) => foCases(n, m, 0, 'murs', 'Murs : ');
+  const foCompte = (k, t, n, min, max, sous) => `<div class="fo-compte"><span>${t}${sous ? `<small>${sous}</small>` : ''}</span>${foB(k, -1, '−', { lib: t + ' : un de moins', non: n <= min })}<output>${n}</output>${foB(k, 1, '+', { lib: t + ' : un de plus', non: n >= max })}</div>`;
+  const foNombres = (k, cur, de0, a, max) => `<div class="fo-nombres" style="--k:${a - de0 + 1}">${Array.from({ length: a - de0 + 1 }, (_, i) => i + de0).map((j) => foB(k, j, j, { on: cur === j, non: j > max })).join('')}</div>`;
+  function pageFort() {
+    const f = G.camp.fort; const seance = G.ecran === 'seance'; const u = G.ui.fort;
+    const tete = `<div class="fo-tete">${seance ? '<button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>' : '<button class="btn" data-a="accueil">‹ Accueil</button>'}<button class="btn" data-a="fil-onglet" data-v="tenir">Campagne</button><h2>${f ? esc(f.nom) + `<span> · séance ${f.se}</span>` : 'Le fort'}</h2>${f && f.et >= 0 && !f.as ? foB('accueil', '', '+ Accueillir') : ''}</div>`;
+    if (!f) return `<div class="fort">${tete}${fonderFort()}</div>`;
+    const g = gensFort(); const page = u.menace || u.aj || (u.sel && g.some((h) => h.id === u.sel && h.la)); const calme = f.et === 2 && !page;
+    const gauche = f.et < 0 ? premierChantier(f, g) : page ? foGens(f, g) + (u.menace ? choixMenace(f) : u.aj ? foAccueil(f, g) : foHabitant(f, g.find((h) => h.id === u.sel)) + `<div class="fo-bas">${foB('retour', '', '‹ Le fort')}</div>`)
+      : (calme ? '' : foGens(f, g)) + `<div class="fo-pas">${['On reçoit', 'Les dés', 'On choisit'].map((t, j) => `<span class="${j === f.et ? 'ici' : j < f.et ? 'ok' : ''}">${t}</span>`).join('')}</div>` + [foRecoit, foJet, foChoix, foParti][f.et](f, g);
+    return `<div class="fort">${tete}<div class="fo-corps"><div>${f.as || (calme && f.men === '?') ? '' : `<div class="fo-plan">${Fo.dessin(f)}</div>`}${gauche}</div><div>${foEtat(f, g)}</div></div></div>`;
+  }
+  const NOTE_FORT = '---\ntype: fort\n---\n# Nom du fort\n\n**Péons** : 6\n**Menace** : Nom de la faction\n\n| Nom | Métier | Pouvoir | Phrase | Péons | Au fort |\n| --- | --- | --- | --- | --- | --- |\n| Odile | pêcheuse | rations | « Mangez-le vite. » | 1 | oui |\n| Renaud | forgeron | matériel |  | 0 | à venir |\n| Lise | boulangère |  |  | 1 | oui |';
+  function fonderFort() {
+    const n = G.noteFort; const u = G.ui.fort; const x = n && n.gens.filter((h) => h.la);
+    if (n) return `<div class="fo-fonder"><p class="fo-gros">${esc(n.nom)}</p><p>${pl(x.filter((h) => h.pouvoir).length, 'expert')} sur place, ${pl(n.peons, 'péon')}, 4 cases de mur.</p>${foB('fonder', '', 'Ouvrir le fort', { cls: 'btn or' })}</div>`;
+    u.neuf = u.neuf || { nom: '' };
+    return `<div class="fo-fonder"><p>À chaque séance, les joueurs reçoivent ce que deux de leurs experts ont préparé, lancent un dé chacun pour le fort, puis choisissent les deux experts suivants.</p>
+      <label class="lbl" for="fo-nom">Nom du fort</label><input id="fo-nom" class="champ" data-a="fo-texte" data-k="neuf" data-c="nom" value="${esc(u.neuf.nom)}" maxlength="60" autocomplete="off"><button class="btn or" data-a="fo" data-k="fonder" data-fo-ok ${u.neuf.nom.trim() ? '' : 'disabled'}>Ouvrir le fort</button>
+      <p>Ou écris ses habitants dans une note Obsidian, puis importe-la depuis l'accueil. Pouvoirs reconnus : rations, péons, chantier, menace, question, tonneau, matériel, murs, entraînement. Tout autre texte est affiché tel quel. Une case Pouvoir vide : un simple habitant.</p><pre>${esc(NOTE_FORT)}</pre></div>`;
+  }
+  const foChantiers = (f, g, k, cur) => `<div class="fo-deux">${Fo.chantiers(f, g).map((x) => foCarte(k, x, `${Fo.nom(x)} · ${Fo.cases(x)} cases`, esc(Fo.effet(g, x)), { on: cur === x })).join('')}</div>`;
+  const premierChantier = (f, g) => `<h3 class="fo-gros">Par quoi commencer ?</h3><p>La première case est offerte. Le choix du chantier décide de ce que le fort devient.</p>${foChantiers(f, g, 'commencer', null)}`;
+  function foEtat(f, g) {
+    const k = f.ch; const fini = k && Fo.fini(f, k);
+    return `<div class="fo-carte"><b>Murs : ${pl(Fo.murs(f), 'case')}${f.br ? ` sur ${Fo.mursMax(f)}` : ''}</b>${foMurs(Fo.murs(f), Fo.mursMax(f) + f.tmp)}${foCompte('peons', 'Péons', f.pe, 0, 99, `une case de mur de plus à ${(Math.floor(f.pe / 10) + 1) * 10}`)}</div>
+      ${k ? `<div class="fo-carte"><small>${fini ? 'Chantier terminé' : 'Chantier en cours'}</small><b>${Fo.nom(k)}</b>${foCases(f.pr[k], Fo.cases(k), f.et === 2 ? f.av : 0)}<small>${esc(Fo.effet(g, k))}</small>${Fo.peutDonner(f) && f.et !== 0 ? foB('don', '', 'Don du groupe : +1 case', { cls: 'btn plein' }) : ''}</div>` : ''}
+      <div class="fo-carte"><b>Menace</b>${foCases(Math.min(f.me, Fo.menaceMax(f)), Fo.menaceMax(f), 0, 'mal')}${foB('menace', '', esc(f.menace || 'Qui menace le fort ?'), { cls: 'btn plein' })}</div>`;
+  }
+  const foGens = (f, g) => { const sans = g.filter((h) => h.la && !h.pouvoir); return `<div class="fo-gens">${Fo.experts(g).map((h) => foB('fiche', h.id, esc(h.nom), { cls: (h.st ? 'mal ' : '') + (Fo.pret(f, h) ? '' : 'attend'), on: G.ui.fort.sel === h.id })).join('')}${sans.map((h) => foB('fiche', h.id, esc(h.nom), { cls: 'sans', on: G.ui.fort.sel === h.id })).join('')}</div>`; };
+  const foPhrase = (h) => (h.phrase ? `<q>${esc(h.phrase)}</q>` : '');
+  const foRecoit = (f, g) => `<h3 class="fo-gros">Le fort vous a envoyé</h3>${Fo.recus(f, g).map((h) => `<div class="fo-don"><b>${esc(h.nom)}${h.metier ? ', ' + esc(h.metier) : ''}</b>${esc(Fo.arrive(h))}${h.pouvoir === 'question' && f.q ? ` <b>« ${esc(f.q)} »</b>` : ''}${foPhrase(h)}</div>`).join('')}<div class="fo-bas">${foB('recu', '', 'C\'est donné, on passe aux dés', { cls: 'btn or' })}</div>`;
+  function foJet(f, g) {
+    const n = desFort(); const b = Fo.envoie(f, g, 'chantier'); const v = Fo.envoie(f, g, 'menace');
+    return `<h3 class="fo-gros">${groupe().length === 1 ? 'Lance un dé pour le fort' : 'Chaque joueur lance un dé pour le fort'}</h3><p class="petit">${pl(n, 'dé')}. Le chantier avance de ${b ? '3 cases, dont 2 grâce à ' + esc(b.nom) : '1 case'}, plus 1 par 6.</p>
+      <div class="fo-jet"><b>Combien de 6 ?<small>Une case de plus chacun</small></b>${foNombres('x6', f.x6, 0, n, n - f.x1)}</div><div class="fo-jet"><b>Combien de 1 ?<small>La Menace monte${v ? ', mais ' + esc(v.nom) + ' en arrête un' : ' d\'autant'}</small></b>${foNombres('x1', f.x1, 0, n, n - f.x6)}</div>
+      ${f.br ? `<div class="fo-deux">${foCarte('reparer', '', 'Réparer les murs d\'abord', pl(f.br, 'case') + ' abîmée' + (f.br > 1 ? 's' : ''), { on: f.rep })}</div>` : ''}<div class="fo-bas">${foB('jet', '', 'Voir ce qui a bougé', { cls: 'btn or' })}</div>`;
+  }
+  const foBilan = (f) => `<ul class="fo-bilan">${f.bi.map(([a, b]) => `<li><b>${esc(a)}</b> : ${esc(b)}</li>`).join('')}</ul>`;
+  function foChoix(f, g) {
+    if (f.as) return foAssaut(f);
+    const corriger = foB('corriger', '', '‹ Corriger les dés'); const qui = esc(f.menace || 'l\'ennemi');
+    if (f.men === '?') return `<div class="fo-alerte"><b>La Menace frappe. Devant le fort : ${qui}.</b> Qui défend les murs ?<div class="fo-deux">${foCarte('defend', 'dpj', 'Les PJ rentrent', '+1 dé, mais il faut revenir', { on: f.dpj })}${foCarte('defend', 'dex', 'Les experts se battent', '+2 dés, mais aucun envoi la prochaine fois', { on: f.dex })}</div>${foB('preparer', '', 'Préparer l\'assaut', { cls: 'btn or plein' })}</div>${foBilan(f)}<div class="fo-bas">${corriger}</div>`;
+    const n = Fo.aChoisir(f, g); const ex = Fo.experts(g); const attend = ex.filter((h) => !Fo.pret(f, h)); const fini = Fo.fini(f, f.ch) && Fo.chantiers(f, g).length;
+    return `${f.men ? `<div class="fo-alerte">${esc(f.men)}</div>` : ''}${foBilan(f)}${fini ? `<h4>Prochain chantier</h4>${foChantiers(f, g, 'suite', f.suite)}` : ''}
+      ${f.mob ? '<p><b class="fo-or">Les experts se reposent.</b> Ils se sont battus : pas d\'envoi la prochaine fois.</p>' : ex.length ? `<h4>${n === 1 ? 'Un expert' : 'Deux experts'} pour la prochaine séance (${f.pick.length} sur ${n})</h4><div class="fo-experts">${ex.filter((h) => Fo.pret(f, h)).map((h) => foCarte('expert', h.id, esc(h.nom), h.st ? Fo.ETATS[h.st] : f.rec.includes(h.id) ? 'Vient de servir' : esc(Fo.choix(h)), { on: f.pick.includes(h.id), non: !Fo.libre(f, h) || (!f.pick.includes(h.id) && f.pick.length >= n) })).join('')}</div>` : '<p>Aucun expert au fort pour l\'instant : touche « + Accueillir ».</p>'}
+      ${f.pick.some((id) => { const h = g.find((x) => x.id === id); return h && h.pouvoir === 'question'; }) ? `<input class="champ" id="fo-q" maxlength="160" data-a="fo-question" aria-label="La question posée" placeholder="La question posée" value="${esc(f.q)}" autocomplete="off">` : ''}
+      ${attend.length ? `<p class="petit">Attendent leur atelier : ${attend.map((h) => esc(h.nom) + ' (' + Fo.nom(Fo.atelier(h)).toLowerCase() + ')').join(', ')}.</p>` : ''}<div class="fo-bas">${corriger}${foB('partir', '', f.mob || !n ? 'Continuer' : 'C\'est choisi', { cls: 'btn or', non: !Fo.pretAPartir(f, g) })}</div>`;
+  }
+  function foParti(f, g) {
+    const l = f.pick.map((id) => g.find((h) => h.id === id)).filter(Boolean); const p = Fo.parPigeon(f, g); const deja = l.find((h) => h.id === f.deja); const attend = fortAttend();
+    const pigeon = !Fo.fini(f, 'pigeonnier') || !l.length || attend ? '' : deja ? `<div class="fo-don"><b>Par pigeon : ${esc(deja.nom)}</b>${esc(Fo.arrive(deja))}${foPhrase(deja)}</div>` : p.length ? `<h4>Pigeonnier : recevoir un envoi tout de suite ?</h4><div class="fo-deux">${p.map((h) => foCarte('pigeon', h.id, esc(h.nom), esc(Fo.choix(h)))).join('')}</div>` : '';
+    return `<h3 class="fo-gros">${attend ? 'Nouvelle séance ?' : 'C\'est parti, bonne séance'}</h3><p>${l.length ? `${l.map((h) => esc(h.nom)).join(' et ')} ${l.length > 1 ? 'se mettent' : 'se met'} au travail. Vous recevrez ${l.length > 1 ? 'leur' : 'son'} envoi à la séance ${f.se + 1}.` : 'Aucun envoi la prochaine fois. Le fort avancera quand même.'}</p>${pigeon}
+      <div class="fo-bas">${f.retour && !f.deja && !attend ? foB('rouvrir', '', '‹ Changer') : ''}${foB('suivante', '', 'Commencer la séance ' + (f.se + 1), { cls: attend ? 'btn or' : 'btn' })}</div>
+      <h4>Ce qui s'est passé</h4><ul class="fo-hist">${f.jo.slice(0, 6).map(([s, t]) => `<li><b>Séance ${s}.</b> ${esc(t)}</li>`).join('')}</ul>`;
+  }
+  function foAssaut(f) {
+    const a = f.as; const qui = esc(f.menace || 'L\'ennemi');
+    if (a.st === 0) {
+      const b = ['tir', 'forge', 'armes'].filter((k) => Fo.fini(f, k));
+      return `<h3 class="fo-gros">L'assaut se prépare</h3><p>${a.pj ? 'Les PJ sont sur les murs : +1 dé.' : 'Le fort se bat sans les PJ.'}${a.ex ? ' Les experts se battent : +2 dés.' : ''}</p><div class="fo-carte">${foCompte('attaque', 'Dés d\'Attaque de l\'ennemi', a.A, 1, 12)}<small>${a.sug} conseillés : 4 au premier assaut, puis 1 de plus à chaque fois. C'est toi qui décides.</small></div>${b.length ? `<h4>Vos bâtiments vous aident</h4><ul class="fo-bilan">${b.map((k) => `<li><b>${Fo.nom(k)}</b> : ${Fo.BATIMENTS[k][2]}</li>`).join('')}</ul>` : ''}<div class="fo-bas">${foB('abandon', '', '‹ Retour')}${foB('assaillir', '', 'Commencer l\'assaut', { cls: 'btn or' })}</div>`;
+    }
+    if (a.st === 1) return `<h3 class="fo-gros">Assaut, tour ${a.tour}</h3><div class="fo-deux"><div class="fo-carte"><b>Le fort lance ${pl(Fo.des(f), 'dé')}</b><small>${Fo.force(f).map(([t, n]) => t + ' ' + n).join(' · ')}</small>${foMurs(a.m, a.m0)}</div><div class="fo-carte"><b>L'ennemi lance ${pl(a.A, 'dé')}</b><small>${qui}</small>${foCases(a.A, a.A0, 0, 'mal')}</div></div>
+      <div class="fo-jet"><b>Les 6 du fort</b>${foNombres('hd', a.hd, 0, 6, Fo.des(f))}</div><div class="fo-jet"><b>Les 6 de l'ennemi</b>${foNombres('ha', a.ha, 0, 6, a.A)}</div><p class="petit">Chaque 6 enlève une case en face. Les deux jets comptent en même temps.</p><div class="fo-bas">${foB('tour', '', a.hd >= a.A || a.ha >= a.m ? 'Finir l\'assaut' : 'Tour suivant', { cls: 'btn or' })}</div>`;
+    const b = Fo.pertes(f); const s = b.cases > 1 ? 's' : '';
+    return `<h3 class="fo-gros">${b.tenu ? 'Le fort a tenu' : 'Les murs ont cédé'}</h3><p>${b.cases ? `${pl(b.cases, 'case')} de mur perdue${s}.` : 'Pas une pierre n\'est tombée.'}${b.tenu ? '' : ' L\'ennemi est entré : un bâtiment est abîmé et un expert est blessé. Choisis lequel en touchant son nom.'}</p>${b.cases && f.pe ? `<div class="fo-carte"><b>Lance ${b.cases}d6 pour les péons</b>${foCompte('total', 'Total des dés', a.tot, b.cases, b.cases * 6)}<small>${pl(b.absents, 'péon')} à l'appel. ${b.tenu ? 'La moitié revient : ' + b.reviennent + '.' : 'Personne ne revient, les murs ont cédé.'} Il en reste ${f.pe - b.net}.</small></div>` : ''}<div class="fo-bas">${foB('finir', '', 'Continuer', { cls: 'btn or' })}</div>`;
+  }
+  function foHabitant(f, h) {
+    const at = Fo.atelier(h);
+    return `<h3 class="fo-gros">${esc(h.nom)}${h.metier ? ', ' + esc(h.metier) : ''}</h3>${h.pouvoir ? `<p><b class="fo-or">Son pouvoir.</b> ${esc(Fo.choix(h))}.</p>` : '<p>Habite au fort, sans pouvoir à choisir.</p>'}${at ? `<p class="petit">${Fo.fini(f, at) ? Fo.nom(at) + ' : construit.' : 'Il faut encore son atelier : ' + Fo.nom(at).toLowerCase() + '.'}</p>` : ''}
+      <h4>Son état</h4><div class="fo-puces">${Fo.ETATS.map((t, j) => foB('etat', j, t, { n: h.id, on: h.st === j })).join('')}</div>${h.st && h.pouvoir ? '<p class="petit">En attendant, on ne peut pas faire appel à ses services.</p>' : ''}${foB('partir-du-fort', h.id, 'Quitte le fort')}`;
+  }
+  function foAccueil(f, g) {
+    const x = G.ui.fort.aj; const l = g.filter((h) => !h.la); const connu = l.find((h) => h.id === A.norm(x.nom));
+    const libres = Object.keys(Fo.POUVOIRS).filter((k) => !g.some((h) => h.pouvoir === k));
+    return `<h3 class="fo-gros">Accueillir quelqu'un</h3>${l.length ? `<div class="fo-puces">${l.map((h) => foB('arrivant', h.id, esc(h.nom), { on: connu === h })).join('')}</div>` : ''}
+      ${connu ? `<p>${connu.pouvoir ? esc(Fo.choix(connu)) + '.' : 'Habitera au fort, sans pouvoir.'}${Fo.atelier(connu) ? ' Atelier : ' + Fo.nom(Fo.atelier(connu)).toLowerCase() + '.' : ''}</p>` : ''}
+      <label class="lbl" for="fo-n">${l.length ? 'Ou quelqu\'un d\'autre' : 'Son nom'}</label><input id="fo-n" class="champ" data-a="fo-texte" data-k="aj" data-c="nom" value="${esc(connu ? '' : x.nom)}" placeholder="Nom" maxlength="60" autocomplete="off">
+      ${connu ? '' : `<input class="champ" data-a="fo-texte" data-k="aj" data-c="metier" aria-label="Métier" value="${esc(x.metier)}" placeholder="Métier" maxlength="60" autocomplete="off">${libres.length ? `<h4>Son pouvoir</h4><div class="fo-experts">${foCarte('pouvoir', '', 'Aucun', 'Un habitant', { on: !x.pouvoir })}${libres.map((k) => foCarte('pouvoir', k, esc(Fo.POUVOIRS[k][0]), Fo.POUVOIRS[k][3] ? 'Avec : ' + Fo.nom(Fo.POUVOIRS[k][3]).toLowerCase() : 'Tout de suite', { on: x.pouvoir === k })).join('')}</div>` : ''}`}
+      <div class="fo-carte">${foCompte('amenes', 'Péons amenés', x.peons, 0, 20)}</div><div class="fo-bas">${foB('retour', '', 'Annuler')}<button class="btn or" data-a="fo" data-k="accueillir" data-fo-ok ${x.nom.trim() ? '' : 'disabled'}>Accueillir</button></div>`;
+  }
+  function choixMenace(f) {
+    const x = G.ui.fort.menace;
+    return `<h3 class="fo-gros">Qui menace le fort ?</h3>${G.fil.factions.length ? `<div class="fo-puces">${G.fil.factions.map((y) => foB('menacer', y.nom, esc(y.nom), { on: f.menace === y.nom })).join('')}</div>` : ''}<label class="lbl" for="fo-m">${G.fil.factions.length ? 'Ou quelqu\'un d\'autre' : 'Son nom'}</label><input id="fo-m" class="champ" data-a="fo-texte" data-k="menace" data-c="nom" value="${esc(x.nom)}" maxlength="60" autocomplete="off"><div class="fo-bas">${foB('retour', '', 'Annuler')}<button class="btn or" data-a="fo" data-k="menacer" data-fo-ok ${x.nom.trim() ? '' : 'disabled'}>C'est noté</button></div>`;
+  }
+  // Tous les gestes du fort. Ceux de « vue » ne changent que l'écran ; les autres s'enregistrent et s'annulent.
+  function toucherFort(k, v, n) {
+    const u = G.ui.fort; const f = G.camp.fort; const g = f && gensFort(); let haut = false;
+    const vue = {
+      fiche: () => { allerFort(); u.sel = v; }, retour: () => { u.sel = u.aj = u.menace = null; }, menace: () => { u.sel = u.aj = null; u.menace = { nom: '' }; },
+      accueil: () => { const h = v && g.find((x) => x.id === v); const fi = v && G.ecran === 'seance' && fiche(G.etat.fiche); allerFort(); u.aj = { nom: h ? h.nom : v || '', metier: '', pouvoir: null, peons: h ? h.peons : 0 }; if (fi && !h) u.aj.nom = fi.nom; },
+      arrivant: () => { const h = g.find((x) => x.id === v); u.aj = { nom: h.nom, metier: '', pouvoir: null, peons: h.peons }; }, pouvoir: () => { u.aj.pouvoir = v || null; }, amenes: () => { u.aj.peons += +v; },
+    }[k];
+    if (vue) { vue(); if (G.ecran === 'seance') sauver(); rendre(); if (!['pouvoir', 'amenes', 'arrivant'].includes(k)) hautFort(); return; }
+    const jeu = {
+      fonder: () => { G.camp.fort = Fo.neuf(G.noteFort || { nom: u.neuf.nom.trim() }); }, commencer: () => Fo.commencer(f, v), recu: () => Fo.donner(f, g), x6: () => { f.x6 = +v; }, x1: () => { f.x1 = +v; }, reparer: () => { f.rep = !f.rep; },
+      jet: () => Fo.jet(f, g), corriger: () => Fo.revenir(f, 'avant'), rouvrir: () => { noterFort(null); Fo.revenir(f, 'retour'); }, suite: () => { f.suite = v; }, expert: () => { if (!f.pick.includes(v) && (g.find((h) => h.id === v) || {}).pouvoir === 'question') f.q = ''; Fo.choisir(f, g, v); },
+      partir: () => noterFort(Fo.partir(f, g, Date.now())), pigeon: () => Fo.pigeon(f, g, v), suivante: () => Fo.suivante(f, g), don: () => Fo.don(f), peons: () => Fo.peons(f, +v),
+      defend: () => { f[v] = !f[v]; }, preparer: () => Fo.preparer(f), abandon: () => { f.as = null; }, assaillir: () => Fo.assaillir(f), attaque: () => { f.as.A += +v; }, hd: () => { f.as.hd = +v; }, ha: () => { f.as.ha = +v; }, tour: () => Fo.tour(f), total: () => { f.as.tot += +v; }, finir: () => Fo.finir(f),
+      etat: () => Fo.etat(f, n, +v), 'partir-du-fort': () => { Fo.quitter(f, v); u.sel = null; }, accueillir: () => { const x = u.aj; Fo.accueillir(f, G.noteFort, x); u.aj = null; }, menacer: () => { f.menace = v || u.menace.nom.trim(); u.menace = null; },
+    }[k];
+    haut = !/^(x6|x1|reparer|suite|expert|don|peons|defend|attaque|hd|ha|total|etat|pigeon)$/.test(k);
+    faireCampagne(jeu); if (haut) hautFort();
+  }
+  // Une ligne au journal par séance du fort. Depuis l'accueil, elle ne reste que dans l'historique du fort.
+  function noterFort(t) { const cle = 'fort:' + G.camp.fort.se; if (G.ecran !== 'seance') return; G.etat.journal = G.etat.journal.filter((l) => l.cle !== cle); if (t) noter('Fort', t, cle); }
+  function hautFort() { document.querySelectorAll('.p-fort, .fo-corps > div').forEach((e) => { e.scrollTop = 0; }); if (G.ecran !== 'seance') window.scrollTo(0, 0); }
+  // Sur téléphone, le dessin défile : le chantier en cours reste au milieu.
+  function montrerChantier() { const c = $('.fo-plan'); const x = c && c.querySelector('g.c'); if (!x || c.scrollWidth <= c.clientWidth) return; const r = x.getBoundingClientRect(); c.scrollLeft += r.left + r.width / 2 - c.getBoundingClientRect().left - c.clientWidth / 2; }
+
   // ---------- Le fil de la campagne : légendes, factions, objets, visages ----------
   // Les textes viennent des notes de tous les épisodes gardés (js/fil.js) ; G.camp.fil ne garde que ce que le MJ touche.
-  const ONGLETS = [['tenir', 'À tenir'], ['blessures', 'Blessures'], ['legendes', 'Légendes'], ['factions', 'Factions'], ['objets', 'Objets'], ['visages', 'Visages']];
+  const ONGLETS = [['tenir', 'À tenir'], ['blessures', 'Blessures'], ['fort', 'Fort'], ['legendes', 'Légendes'], ['factions', 'Factions'], ['objets', 'Objets'], ['visages', 'Visages']];
   function lireFil() {
     const paquets = listePaquets().map((x) => lireJ(K.paquet(x.id), null)).filter(Boolean).sort((a, b) => String(a.cree || '').localeCompare(String(b.cree || '')));
     const notes = ((G.camp && G.camp.notesFil) || []).concat(...paquets.map((p) => p.notes));
     G.fil = F.reunir(notes);
     G.table = Object.assign({}, ...notes.filter(W.estTable).map((n) => W.lireTable(n.texte)));
+    const fort = notes.filter(Fo.estNote).pop(); G.noteFort = fort ? Fo.lireNote(fort) : null;
   }
   // Un épisode supprimé laisse à la campagne ses notes du fil : rien de ce qui a été suivi ne disparaît.
   function garderNotesFil(id) {
     const p = lireJ(K.paquet(id), null); if (!p) return;
-    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n)); const cle = (n) => A.norm(A.base(n.chemin));
+    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n) || Fo.estNote(n)); const cle = (n) => A.norm(A.base(n.chemin));
     G.camp.notesFil = G.camp.notesFil.filter((x) => !notes.some((n) => cle(n) === cle(x))).concat(notes);
   }
   const suivi = (x) => (G.camp.fil[x.s] || {})[x.cle] || {}; // une faction n'a que son horloge
@@ -1798,6 +1933,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <p class="petit">${quand ? 'Séance du ' + esc(quand) + '. ' : ''}Arrêt : scène ${esc(sc.num)}.</p>
         ${g ? `<button class="cue" data-a="prec-generique">${I.note}<span>Générique · ${esc(g.titre || 'morceau')}</span></button>` : ''}
         <button class="btn or prec-suite" data-a="prec-fermer">${apresBilan ? '‹ Retour au bilan' : `<span>${et.prec.retour === 'combat' ? 'Reprendre le combat' : 'Reprendre la scène ' + esc(sc.num)}<small>${esc(sc.titre)}</small></span>`}</button>
+        ${rappelFort()}
         ${rappelBlessures()}
         <button class="btn" data-a="prec-recit">${edite ? '‹ Revenir aux points' : recit ? 'Changer le récit' : 'Ajouter un récit à lire'}</button>
       </div>
@@ -1853,7 +1989,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const titre = `<div class="lbl">${esc(f.type || 'fiche')}${f.statut ? ' · ' + esc(f.statut) : ''}</div>
         <h2 class="${clsMort(f.id)}">${esc(f.nom)}</h2>`;
       corps = `${po ? `<div class="fiche-tete"><button class="portrait" data-a="image" data-k="${esc(po.cle)}" data-fiche="1" aria-label="Agrandir le portrait"><img src="${G.images[po.cle].mini}" alt="" decoding="sync" draggable="false"></button><div>${titre}</div></div>` : titre}
-        ${estPerso(f) ? choixEtat(f.nom, f) : ''}
+        ${estPerso(f) ? choixEtat(f.nom, f) + boutonFort(f) : ''}
         ${f.accroche ? `<p class="accroche">${inl(f.accroche)}</p>` : ''}
         ${f.cles.map((k) => `<div class="cle ${k.secret ? 'secret' : ''}"><div class="lbl">${esc(k.label)}</div><div>${inl(k.valeur)}</div></div>`).join('')}
         ${stats.length ? `<div class="cle"><div class="lbl">Combat</div><div>${esc(stats.join(' '))}</div></div>` : ''}
@@ -2174,8 +2310,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const lect = $('#lecteur');
     if (G.ecran !== 'seance' || !G.ep) {
       app.className = '';
-      app.innerHTML = G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1></div>${pageCampagne()}</div>` : G.ecran === 'idees' ? pageIdees() : rendreAccueil();
-      montrerOnglet(); app.querySelectorAll('[data-garde]').forEach((el) => { if (pos[el.dataset.garde] != null && !nouveau) el.scrollTop = pos[el.dataset.garde]; });
+      app.innerHTML = G.ecran === 'campagne' && G.ui.camp.onglet === 'fort' ? `<div class="accueil page-fort">${pageFort()}</div>` : G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1></div>${pageCampagne()}</div>` : G.ecran === 'idees' ? pageIdees() : rendreAccueil();
+      montrerOnglet(); montrerChantier(); app.querySelectorAll('[data-garde]').forEach((el) => { if (pos[el.dataset.garde] != null && !nouveau) el.scrollTop = pos[el.dataset.garde]; });
       lect.classList.toggle('cache-accueil', !lect.classList.contains('actif'));
       lect.style.bottom = '12px';
       return;
@@ -2205,7 +2341,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const cur = app.querySelector('.sc.encours');
     if (cur && nouveau) cur.scrollIntoView({ block: 'nearest' });
     if (focus === 'requete') { const i = $('#cherche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
-    surlignerSommaire(); montrerOnglet(); brancherVues(); poserSchema();
+    surlignerSommaire(); montrerOnglet(); montrerChantier(); brancherVues(); poserSchema();
   }
   // Ce qui arrive tout seul (images, retour d'Internet) attend la fin de la frappe : redessiner effacerait la note en cours.
   let calme = null;
@@ -2429,7 +2565,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       G.ui.camp.supprB = null; G.ui.camp.ouvert = false; faireCampagne(() => { G.camp.blessures = G.camp.blessures.filter((x) => x !== b); if (b.s !== 'fin') noterBlessure(b, null); });
     },
     'bl-temps': (el) => faireCampagne(() => passerTemps(+el.dataset.v)),
-    'fil-onglet': (el) => { G.ui.camp.onglet = el.dataset.v; G.ui.camp.ouvert = false; rendre(); },
+    'fil-onglet': (el) => { G.ui.camp.onglet = el.dataset.v; G.ui.camp.ouvert = false; if (el.dataset.v === 'fort') { allerFort(); if (G.ecran === 'seance') sauver(); } rendre(); },
+    fo: (el) => toucherFort(el.dataset.k, el.dataset.v, el.dataset.n),
+    'fort-voir': () => { if (G.ecran === 'seance') faire(() => allerFort(), { hist: false }); else { allerFort(); rendre(); } },
     'fil-choisir': (el) => { G.ui.camp.sel[el.dataset.s] = el.dataset.k; G.ui.camp.ouvert = true; rendre(); },
     'fil-liste': () => { G.ui.camp.ouvert = false; rendre(); },
     'fil-voir': (el) => { const { s, k } = el.dataset; const u = G.ui.camp; u.onglet = s; u.sel[s] = k; u.ouvert = true; faire((et) => { et.panneau = 'campagne'; et.fiche = null; et.cote = null; }, { hist: false }); },
@@ -2743,6 +2881,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp);
       if (vide !== !G.camp.saisie.main.nom) { const p = el.selectionStart; rendre(); const n = document.getElementById(el.id); n.focus(); n.setSelectionRange(p, p); }
     }
+    if (el.dataset && el.dataset.a === 'fo-question') { G.camp.fort.q = el.value; if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp); }
+    if (el.dataset && el.dataset.a === 'fo-texte') { const x = G.ui.fort[el.dataset.k]; x[el.dataset.c] = el.value; const b = $('[data-fo-ok]'); if (b) b.disabled = !x.nom.trim(); }
     if (el.dataset && el.dataset.a === 'idee-texte') { G.camp.idee = el.value; G.ui.carnet.dite = false; $('[data-a="idee-garder"]').disabled = !el.value.trim(); sauver(); }
     if (el.dataset && el.dataset.a === 'cle-coffre') G.ui.coffre.cle = el.value;
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
