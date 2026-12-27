@@ -14,7 +14,7 @@
   const W = window.Blessures; const Fo = window.Fort;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.26.0';
+  const VERSION = '1.27.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -72,8 +72,7 @@
     try { ep = A.episode(p); } catch (e) { G.message = { type: 'alerte', texte: 'Ce paquet n\'a pas pu être lu : ' + e.message }; rendre(); return; }
     G.paquet = p; G.ep = ep; G.repetition = !!rep; G.hist = [];
     let et = rep ? null : lireJ(K.etat(id), null);
-    if (!et || !ep.scenes.some((s) => s.id === et.scene)) et = Object.assign(etatNeuf(ep), et && !ep.scenes.some((s) => s.id === et.scene) ? {} : {});
-    et = Object.assign(etatNeuf(ep), et);
+    et = recaler(Object.assign(etatNeuf(ep), et), ep);
     if (!et.pj || !et.pj.length) et.pj = ep.pj.slice();
     G.etat = et;
     ouvrirCampagne(id, rep);
@@ -86,29 +85,36 @@
     S.preparer(B.combat.map(([id]) => id)).catch(() => {}); // les bruits de combat partent sans attendre
     rendre(true);
   }
+  // L'épisode a pu changer depuis la dernière fois : si la scène en cours n'existe plus, on reprend à la première pas encore jouée.
+  // Le journal et le reste de la partie ne bougent pas.
+  function recaler(et, ep) {
+    const la = (id) => ep.scenes.some((s) => s.id === id);
+    if (!la(et.scene)) et.scene = (ep.scenes.find((s) => !et.jouees.includes(s.id)) || ep.scenes[0] || { id: null }).id;
+    return et;
+  }
+  // L'épisode ouvert a été réécrit dans le coffre : son nouveau texte prend la place de l'ancien, sans quitter la séance.
+  function rafraichirEpisode() {
+    const p = lireJ(K.paquet(G.ep.id), null); if (!p || JSON.stringify(p) === JSON.stringify(G.paquet)) return false;
+    let ep; try { ep = A.episode(p); } catch (e) { return false; }
+    if (!ep.scenes.length) return false;
+    const d = A.changements(G.paquet.notes, p.notes); const l = d.modifiees.concat(d.nouvelles, d.retirees);
+    G.paquet = p; G.ep = ep; if (G.ui.schema) Object.assign(G.ui.schema, { lu: Schema.lire(ep), sel: null, carte: null }); recaler(G.etat, ep);
+    G.misAJour = { t: Date.now(), texte: 'Épisode mis à jour' + (l.length === 1 ? ' · ' + l[0] : l.length ? ' · ' + l.length + ' notes' : '') };
+    setTimeout(() => { if (G.ecran === 'seance') majPastille(); }, MONTRE + 100);
+    return true;
+  }
+  const MONTRE = 20000;
   function enregistrerPaquet(p) {
     p.id = p.id || A.norm(p.episode || 'episode').replace(/\W+/g, '-');
     const ancien = lireJ(K.paquet(p.id), null);
     if (!p.images && ancien) p.images = ancien.images;
     const ep = A.episode(p);
-    ep.diff = ancien ? changements(ancien.notes, p.notes) : null;
+    const entree = A.entree(p, ep, ancien); ep.diff = entree.diff;
     if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
     const l = listePaquets().filter((x) => x.id !== p.id);
-    l.unshift({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now(), depuis: Co.nom() || undefined, diff: ep.diff });
+    l.unshift(Object.assign(entree, { depuis: Co.nom() || undefined }));
     ecrireJ(K.liste, l); lireFil();
     return ep;
-  }
-  // Ce qui change entre deux imports du même épisode, note par note.
-  function changements(avant, apres) {
-    const parNom = (l) => new Map(l.map((n) => [A.norm(A.base(n.chemin)), n]));
-    const texte = (n) => n.texte.replace(/\r\n/g, '\n').trim();
-    const noms = (l) => l.map((n) => A.base(n.chemin)).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
-    const a = parNom(avant); const b = parNom(apres);
-    return {
-      modifiees: noms([...b].filter(([k, n]) => a.has(k) && texte(a.get(k)) !== texte(n)).map(([, n]) => n)),
-      nouvelles: noms([...b].filter(([k]) => !a.has(k)).map(([, n]) => n)),
-      retirees: noms([...a].filter(([k]) => !b.has(k)).map(([, n]) => n)),
-    };
   }
   const SORTES = [['modifiees', 'modifiée'], ['nouvelles', 'nouvelle'], ['retirees', 'retirée']];
   const resumeDiff = (d) => SORTES.filter(([k]) => d[k].length).map(([k, mot], i) => d[k].length + (i ? ' ' : d[k].length > 1 ? ' notes ' : ' note ') + mot + (d[k].length > 1 ? 's' : '')).join(', ');
@@ -613,7 +619,9 @@
     return l(`Coffre injoignable : ${raison({ code: e.raison })} ${Co.enCopie() ? 'La copie de la séance reste ici, puis s\'effacera une fois envoyée.' : Co.enAttente() ? 'N\'éteins pas l\'appli : ce que tu viens de faire n\'est pas encore envoyé.' : ''}`, true) + (/^(cle|droits|absent)$/.test(e.raison) ? '<button class="btn or plein" style="margin-top:10px" data-a="vers-coffre">Donner une nouvelle clé</button>' : '');
   }
   // En haut de la scène : rien quand tout va bien.
+  const majPastille = () => { const z = $('[data-pastille]'); if (z) z.innerHTML = pastilleCoffre(); };
   function pastilleCoffre() {
+    if (G.misAJour && Date.now() - G.misAJour.t < MONTRE) return `<span class="pastille-coffre maj" role="status">${esc(G.misAJour.texte)}</span>`;
     if (!Co.actif || G.repetition) return '';
     if (Co.lecture) return `<button class="pastille-coffre" data-a="continuer-ici">Lecture seule : joué sur ${esc(Co.lecture)} · Continuer ici</button>`;
     if (Co.etat.ok) return '';
@@ -666,10 +674,10 @@
   }
   Co.surChangement((e) => {
     if (G.ecran === 'seance' && G.ep) {
-      if (e.recu) lireFil();
+      if (e.recu) { lireFil(); if (rafraichirEpisode()) rendreCalme(); }
       if (Co.etat.ok && !Co.enAttente()) G.envoyees = G.etat.journal.length;
       if (Co.etat.ok && G.imagesAttendues && !Co.etat.envoi) { G.imagesAttendues = false; chargerImages(); }
-      const z = $('[data-pastille]'); if (z) z.innerHTML = pastilleCoffre();
+      majPastille();
     } else if (['campagne', 'idees'].includes(G.ecran) && e.perdu) { G.ecran = 'accueil'; G.message = { type: 'alerte', texte: 'La campagne a été reprise sur ' + e.perdu + '.' }; quitter(); } else if (G.ecran === 'accueil') {
       if (G.message && G.message.fin && G.message.type === 'alerte' && !Co.enCopie()) G.message = { type: 'ok', fin: true, texte: 'Tout est rangé dans ton coffre. La copie de cet appareil est effacée.' };
       else if (!e.recu) { const z = $('[data-coffre]'); if (z) z.innerHTML = ligneCoffre(); return; }

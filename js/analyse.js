@@ -798,5 +798,20 @@
     return out;
   };
 
+  // Ce qui change entre deux versions du même épisode, note par note.
+  A.changements = function (avant, apres) {
+    const parNom = (l) => new Map(l.map((n) => [norm(base(n.chemin)), n]));
+    const texte = (n) => n.texte.replace(/\r\n/g, '\n').trim();
+    const noms = (l) => l.map((n) => base(n.chemin)).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    const a = parNom(avant); const b = parNom(apres);
+    return {
+      modifiees: noms([...b].filter(([k, n]) => a.has(k) && texte(a.get(k)) !== texte(n)).map(([, n]) => n)),
+      nouvelles: noms([...b].filter(([k]) => !a.has(k)).map(([, n]) => n)),
+      retirees: noms([...a].filter(([k]) => !b.has(k)).map(([, n]) => n)),
+    };
+  };
+  // La ligne d'un épisode dans la liste de l'accueil.
+  A.entree = (p, ep, ancien, depuis) => ({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now(), depuis, diff: ancien ? A.changements(ancien.notes, p.notes) : null });
+
   if (typeof module !== 'undefined' && module.exports) module.exports = A; else racine.Analyse = A;
 })(typeof self !== 'undefined' ? self : this);
