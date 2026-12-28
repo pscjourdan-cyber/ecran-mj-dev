@@ -1,6 +1,6 @@
 // Essai du schéma de l'épisode (carte mentale), avec un épisode inventé, et un vrai si PAQUET=…
 // Usage : SORTIE=/dossier/captures [PAQUET=/chemin/episode.json] node tests/schema.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const A = require('../js/analyse.js');

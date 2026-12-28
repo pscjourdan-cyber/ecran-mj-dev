@@ -1,6 +1,6 @@
 // Essai des aide-mémoire : colonne « Règles », recherche, bouton du combat, règles des monstres, avec un épisode inventé.
 // Usage : SORTIE=/dossier/captures node tests/regles.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 require('../js/regles.js');

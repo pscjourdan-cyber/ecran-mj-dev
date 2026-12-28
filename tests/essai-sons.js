@@ -1,6 +1,6 @@
 // Essai des sons dans l'appli (tiroir, combat, volumes, Silence, hors ligne), en format tablette et téléphone.
 // Usage : PAQUET=/chemin/vers/paquet.json SORTIE=/dossier/captures node tests/essai-sons.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/?local';

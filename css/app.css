@@ -840,11 +840,14 @@ nav.route { border-right: 0; padding-right: 16px; background: var(--entrelacs-co
 /* Bandeau et lecteur */
 footer.bandeau { border-top: 0; padding-top: 14px; background: var(--entrelacs-bande) repeat-x left top, var(--panneau); }
 .outil, .bandeau .silence { border-color: transparent; background: transparent; } .bandeau .outil, .bandeau .silence { height: 68px; } .bandeau .silence { color: #f0a49c; }
+.volet { border: 1px solid var(--or); border-radius: 6px; background: var(--panneau); } .volet button { border-radius: 6px; border-color: var(--trait-net); background: var(--carte); }
+.outils.court { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; overflow: visible; } .outils.court .outil { width: auto; }
+.volet.plus { --c: var(--texte); } .plus .outil { height: 72px; font-size: 16px; gap: 3px; } .plus svg { width: 26px; height: 26px; } .plus .outil[aria-pressed="true"] { border: 2px solid var(--or); background: var(--or-fond); color: var(--or-clair); }
 #lecteur { background: var(--panneau); } #lecteur .vide b { font-family: var(--corps); font-size: 18px; } #lecteur .vide span { font-size: 16px; }
 
 @media (min-width: 1000px) { .reprendre { height: 560px; } .morceau-en-cours span { font-size: 16px; } }
 @media (max-width: 999px) {
-  :root { --bandeau: 160px; } footer.bandeau { padding-top: 18px; } .outil { font-size: 14px; }
+  :root { --bandeau: 160px; } footer.bandeau { padding-top: 18px; } .outil, .bandeau .silence { font-size: 14px; }
   .accueil .camp-tete h1 { font-size: 36px; }
   .scene-titre h1 { font-size: 30px; flex: 1; } .scene-titre .tete-ligne { margin-left: 0; width: 100%; }
   .b-lire:not(.pj) p:first-of-type::first-letter { font-size: 48px; line-height: 58px; }

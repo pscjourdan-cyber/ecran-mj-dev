@@ -1,6 +1,6 @@
 // Essai de la mémoire de campagne : ce qui passe d'un épisode à l'autre, avec deux épisodes inventés.
 // Usage : SORTIE=/dossier/captures node tests/campagne.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/?local';

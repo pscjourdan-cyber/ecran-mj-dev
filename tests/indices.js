@@ -1,6 +1,6 @@
 // Essai des indices, du but et des présents, avec un épisode inventé (aucun contenu de campagne).
 // Usage : SORTIE=/dossier/captures node tests/indices.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const A = require('../js/analyse.js');

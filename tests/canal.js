@@ -1,6 +1,6 @@
 // Essai du site stable à côté du site de dev, sur la même adresse : les données et les copies hors ligne ne se mélangent pas.
 // Usage : node tests/canal.js   (l'essai sert lui-même les deux sites, côte à côte)
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
 const { execFileSync } = require('child_process');
 let echecs = 0;

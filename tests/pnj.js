@@ -1,5 +1,5 @@
 // Essai du générateur de PNJ, tablette et téléphone. Usage : PAQUET=/chemin/paquet.json SORTIE=/dossier node tests/pnj.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/?local';

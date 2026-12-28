@@ -1,7 +1,7 @@
 // Essai de la sauvegarde, de la recherche dans le texte, de la fiche dégagée et des changements à la réimportation, avec un épisode inventé.
 // Usage : SORTIE=/dossier/captures [PAQUET=/chemin/vers/paquet.json] node tests/confort.js [url]
 // Avec PAQUET (privé, jamais dans le dépôt), la sauvegarde et la recherche sont aussi essayées sur un épisode réel.
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/?local';

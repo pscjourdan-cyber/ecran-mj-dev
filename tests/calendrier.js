@@ -1,6 +1,6 @@
 // Essai du calendrier : règles, date, temps qui passe, échéances, fêtes, journaux de tous les épisodes, recherche. Campagne inventée.
 // Usage : SORTIE=/dossier/captures node tests/calendrier.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const C = require('../js/calendrier.js');

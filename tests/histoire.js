@@ -1,6 +1,6 @@
 // Essai de l'histoire des PJ : notes, mots reconnus, repères dans le texte, « Joué », Fin de séance, Réputation. Groupe et épisode inventés.
 // Usage : SORTIE=/dossier/captures [PAQUET=/chemin/paquet.json] node tests/histoire.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const H = require('../js/histoire.js');

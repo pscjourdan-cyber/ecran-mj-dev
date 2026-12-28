@@ -54,6 +54,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 - `tests/histoire.js` : histoire des PJ (lecture des notes, mots reconnus, repères, « Joué », Fin de séance, Réputation), en quatre tailles d'écran (groupe et épisode inventés, et réel si `PAQUET=…`).
 - `tests/carnet.js` : « Étoffer » et envoi de ce qui est né en séance, en quatre tailles d'écran à la fois (épisode inventé, et réel si `PAQUET=…`).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).
+- `tests/navigateur.js` : ouvre le navigateur des essais ; sur téléphone, les outils rangés derrière « Plus » y sont atteints tout seuls.
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
 - `test/` : la page de test v0 (musique et dossier).

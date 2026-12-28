@@ -1,6 +1,6 @@
 // Essai de « Improviser », onglets Lieu et Trésor : réserve, note de trésors, garder, recherche, bilan, reprise. Épisode et table inventés.
 // Usage : SORTIE=/dossier/captures node tests/lieux.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const L = require('../js/lieux.js');

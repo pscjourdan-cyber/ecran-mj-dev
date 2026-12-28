@@ -1,7 +1,7 @@
 // Essai des liens [[Nom]] placés dans chaque sorte de bloc : le cadre doit garder tout son texte (épisode inventé).
 // Usage : SORTIE=/dossier/captures [PAQUET=/chemin/vers/paquet.json] node tests/liens.js [url]
 // Avec PAQUET (privé, jamais dans le dépôt), toutes les scènes et les fiches d'un épisode réel sont aussi vérifiées.
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const A = require('../js/analyse.js');

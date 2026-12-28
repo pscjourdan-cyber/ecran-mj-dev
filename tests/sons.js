@@ -1,6 +1,6 @@
 // Essai des sons, en format tablette et téléphone. Usage : SORTIE=/dossier node tests/sons.js [url du site]
 // YouTube n'est pas testé ici : le mélange avec la musique se vérifie sur la tablette.
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const URL_SITE = process.argv[2] || 'http://127.0.0.1:8080/';
