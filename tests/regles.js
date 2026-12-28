@@ -36,15 +36,15 @@ async function essai(nom, vue) {
   const photo = (q) => p.screenshot({ path: path.join(SORTIE, nom + '-ru-' + q + '.png') });
   const texte = (s) => p.textContent(s);
   const bouton = (t) => p.locator('.ru > button', { hasText: t }).first();
-  // Rien sous le lecteur, coupé ou trop petit pour le doigt
+  // Rien sous le bandeau, coupé ou trop petit pour le doigt
   const place = async (quoi) => {
     const r = await p.evaluate(() => {
-      const l = document.querySelector('#lecteur').getBoundingClientRect(); const mal = [];
+      const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const mal = [];
       document.querySelectorAll('aside.fiche button, aside.fiche input, .cb-tete button').forEach((e) => {
         const q = e.getBoundingClientRect(); if (!q.width) return;
         const d = e.closest('.defile'); const z = d ? d.getBoundingClientRect() : { top: 0, bottom: 1e4 };
         const h = Math.max(q.top, z.top); const bas = Math.min(q.bottom, z.bottom); const t = (e.textContent.trim() || e.tagName).slice(0, 30);
-        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('lecteur : ' + t);
+        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('bandeau : ' + t);
         if (q.height < 44 || q.width < 44) mal.push('petit : ' + t);
         if (q.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 1) mal.push('dépasse : ' + t);
       });
@@ -52,7 +52,7 @@ async function essai(nom, vue) {
       document.querySelectorAll('aside.fiche .defile').forEach((e) => { if (e.scrollWidth > e.clientWidth + 1) mal.push('défile de côté'); });
       return mal;
     });
-    dire(!r.length, quoi + ' : rien sous le lecteur, coupé ou trop petit ' + r.join(' | '));
+    dire(!r.length, quoi + ' : rien sous le bandeau, coupé ou trop petit ' + r.join(' | '));
   };
   await p.goto(URL_APPLI);
   await p.setInputFiles('input[data-a="importer"]', { name: 'e.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(paquet)) });

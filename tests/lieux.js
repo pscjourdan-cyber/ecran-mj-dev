@@ -37,9 +37,9 @@ async function essai(nom, vue) {
   const photo = (q) => p.screenshot({ path: path.join(SORTIE, 'lieux-' + nom + '-' + q + '.png') });
   const carte = () => p.$eval('.im-carte', (x) => [x.querySelector('h2').textContent, ...[...x.querySelectorAll('.im-ligne span')].map((y) => y.textContent)]);
   const onglet = (v) => p.click(`[data-a="impro"][data-v="${v}"]`); const bouton = '.outil[data-p="pnj"]';
-  // Rien sous le lecteur, la carte entière se lit sans défiler, les textes tiennent dans leurs boutons
+  // Rien sous le bandeau, la carte entière se lit sans défiler, les textes tiennent dans leurs boutons
   const tient = () => p.evaluate(() => {
-    const r = document.querySelector('#lecteur').getBoundingClientRect(); const c = document.querySelector('.fiche-corps').getBoundingClientRect(); const k = document.querySelector('.im-carte').getBoundingClientRect();
+    const r = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const c = document.querySelector('.fiche-corps').getBoundingClientRect(); const k = document.querySelector('.im-carte').getBoundingClientRect();
     const dessous = [...document.querySelectorAll('.fiche-corps, .im-pied .btn')].filter((e) => { const q = e.getBoundingClientRect(); return q.right > r.left + 1 && q.bottom > r.top + 1; }).length;
     const coupe = [...document.querySelectorAll('aside.fiche button')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height < 40).map((e) => e.textContent.trim());
     return { dessous, coupe, depasse: Math.max(0, Math.round(k.bottom - c.bottom)) };
@@ -51,7 +51,7 @@ async function essai(nom, vue) {
   let pire = 0; const mauvais = new Set();
   for (const [ty] of L.TYPES) {
     await p.click(`[data-a="lieu-type"][data-v="${ty}"]`); const noms = [];
-    for (let i = 0; i < 25; i++) { await p.evaluate(() => document.querySelector('[data-a="lieu-autre"]').click()); noms.push((await carte())[0]); const q = await tient(); pire = Math.max(pire, q.depasse); if (q.dessous) mauvais.add('sous le lecteur'); q.coupe.forEach((x) => mauvais.add(x)); }
+    for (let i = 0; i < 25; i++) { await p.evaluate(() => document.querySelector('[data-a="lieu-autre"]').click()); noms.push((await carte())[0]); const q = await tient(); pire = Math.max(pire, q.depasse); if (q.dessous) mauvais.add('sous le bandeau'); q.coupe.forEach((x) => mauvais.add(x)); }
     ok(noms.every((x, i) => L.RESERVE[ty].nom.includes(x) && !noms.slice(Math.max(0, i - 5), i).includes(x)), ty + ' : 25 lieux, aucun nom répété de près');
   }
   // Le pire cas : les textes qui prennent le plus de lignes, tous ensemble
@@ -59,7 +59,7 @@ async function essai(nom, vue) {
     await p.evaluate((r) => [...document.querySelectorAll('.im-carte .im-ligne span')].forEach((e, i) => { let h = 0; let t = ''; r[i].forEach((x) => { e.textContent = x; if (e.offsetHeight > h) { h = e.offsetHeight; t = x; } }); e.textContent = t; }), ['voit', 'qui', 'cloche'].map((k) => L.RESERVE[ty][k]));
     pire = Math.max(pire, (await tient()).depasse);
   }
-  ok(!mauvais.size && pire <= 0, 'cent lieux et le pire cas : tout se lit, rien sous le lecteur' + (mauvais.size ? ' : ' + [...mauvais].join(' | ') : '') + ' (dépasse de ' + pire + ' px)');
+  ok(!mauvais.size && pire <= 0, 'cent lieux et le pire cas : tout se lit, rien sous le bandeau' + (mauvais.size ? ' : ' + [...mauvais].join(' | ') : '') + ' (dépasse de ' + pire + ' px)');
 
   // Garder un lieu : journal, recherche, liste, modification, scène suivante, réouverture
   await p.click('[data-a="lieu-garder"]'); await p.click('[data-a="lieu-change"][data-k="qui"]'); const g = await carte(); const type = 'ruine';
@@ -83,7 +83,7 @@ async function essai(nom, vue) {
   const j = await p.evaluate(() => window.__ecran.etat.journal.map((l) => l.k + ' ' + l.t)); ok(j.some((l) => l.startsWith('Trésor Scène 1 · ' + tr) && /Très collant/.test(l)) && j.some((l) => l.startsWith('Lieu Scène 1 · ' + g[0]) && l.includes(g[2])), 'journal : lieu et trésor');
   await p.click('.outil[data-p="journal"]'); await p.click('.panneau [data-p="experience"]'); await p.click('.panneau [data-p="bilan"]'); const md = await p.textContent('pre.md'); ok(/### Lieux improvisés/.test(md) && /### Trésors trouvés/.test(md), 'présents dans le bilan');
   await p.click(bouton); await onglet('tresor'); ok((await carte())[0] === tr, 'l\'onglet retrouve sa carte'); await p.click('[data-a="tresor-garder"]'); ok(!(await p.evaluate(() => window.__ecran.etat.journal.some((l) => l.k === 'Trésor'))), 'touché par erreur : la ligne du journal part aussi');
-  await onglet('pnj'); await p.click('[data-a="pnj-garder"]'); const sous = await p.evaluate(() => { const r = document.querySelector('#lecteur').getBoundingClientRect(); const c = document.querySelector('.fiche-corps').getBoundingClientRect(); return c.right > r.left && c.bottom > r.top + 1; }); ok(!sous, 'PNJ : rien sous le lecteur avec les onglets'); await photo('pnj');
+  await onglet('pnj'); await p.click('[data-a="pnj-garder"]'); const sous = await p.evaluate(() => { const r = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const c = document.querySelector('.fiche-corps').getBoundingClientRect(); return c.right > r.left && c.bottom > r.top + 1; }); ok(!sous, 'PNJ : rien sous le bandeau avec les onglets'); await photo('pnj');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !erreurs.length, 'rien ne dépasse, aucune erreur ' + erreurs.join(' | '));
   await b.close();
 }

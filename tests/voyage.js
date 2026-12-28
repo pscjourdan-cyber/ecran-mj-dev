@@ -52,17 +52,17 @@ async function essai(nom, vue) {
   const photo = (q) => p.screenshot({ path: path.join(SORTIE, nom + '-vo-' + q + '.png') });
   const voy = () => p.evaluate(() => window.__ecran.camp.voyage);
   const texte = (s) => p.textContent(s);
-  // Rien sous le lecteur, coupé ou trop petit pour le doigt
+  // Rien sous le bandeau, coupé ou trop petit pour le doigt
   const place = async (quoi) => {
-    const r = await p.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const mal = [];
+    const r = await p.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const mal = [];
       document.querySelectorAll('.panneau.voyage button, .panneau.voyage select, .panneau.voyage input').forEach((e) => { const q = e.getBoundingClientRect(); if (!q.width) return; const d = e.closest('.defile'); const z = d ? d.getBoundingClientRect() : { top: 0, bottom: 1e4 }; const h = Math.max(q.top, z.top); const bas = Math.min(q.bottom, z.bottom); const t = e.textContent.trim().slice(0, 30);
-        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('lecteur : ' + t);
+        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('bandeau : ' + t);
         if (q.height < 44 || q.width < 44) mal.push('petit : ' + t + ' ' + Math.round(q.width) + '×' + Math.round(q.height));
         if (q.right > innerWidth + 1) mal.push('dehors : ' + t);
         if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 1) mal.push('texte coupé : ' + t); });
       document.querySelectorAll('.panneau.voyage .defile').forEach((e) => { if (e.scrollWidth > e.clientWidth + 1) mal.push('défile de côté'); });
       return mal; });
-    dire(!r.length, quoi + ' : rien sous le lecteur, coupé ou trop petit ' + r.join(' | '));
+    dire(!r.length, quoi + ' : rien sous le bandeau, coupé ou trop petit ' + r.join(' | '));
   };
   const pj = async (n) => { if (!large && await p.isVisible('.vo-cote')) await p.click('[data-a="vo-fermer"]'); await p.click(`.vo-pj[data-n="${n}"]`); };
   const fermer = async () => { if (!large && await p.isVisible('.vo-cote')) await p.click('[data-a="vo-fermer"]'); };
@@ -104,7 +104,7 @@ async function essai(nom, vue) {
   await pj('Brune'); await p.click('[data-a="vo-page"][data-v="1"]'); await p.click('.vo-res [data-k="no"][data-v="6"]'); await p.click('.vo-etats [data-v="Glacé"]');
   dire(/Ne récupère plus de Force ni d'Esprit/.test(await texte('.vo-cote')), 'un état rappelle son effet'); await place('réserves'); await photo('reserves');
   await p.click('.vo-etats [data-v="Affamé"]');
-  const lus = await p.evaluate(() => { const c = document.querySelector('.vo-cote').getBoundingClientRect(); const l = document.querySelector('#lecteur').getBoundingClientRect(); return [...document.querySelectorAll('.vo-effets .vo-note')].filter((e) => { const q = e.getBoundingClientRect(); return q.top >= c.top && q.bottom <= c.bottom + 1 && !(q.right > l.left && q.bottom > l.top); }).length; });
+  const lus = await p.evaluate(() => { const c = document.querySelector('.vo-cote').getBoundingClientRect(); const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); return [...document.querySelectorAll('.vo-effets .vo-note')].filter((e) => { const q = e.getBoundingClientRect(); return q.top >= c.top && q.bottom <= c.bottom + 1 && !(q.right > l.left && q.bottom > l.top); }).length; });
   dire(lus === 2, 'deux états : les deux effets se lisent sans défiler (' + lus + ')'); await place('deux états'); await photo('deux-etats');
   await p.click('.vo-etats [data-v="Affamé"]');
   await fermer(); dire(/Nourriture d6 · Eau d12 Glacé/.test((await texte('.vo-pj[data-n="Brune"]')).replace(/\s+/g, ' ')), 'réserves et état dans le tableau');

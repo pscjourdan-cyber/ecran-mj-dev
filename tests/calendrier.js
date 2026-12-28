@@ -36,11 +36,11 @@ async function essai(nom, vue) {
   const texte = (q) => p.textContent(q); const act = (a, q) => p.click(`[data-a="${a}"]${q || ''}`);
   const place = async (quoi) => {
     const mal = await p.evaluate(() => {
-      const l = document.querySelector('#lecteur').getBoundingClientRect(); const c = document.querySelector('.cal-cote'); const bas = c && innerWidth >= 1000 ? c.getBoundingClientRect().bottom : Infinity;
+      const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const c = document.querySelector('.cal-cote'); const bas = c && innerWidth >= 1000 ? c.getBoundingClientRect().bottom : Infinity;
       return [...document.querySelectorAll('.cal button, .cal-cherche input, .cal-notes button, .camp-tete button, .cal-bande')].map((e) => [e, e.getBoundingClientRect()])
         .filter(([, q]) => q.height < 44 || q.right > innerWidth + 1 || (l.width && innerWidth >= 1000 && document.querySelector('.seance') && q.right > l.left && Math.min(q.bottom, bas) > l.top && q.top < Math.min(l.bottom, bas))).map(([e, q]) => e.textContent.trim() + ' ' + Math.round(q.width) + '×' + Math.round(q.height));
     });
-    dire(!mal.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), quoi + ' : rien ne dépasse ni ne passe sous le lecteur ' + mal.join(' | '));
+    dire(!mal.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), quoi + ' : rien ne dépasse ni ne passe sous le bandeau ' + mal.join(' | '));
   };
   const importer = async (e) => { await p.setInputFiles('input[data-a="importer"]', { name: 'e.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(e)) }); await p.waitForSelector('.reprendre'); };
   const accueil = async () => { if (!large) await p.click('.outil[data-p="route"]'); await p.click('nav.route [data-a="accueil"]'); await p.waitForSelector('.accueil'); };

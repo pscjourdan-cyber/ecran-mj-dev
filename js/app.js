@@ -14,7 +14,7 @@
   const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux; const Cal = window.Calendrier;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.32.0';
+  const VERSION = '1.33.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -502,8 +502,6 @@
 
   // ---------- Icônes ----------
   const I = {
-    jouer: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
-    pause: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
     sons: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 14v-4M8 17V7M12 21V3M16 17V7M20 14v-4"/></svg>',
     silence: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
     note: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
@@ -547,13 +545,11 @@
     musiques: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
     journal: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>',
     bilan: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
-    ambiance: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4c5 2 11 2 16 0v8c0 5-4 8-8 9-4-1-8-4-8-9z"/><path d="M8 10c1-1 2-1 3 0M13 10c1-1 2-1 3 0M8.500 14.500c2 2 5 2 7 0"/></svg>',
     calme: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
     tension: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>',
     combatamb: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l10 10M14 14l2 2M15 18l3-3M20 4L10 14M10 14l-2 2M9 18l-3-3"/></svg>',
     mystere: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     taverne: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h10v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M15 9h2a3 3 0 0 1 0 6h-2"/></svg>',
-    prevu: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
   };
 
   // ---------- Rendu : accueil ----------
@@ -814,9 +810,9 @@
         const cur = G.musique.courant;
         const items = b.items.map((x, k) => {
           if (x.action === 'note') return `<span class="moment">Musique : ${inl(b.texte || '')}</span>`;
-          const actif = cur && x.video && cur.video === x.video && G.musique.statut === 'lecture';
+          const actif = cur && x.video && cur.video === x.video && G.musique.statut === 'ailleurs';
           const lib = x.action === 'silence' ? 'Silence' : x.action === 'continuer' ? (x.titre ? 'Continuer · ' + esc(x.titre) : 'Garder · ' + esc((ctx.sc && ctx.sc.prevu && ctx.sc.prevu.titre) || 'la musique en cours')) : esc(x.titre || 'morceau');
-          return `${x.moment ? `<span class="moment">${esc(x.moment)}</span>` : ''}<button class="cue ${x.action === 'silence' ? 'silence' : ''} ${actif ? 'joue' : ''}" title="${x.action === 'silence' ? 'Silence en fondu' : 'Lancer la musique'}" data-a="cue" data-k="${esc(cle)}" data-i="${k}">${x.action === 'silence' ? I.silence : I.note}<span>${lib}${actif ? ' · en lecture' : ''}</span></button>`;
+          return `${x.moment ? `<span class="moment">${esc(x.moment)}</span>` : ''}<button class="cue ${x.action === 'silence' ? 'silence' : ''} ${actif ? 'joue' : ''}" title="${x.action === 'silence' ? 'Silence' : 'Ouvrir dans YouTube'}" data-a="cue" data-k="${esc(cle)}" data-i="${k}">${x.action === 'silence' ? I.silence : I.note}<span>${lib}${actif ? ' · dans YouTube' : ''}</span></button>`;
         }).join('');
         return `<div class="b-musique">${items}</div>`;
       }
@@ -865,7 +861,7 @@
   }
   const infoImage = (cle) => autour(cle).find((x) => x.cle === cle);
   const vue = (cle, ou) => `<div class="visu" data-vue="${ou}" data-k="${esc(cle)}"><img src="${G.images[cle].src}" alt="${esc(infoImage(cle).titre)}" draggable="false"></div>`;
-  // En grand : tout l'écran sauf le bandeau et le lecteur. Rien de la route ni du texte ne dépasse : l'écran peut se montrer aux joueurs.
+  // En grand : tout l'écran sauf le bandeau. Rien de la route ni du texte ne dépasse : l'écran peut se montrer aux joueurs.
   function rendreGrand() {
     const cle = G.ui.image;
     if (!cle || !G.images[cle]) return '';
@@ -884,17 +880,14 @@
   function brancherVue(vu) {
     const cle = vu.dataset.k; const im = G.images[cle]; const img = vu.firstElementChild; const r = im.l / im.h;
     const W = vu.clientWidth; const H = vu.clientHeight;
-    const grand = vu.dataset.vue === 'grand';
-    const lecteur = $('#lecteur').getBoundingClientRect(); const cadre = vu.getBoundingClientRect();
-    const res = grand && lecteur.left < cadre.right && lecteur.top < cadre.bottom ? cadre.right - lecteur.left + 4 : 0; // place du lecteur
-    const lw = W - res - 16; const lh = H - 16; const w0 = Math.min(lw, lh * r); const cx = (W - res) / 2; const cy = H / 2;
+    const lw = W - 16; const lh = H - 16; const w0 = Math.min(lw, lh * r); const cx = W / 2; const cy = H / 2;
     const MAX = 6;
     const e = vues[vu.dataset.vue + cle] = vues[vu.dataset.vue + cle] || { s: 1, x: 0, y: 0 }; // x, y : décalage du centre, en part de la largeur de départ
     const poser = () => {
       const w = w0 * e.s; const h = w / r; const mx = Math.max(0, (w - lw) / 2); const my = Math.max(0, (h - lh) / 2);
-      e.x = Math.max(-(mx + (mx ? res : 0)) / w0, Math.min(mx / w0, e.x)); e.y = Math.max(-my / w0, Math.min(my / w0, e.y));
+      e.x = Math.max(-mx / w0, Math.min(mx / w0, e.x)); e.y = Math.max(-my / w0, Math.min(my / w0, e.y));
       img.style.width = w + 'px'; img.style.left = cx + e.x * w0 - w / 2 + 'px'; img.style.top = cy + e.y * w0 - h / 2 + 'px';
-      if (grand) document.querySelectorAll('.gd [data-f]').forEach((b) => { b.disabled = +b.dataset.f > 1 ? e.s >= MAX : e.s <= 1; });
+      if (vu.dataset.vue === 'grand') document.querySelectorAll('.gd [data-f]').forEach((b) => { b.disabled = +b.dataset.f > 1 ? e.s >= MAX : e.s <= 1; });
     };
     const vers = (f, px, py) => { const s = Math.max(1, Math.min(MAX, e.s * f)); const q = s / e.s; const dx = (px - cx) / w0; const dy = (py - cy) / w0; e.x = dx + (e.x - dx) * q; e.y = dy + (e.y - dy) * q; e.s = s; poser(); };
     vu.zoomer = (f) => { if (f) vers(f, cx, cy); else { e.s = 1; e.x = e.y = 0; poser(); } };
@@ -1122,7 +1115,7 @@
   function panneauRencontre(retour) {
     return retour + `<h2>Rencontre aléatoire</h2><p>Cet épisode n'a pas de table de rencontres, ni de table de terrain.</p><p class="petit">Pour en avoir : une note « Rencontres par terrain » avec un titre par terrain, et dessous un tableau (D66, Rencontre, À lire, Pour toi, Combat). Range-la dans ton coffre et réimporte l'épisode.</p><div class="encadre">${choixAdversaires('combat-creer')}</div>`;
   }
-  // Toute la table à l'écran, puis la rencontre touchée à sa place, au-dessus du lecteur YouTube.
+  // Toute la table à l'écran, puis la rencontre touchée à sa place.
   function ecranRencontre() {
     const r = G.etat.rencontre; const { ep, terrain } = tablesRencontre(); const t = tableRencontre();
     const l = t && r.choix != null ? t.lignes[r.choix] : null;
@@ -1172,7 +1165,7 @@
     return l;
   }
 
-  // ---------- Voyage : à gauche le groupe et « Quart suivant », à droite le PJ choisi, au-dessus du lecteur YouTube ----------
+  // ---------- Voyage : à gauche le groupe et « Quart suivant », à droite le PJ choisi ----------
   // L'état vit dans la campagne : le jour, le Quart et les réserves passent d'un épisode à l'autre.
   function faireVoyage(fn) { faire((et) => { const v = G.camp.voyage; V.completer(v, et.pj); fn(v, et.pj); }); }
   const cleIncident = (v, n) => 'voyage:' + v.jour + ':' + v.q + ':' + n;
@@ -1251,18 +1244,22 @@
   }
 
   const AMB5 = [['calme', 'Calme', '#8fc0e0', 'calme'], ['tension', 'Tension', '#e8b84a', 'tension'], ['combat', 'Combat', '#ee7b6c', 'combatamb'], ['mystere', 'Mystère', '#b9a0ec', 'mystere'], ['taverne', 'Taverne', '#e0a066', 'taverne']];
+  // Une playlist YouTube par ambiance, réglée une fois pour toute la campagne : camp.playlists[ambiance] = le lien collé.
+  function maPlaylist(cle) { const t = (G.camp.playlists || {})[cle]; const video = A.idYoutube(t || ''); const liste = A.idListe(t || ''); return video || liste ? { video: video || undefined, liste: liste || undefined, amb: cle } : null; }
+  const etatPlaylist = (cle) => { const t = (G.camp.playlists || {})[cle]; const m = maPlaylist(cle); return !t ? '' : !m ? 'Ce lien ne vient pas de YouTube.' : !m.liste ? 'Une seule vidéo, pas une playlist.' : m.video ? 'Prête.' : 'Prête. YouTube s\'ouvrira sur la playlist, à lancer d\'un toucher.'; };
   function panneauMusiques(retour) {
     const cur = G.musique.courant || {};
     const prevus = [];
     G.ep.scenes.forEach((s) => s.blocs.forEach(function f(b) { if (b.t === 'musique') b.items.forEach((x) => { if (x.video && !prevus.some((p) => p.video === x.video)) prevus.push(Object.assign({ scene: s.num }, x)); }); if (b.blocs) b.blocs.forEach(f); }));
+    const morceau = (m, sous) => `<button class="morceau" data-a="jouer" data-v="${esc(m.video)}" data-t="${esc(m.titre)}" data-d="${m.debut || 0}" aria-pressed="${cur.video === m.video}"><b>${esc(m.titre)}</b><span>${sous}</span></button>`;
     const res = G.ep.reserve.map((r) => `<h3>${esc(r.nom)}</h3>
-      <div class="morceaux">${r.pioche ? `<button class="morceau" data-a="jouer-pioche" data-cle="${esc(r.cle)}" aria-pressed="${cur.liste === r.pioche.liste}"><b>Pioche · ${esc(r.pioche.titre)}</b><span>Playlist entière, à la suite</span></button>` : ''}
-      ${r.morceaux.map((m) => `<button class="morceau" data-a="jouer" data-v="${esc(m.video)}" data-t="${esc(m.titre)}" data-d="${m.debut || 0}" aria-pressed="${cur.video === m.video}"><b>${esc(m.titre)}</b><span>${esc(m.pour || '')}</span></button>`).join('')}</div>`).join('');
-    return retour + `<h2>Musiques</h2>
-      <p class="petit">${navigator.onLine === false ? 'Pas d\'Internet : la musique est indisponible, le reste de l\'appli marche.' : 'Un toucher lance le morceau, avec un fondu court. Il continue au changement de scène.'}</p>
-      <h3>Prévus dans l'épisode</h3><div class="morceaux">${prevus.map((m) => `<button class="morceau" data-a="jouer" data-v="${esc(m.video)}" data-t="${esc(m.titre)}" data-d="${m.debut || 0}" aria-pressed="${cur.video === m.video}"><b>${esc(m.titre)}</b><span>Scène ${m.scene}${m.moment ? ' · ' + esc(m.moment) : ''}</span></button>`).join('')}</div>
-      ${res || '<p class="petit">Pas de réserve dans ce paquet (elle vient du récapitulatif musical de l\'épisode).</p>'}
-      <h3>Un autre lien YouTube</h3><div class="ajout"><input class="champ" style="flex:1" data-a="lien-yt" placeholder="Colle un lien youtube.com ou youtu.be" aria-label="Lien YouTube"><button class="btn or" data-a="jouer-lien">Lancer</button></div>`;
+      <div class="morceaux">${r.pioche ? `<button class="morceau" data-a="jouer-pioche" data-cle="${esc(r.cle)}" aria-pressed="${cur.liste === r.pioche.liste}"><b>Pioche · ${esc(r.pioche.titre)}</b><span>Playlist entière</span></button>` : ''}
+      ${r.morceaux.map((m) => morceau(m, esc(m.pour || ''))).join('')}</div>`).join('');
+    return retour + `<h2>Mes playlists</h2>
+      <p class="petit">Une playlist YouTube par ambiance, pour tous les épisodes. Dans YouTube, ouvre la première vidéo de la playlist, copie son lien et colle-le ici.</p>
+      <div class="playlists">${AMB5.map(([cle, lib, c, ic]) => `<label style="--c:${c}">${I[ic]}<b>${lib}</b><input class="champ" data-a="playlist" data-cle="${cle}" value="${esc((G.camp.playlists || {})[cle] || '')}" placeholder="Colle le lien ici" inputmode="url" autocomplete="off" aria-label="Playlist ${lib}"><small data-pl="${cle}">${esc(etatPlaylist(cle))}</small></label>`).join('')}</div>
+      ${prevus.length ? `<h3>Prévus dans l'épisode</h3><div class="morceaux">${prevus.map((m) => morceau(m, 'Scène ' + m.scene + (m.moment ? ' · ' + esc(m.moment) : ''))).join('')}</div>` : ''}
+      ${res}`;
   }
 
   function panneauJournal(retour) {
@@ -2283,7 +2280,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       <div class="pnj-actions"><button class="btn or" data-a="pnj-autre">Un autre</button>${garde ? `<button class="btn vert" data-a="pnj-garder" aria-pressed="true">Gardé ✓</button>` : `<button class="btn" data-a="pnj-garder">Garder</button>`}<button class="btn" data-a="pnj-avant" aria-label="Revenir au précédent" ${p.avant ? '' : 'disabled'}>↶</button></div>
       ${garde ? `<input class="champ" style="margin-top:8px" data-a="pnj-qui" value="${esc(garde.qui || '')}" placeholder="Qui est-ce ? (facultatif)" aria-label="Qui est ${esc(c.nom)}" enterkeyhint="done">${choixEtat(garde.nom)}` : ''}`;
   }
-  // ---------- « Improviser » : trois onglets dans la colonne, PNJ, lieu, trésor (js/lieux.js). Un autre, Garder et Fermer sont à gauche du lecteur. ----------
+  // ---------- « Improviser » : trois onglets dans la colonne, PNJ, lieu, trésor (js/lieux.js). Un autre, Garder et Fermer sont dessous. ----------
   const improDe = (et) => et.impro || 'pnj';
   const nomType = (t) => Li.TYPES.find((x) => x[0] === t)[1];
   const choixIm = (liste, a, v, nom, cls) => `<div class="ru-onglets ${cls || ''}" role="group" aria-label="${nom}">${liste.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
@@ -2467,45 +2464,39 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   }
 
   // ---------- Bandeau du bas ----------
-  // Téléphone tenu debout : les dix outils ne tiennent pas sur une rangée ; quatre restent en bas, « Plus » ouvre les six autres.
+  // Téléphone tenu debout : les huit outils ne tiennent pas sur une rangée ; quatre restent en bas, « Plus » ouvre les quatre autres.
   const bandeauCourt = () => window.innerWidth < 720;
   const COURT = ['route', 'persos', 'chercher', 'combat'];
   const outilActif = () => { const et = G.etat; return et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : ['experience', 'bilan', 'campagne', 'calendrier'].includes(et.panneau) ? 'journal' : et.panneau; };
   const boutonOutil = ([id, lib, cls]) => `<button class="outil ${cls || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : outilActif() === id}">${I[id]}<span>${lib}</span></button>`;
-  function boutonAmbiance() {
-    const cur = G.musique.courant; const amb = AMB5.find(([cle]) => cur && cur.amb === cle);
-    return `<button class="outil amb" style="--c:${amb ? amb[2] : '#ece4d6'}" data-a="volet" aria-expanded="${G.ui.volet === true}" aria-label="Ambiances${amb ? ', en cours : ' + amb[1] : ''}">${I[amb ? amb[3] : 'ambiance']}<span>Ambiance</span></button>`;
-  }
-  const ROUTE = ['route', 'Route', 'tel']; const MUSIQUES = ['musiques', 'Musiques'];
+  const ROUTE = ['route', 'Route', 'tel'];
+  const plusActif = () => [].concat(...FAMILLES).some(([id]) => !COURT.includes(id) && id === outilActif());
   function rendreOutils() {
-    if (!bandeauCourt()) return `<div class="outils" role="group" aria-label="Outils">${boutonOutil(ROUTE)}${boutonAmbiance()}${boutonOutil(MUSIQUES)}${FAMILLES.map((l) => '<div class="vsep"></div>' + l.map(boutonOutil).join('')).join('')}</div>`;
-    const actif = [MUSIQUES].concat(...FAMILLES).some(([id]) => !COURT.includes(id) && id === outilActif());
-    return `<div class="outils court" role="group" aria-label="Outils">${[ROUTE].concat(...FAMILLES).filter(([id]) => COURT.includes(id)).map(boutonOutil).join('')}<button class="outil" data-a="plus" aria-expanded="${G.ui.volet === 'plus'}" aria-pressed="${actif || !!G.ui.volet}" aria-label="Plus d'outils">${I.autres}<span>Plus</span></button></div>`;
+    if (!bandeauCourt()) return `<div class="outils" role="group" aria-label="Outils">${boutonOutil(ROUTE)}${FAMILLES.map((l) => l.map(boutonOutil).join('')).join('<div class="vsep"></div>')}</div>`;
+    return `<div class="outils court" role="group" aria-label="Outils">${[ROUTE].concat(...FAMILLES).filter(([id]) => COURT.includes(id)).map(boutonOutil).join('')}<button class="outil" data-a="plus" aria-expanded="${G.ui.volet === 'plus'}" aria-pressed="${plusActif() || G.ui.volet === 'plus'}" aria-label="Plus d'outils">${I.autres}<span>Plus</span></button></div>`;
   }
   function rendreBandeau() {
-    const mu = G.musique; const cur = mu.courant;
-    const lecture = mu.statut === 'lecture' || mu.statut === 'chargement';
-    const statuts = { arret: 'Touche lecture pour démarrer', chargement: 'Chargement…', lecture: 'En lecture', pause: 'En pause', silence: 'Silence', horsligne: 'Pas d\'Internet : musique indisponible', bloque: 'Touche lecture pour lancer le son', erreur: 'Erreur' };
-    const sc = scene();
-    const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
-    const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
-    const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
+    const mu = G.musique; const cur = mu.courant; const sc = scene(); const amb = cur && AMB5.find(([cle]) => cur.amb === cle);
+    const regle = AMB5.some(([cle]) => maPlaylist(cle)); const muet = mu.statut === 'silence';
+    const [titre, sous] = !cur ? (sc.prevu ? ['Prévu : ' + sc.prevu.titre, navigator.onLine === false ? 'Pas d\'Internet' : 'À lancer dans le texte'] : ['Musique', regle ? 'Choisis une ambiance' : 'Régler mes playlists'])
+      : [amb ? amb[1] : cur.titre || 'Morceau', navigator.onLine === false ? 'Pas d\'Internet' : muet ? 'Silence demandé' : mu.statut === 'ailleurs' ? (amb ? 'Ma playlist, dans YouTube' : 'Dans YouTube') : 'Dernière musique'];
+    const couleur = navigator.onLine === false ? '#f2c48d' : muet ? '#f0a49c' : amb ? amb[2] : '#d8b865';
     const nbSons = Object.keys(estAmbiance).filter(S.enCours).length;
     return `<button class="outil b-sons" data-a="tiroir" aria-pressed="${G.ui.tiroir}" aria-label="Sons${nbSons ? ', ' + nbSons + ' en cours' : ''}">${I.sons}<span>Sons</span>${nbSons ? `<i class="nb">${nbSons}</i>` : ''}</button>
-      <button class="lecture" data-a="lecture" aria-label="${lecture ? 'Pause' : 'Lecture'}">${lecture ? I.pause : I.jouer}</button>
-      <button class="silence" data-a="silence" aria-label="Silence (fondu)">${I.silence}<span>Silence</span></button>
-      ${rendreSonsEnCours()}<div class="morceau-en-cours" aria-live="polite"><b>${esc(cur ? cur.titre || 'Morceau' : (sc.prevu ? 'Prévu : ' + sc.prevu.titre : 'Aucune musique'))}</b><span style="color:${couleur}">${esc(txtStatut)}</span></div>
+      <button class="lecture" ${amb && !muet ? `style="--c:${amb[2]}"` : ''} data-a="volet" aria-expanded="${G.ui.volet === true}" aria-label="Musique${amb ? ', dernière ambiance : ' + amb[1] : ''}">${I[amb && !muet ? amb[3] : 'musiques']}</button>
+      <button class="silence" data-a="silence" aria-label="Silence">${I.silence}<span>Silence</span></button>
+      ${rendreSonsEnCours()}<button class="morceau-en-cours" data-a="outil" data-p="musiques" aria-pressed="${outilActif() === 'musiques'}" aria-label="${esc(titre + ', ' + sous)}. Ouvrir mes playlists"><b>${esc(titre)}</b><span style="color:${couleur}">${esc(sous)}</span></button>
       ${rendreOutils()}`;
   }
   // Après le son, les outils rangés par famille : personnages, action, suivi.
   const FAMILLES = [[['persos', 'Persos'], ['chercher', 'Chercher'], ['pnj', 'Improviser']], [['combat', 'Combat'], ['rencontre', 'Rencontre'], ['voyage', 'Voyage']], [['journal', 'Journal']]];
-  // Le volet des ambiances s'ouvre au-dessus du bandeau, sans jamais recouvrir le lecteur YouTube.
+  // Le volet des ambiances s'ouvre au-dessus du bandeau.
   function rendreVolet() {
     if (!G.ui.volet) return '';
-    if (G.ui.volet === 'plus') return `<div class="volet plus" role="group" aria-label="Autres outils">${boutonAmbiance()}${[MUSIQUES].concat(...FAMILLES).filter(([id]) => !COURT.includes(id)).map(boutonOutil).join('')}</div>`;
-    const cur = G.musique.courant; const prevu = scene().prevu;
-    return `<div class="volet" role="group" aria-label="Ambiances">${AMB5.map(([cle, lib, c, ic]) => `<button style="--c:${c}" data-a="ambiance" data-cle="${cle}" aria-pressed="${!!cur && cur.amb === cle}" ${G.ep.reserve.some((x) => x.cle === cle) ? '' : 'disabled'}>${I[ic]}<span>${lib}</span></button>`).join('')}
-      <button style="--c:#ece4d6" data-a="prevu" aria-label="Revenir au morceau prévu" ${prevu ? '' : 'disabled'}>${I.prevu}<span>Prévu</span></button></div>`;
+    if (G.ui.volet === 'plus') return `<div class="volet plus" role="group" aria-label="Autres outils">${[].concat(...FAMILLES).filter(([id]) => !COURT.includes(id)).map(boutonOutil).join('')}</div>`;
+    const cur = G.musique.courant;
+    return `<div class="volet" role="group" aria-label="Ambiances">${AMB5.map(([cle, lib, c, ic]) => { const pret = !!maPlaylist(cle); return `<button class="${pret ? '' : 'vide'}" style="--c:${c}" data-a="ambiance" data-cle="${cle}" aria-pressed="${!!cur && cur.amb === cle && G.musique.statut === 'ailleurs'}" ${pret ? '' : `aria-label="${lib}, playlist à régler"`}>${I[ic]}<span>${lib}</span></button>`; }).join('')}
+      <button style="--c:#ece4d6" data-a="youtube" aria-label="Ouvrir YouTube">${I.musiques}<span>YouTube</span></button></div>`;
   }
   function ouvrirVolet(oui) { G.ui.volet = oui; majBandeau(); }
 
@@ -2516,17 +2507,12 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     app.querySelectorAll('[data-garde]').forEach((el) => { pos[el.dataset.garde] = el.scrollTop; });
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.a : null;
     document.body.classList.toggle('sur-accueil', G.ecran !== 'seance');
-    const lect = $('#lecteur');
     if (G.ecran !== 'seance' || !G.ep) {
       app.className = '';
       app.innerHTML = G.ecran === 'campagne' && G.ui.camp.onglet === 'fort' ? `<div class="accueil page-fort">${pageFort()}</div>` : G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1>${ongletsAccueil()}</div>${pageAccueilCampagne()}</div>` : G.ecran === 'idees' ? pageIdees() : rendreAccueil();
       montrerOnglet(); montrerChantier(); app.querySelectorAll('[data-garde]').forEach((el) => { if (pos[el.dataset.garde] != null && !nouveau) el.scrollTop = pos[el.dataset.garde]; });
-      lect.classList.toggle('cache-accueil', !lect.classList.contains('actif'));
-      lect.style.bottom = '12px';
       return;
     }
-    lect.classList.remove('cache-accueil');
-    lect.style.bottom = '';
     const et = G.etat;
     if (et.cote === 'image' && !et.fiche && G.imagesLues && !G.images[et.image]) et.cote = null;
     const aside = !!(et.fiche || (et.cote && (et.cote !== 'image' || G.images[et.image])));
@@ -2579,27 +2565,25 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   // ---------- Musique ----------
   function jouerMorceau(m) { M.jouer(m); }
   function jouerAmbiance(cle) {
-    const r = G.ep.reserve.find((x) => x.cle === cle);
-    if (!r) return;
-    if (r.pioche) M.jouer({ liste: r.pioche.liste, titre: 'Pioche · ' + r.pioche.titre, amb: cle });
-    else if (r.morceaux.length) M.jouerFile(r.morceaux.map((m) => ({ video: m.video, titre: m.titre, debut: m.debut, amb: cle, boucle: false })));
+    const m = maPlaylist(cle);
+    if (m) { M.jouer(m); return; }
+    faire((et) => { et.panneau = 'musiques'; if (window.innerWidth < 1000) { et.fiche = null; et.cote = null; } }, { hist: false });
+    const i = $(`[data-a="playlist"][data-cle="${cle}"]`); if (i) i.focus();
   }
-  M.surChangement((e) => {
-    // Une playlist « Pioche » qui ne marche pas : on enchaîne les morceaux de réserve de la même ambiance.
-    if (e.erreurCode && e.courant && e.courant.liste && e.courant.amb && G.ep) {
-      const r = G.ep.reserve.find((x) => x.cle === e.courant.amb);
-      if (r && r.morceaux.length) { M.jouerFile(r.morceaux.map((m) => ({ video: m.video, titre: m.titre + ' (réserve)', debut: m.debut, amb: r.cle, boucle: false }))); return; }
-    }
-    const avant = G.musique.statut;
-    G.musique = e;
-    if (G.ecran === 'seance') { majBandeau(); if (avant !== e.statut) majCues(); }
-  });
+  function jouerPioche(cle) { const r = G.ep.reserve.find((x) => x.cle === cle); if (r && r.pioche) M.jouer({ liste: r.pioche.liste, titre: 'Pioche · ' + r.pioche.titre }); }
+  // La playlist se garde pendant la frappe, sans redessiner. Une répétition la garde aussi : c'est un réglage, pas du jeu.
+  function garderPlaylist(cle, t) {
+    const poser = (c) => { c.playlists = Object.assign({}, c.playlists, { [cle]: t.trim() }); if (!t.trim()) delete c.playlists[cle]; };
+    poser(G.camp); if (G.repetition) { const c = lireCampagne(); poser(c); ecrireJ(K.campagne, c); } sauver();
+    $(`[data-pl="${cle}"]`).textContent = etatPlaylist(cle); majBandeau();
+  }
+  M.surChangement((e) => { G.musique = e; if (G.ecran === 'seance') { majBandeau(); majCues(); } });
   function majCues() {
-    // Met à jour l'état « en lecture » des boutons de musique sans redessiner la scène
-    document.querySelectorAll('.cue').forEach((b) => {
+    // Met à jour l'état « dans YouTube » des boutons de musique sans redessiner la scène
+    document.querySelectorAll('.cue[data-k]').forEach((b) => {
       const item = trouverCue(b.dataset.k, +b.dataset.i);
       const cur = G.musique.courant;
-      const actif = item && cur && item.video && cur.video === item.video && G.musique.statut === 'lecture';
+      const actif = item && cur && item.video && cur.video === item.video && G.musique.statut === 'ailleurs';
       b.classList.toggle('joue', !!actif);
     });
   }
@@ -2712,7 +2696,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     jouee: () => faire((et) => { const sc = scene(); if (et.jouees.includes(sc.id)) { et.jouees = et.jouees.filter((x) => x !== sc.id); et.journal = et.journal.filter((l) => !(l.k === 'Scène jouée' && l.t.startsWith('Scène ' + sc.num + ' '))); } else { et.jouees.push(sc.id); noter('Scène jouée', 'Scène ' + sc.num + ' · ' + sc.titre); } }),
     debut: () => { faire((et) => { et.debut = Date.now(); et.debutScene = Date.now(); et.offset = 0; et.jouesAvantDebut = et.jouees.slice(); et.ecranAllume = true; noter('Début', 'Début de séance'); }); M.ecranAllume(true); },
     plus10: () => faire((et) => { et.offset += 10; }),
-    annuler: () => { const h = G.hist.pop(); if (!h) return; [G.etat, G.camp] = JSON.parse(h); sauver(); rendre(); },
+    annuler: () => { const h = G.hist.pop(); if (!h) return; const { playlists } = G.camp; [G.etat, G.camp] = JSON.parse(h); if (playlists) G.camp.playlists = playlists; sauver(); rendre(); },
     nuit: () => faire((et) => { et.nuit = !et.nuit; }, { hist: false }),
     veille: () => { faire((et) => { et.ecranAllume = !et.ecranAllume; }, { hist: false }); M.ecranAllume(G.etat.ecranAllume); },
     zoom: (el) => faire((et) => { et.zoom = Math.max(0, Math.min(3, (et.zoom || 0) + +el.dataset.d)); }, { hist: false }),
@@ -2826,10 +2810,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const x = trouverCue(el.dataset.k, +el.dataset.i);
       if (!x) return;
       if (x.action === 'silence') M.silence();
-      else if (x.action === 'continuer') { const p = x.video ? { video: x.video, titre: x.titre, debut: x.debut } : scene().prevu; if (p && p.liste && !p.video) jouerMorceau(p); else M.continuer(p || null); }
+      else if (x.action === 'continuer') M.continuer(x.video ? { video: x.video, titre: x.titre, debut: x.debut } : scene().prevu);
       else jouerMorceau({ video: x.video, liste: x.liste, titre: x.titre, debut: x.debut });
     },
-    lecture: () => { const sc = scene(); if (!M.courant() && sc.prevu) jouerMorceau(sc.prevu); else M.basculer(); },
     silence: () => { M.silence(); S.toutArreter(); },
     tiroir: () => { G.ui.tiroir = !G.ui.tiroir; G.ui.voirRoute = false; rendre(); },
     'onglet-sons': (el) => { G.ui.onglet = el.dataset.o; rendre(); },
@@ -2837,11 +2820,10 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     son: (el, ev) => { if (!el.closest('.coups') || ev.detail === 0) lancerSon(el); },
     volet: () => ouvrirVolet(G.ui.volet !== true),
     plus: () => ouvrirVolet(G.ui.volet ? false : 'plus'),
-    prevu: () => { ouvrirVolet(false); const p = scene().prevu; if (p) jouerMorceau(p); },
     ambiance: (el) => { ouvrirVolet(false); jouerAmbiance(el.dataset.cle); },
-    'jouer-pioche': (el) => jouerAmbiance(el.dataset.cle),
+    youtube: () => { ouvrirVolet(false); M.ouvrir(); },
+    'jouer-pioche': (el) => jouerPioche(el.dataset.cle),
     jouer: (el) => jouerMorceau({ video: el.dataset.v, titre: el.dataset.t, debut: +el.dataset.d || 0 }),
-    'jouer-lien': () => { const v = ($('[data-a="lien-yt"]') || {}).value || ''; const id = A.idYoutube(v); const li = A.idListe(v); if (id) jouerMorceau({ video: id, titre: 'Lien collé' }); else if (li) jouerMorceau({ liste: li, titre: 'Playlist collée' }); },
     outil: (el) => {
       const p = el.dataset.p; G.ui.volet = false;
       if (p === 'route') { G.ui.voirRoute = !G.ui.voirRoute; G.ui.tiroir = false; rendre(); return; }
@@ -3102,8 +3084,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   // Délégation des événements
   document.addEventListener('click', (ev) => {
     if (G.ui.volet && !ev.target.closest('.volet, [data-a="volet"], [data-a="plus"]')) { // le bandeau n'est pas redessiné : le geste en cours doit garder son bouton
-      G.ui.volet = false; const v = $('.volet'); if (v) v.remove(); const b = $('.bandeau [data-a="volet"], .bandeau [data-a="plus"]');
-      if (b) { b.setAttribute('aria-expanded', 'false'); if (b.dataset.a === 'plus') b.setAttribute('aria-pressed', String(!COURT.includes(outilActif()) && [MUSIQUES].concat(...FAMILLES).some(([id]) => id === outilActif()))); }
+      G.ui.volet = false; const v = $('.volet'); if (v) v.remove(); document.querySelectorAll('.bandeau [aria-expanded]').forEach((b) => { b.setAttribute('aria-expanded', 'false'); if (b.dataset.a === 'plus') b.setAttribute('aria-pressed', String(plusActif())); });
     }
     const el = ev.target.closest('[data-a]');
     if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'file')) return;
@@ -3151,6 +3132,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (el.dataset && el.dataset.a === 'fo-question') { G.camp.fort.q = el.value; if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp); }
     if (el.dataset && el.dataset.a === 'fo-texte') { const x = G.ui.fort[el.dataset.k]; x[el.dataset.c] = el.value; const b = $('[data-fo-ok]'); if (b) b.disabled = !x.nom.trim(); }
     if (el.dataset && el.dataset.a === 'idee-texte') { G.camp.idee = el.value; G.ui.carnet.dite = false; $('[data-a="idee-garder"]').disabled = !el.value.trim(); sauver(); }
+    if (el.dataset && el.dataset.a === 'playlist') garderPlaylist(el.dataset.cle, el.value);
     if (el.dataset && el.dataset.a === 'cle-coffre') G.ui.coffre.cle = el.value;
     if (el.dataset && el.dataset.a === 'recit') { G.etat.recits[G.etat.prec.seance] = el.value; sauver(); }
     if (el.dataset && el.dataset.a === 'requete-regle') { G.ui.regles.q = el.value; $('[data-regles]').innerHTML = listeRegles(); document.querySelectorAll('.ru-sections .btn').forEach((b) => b.setAttribute('aria-pressed', !el.value && b.dataset.v === G.ui.regles.sec)); }
@@ -3171,7 +3153,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (a === 'camp-texte' || a === 'camp-fin') ACT['camp-' + G.ui.camp.ajout]();
     if (a === 'marque-libre') ACT['marque-ok'](ev.target);
     if (a === 'pj-nom') ACT['pj-ajouter']();
-    if (a === 'lien-yt') ACT['jouer-lien']();
+    if (a === 'playlist') ev.target.blur();
   });
   // Défilement : on garde la position de lecture de chaque scène
   let minuterieDefil = null;
@@ -3192,7 +3174,6 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   setInterval(() => { if (G.ecran === 'seance' && G.etat && G.etat.debut) { const r = $('nav.route'); if (r) { const p = r.querySelector('[data-garde]'); const y = p ? p.scrollTop : 0; r.innerHTML = rendreRoute(); const q = r.querySelector('[data-garde]'); if (q) q.scrollTop = y; } } }, 30000);
 
   // ---------- Démarrage ----------
-  M.init($('#lecteur'));
   B.ambiance.concat(B.bruit).forEach(([groupe, l]) => l.forEach(([id, , n]) => S.declarer(id, { boucle: !!estAmbiance[id], sources: B.fichiers(id, n) })));
   Object.entries(lireJ(K.volumes, {})).forEach(([g, v]) => S.volume(g, v));
   S.surChangement(majSons);

@@ -56,8 +56,8 @@ async function essai(nom, vue) {
   ok(/essentiel/.test(c[0].src) && c[0].no === 'Indice : de la boue rouge sur la trappe. / Secours : Odile reconnaît la boue de la cave.', 'l\'indice essentiel d\'abord, avec son secours : ' + c[0].no);
   ok(c[1].no === 'Veut : revoir son fils / Levier : la lanterne' && !/scié/.test(JSON.stringify(c)), 'ce que veut le personnage, mot pour mot, sans ce qu\'il cache');
   ok(/rendre la cloche/.test(c[2].no), 'la promesse gardée par la campagne');
-  const geo = await pg.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const f = document.querySelector('.fiche-corps'); const q = f.getBoundingClientRect(); return { haut: f.scrollHeight + '/' + f.clientHeight, gene: q.right > l.left && q.bottom > l.top + 1, large: document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.relance *')].every((e) => e.getBoundingClientRect().right <= innerWidth) }; });
-  ok(!geo.gene && geo.large, 'rien sous le lecteur, rien ne dépasse (hauteur ' + geo.haut + ')');
+  const geo = await pg.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const f = document.querySelector('.fiche-corps'); const q = f.getBoundingClientRect(); return { haut: f.scrollHeight + '/' + f.clientHeight, gene: q.right > l.left && q.bottom > l.top + 1, large: document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.relance *')].every((e) => e.getBoundingClientRect().right <= innerWidth) }; });
+  ok(!geo.gene && geo.large, 'rien sous le bandeau, rien ne dépasse (hauteur ' + geo.haut + ')');
   await pg.screenshot({ path: path.join(SORTIE, 'relance-' + nom + '.png') });
   const vus = [new Set(), new Set()];
   for (let i = 0; i < 6; i++) { await pg.click('[data-a="cale-autre"][data-j="0"]'); await pg.click('[data-a="cale-autre"][data-j="1"]'); const d = await cartes(); vus[0].add(d[0].no); vus[1].add(d[1].src); if (d[2].am !== c[2].am) ok(false, 'la promesse ne devait pas changer'); }

@@ -8,7 +8,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 ## Ce qu'il y a
 - `index.html`, `css/`, `js/`, `sw.js`, `manifest.webmanifest` : l'appli (version 1).
   - `js/analyse.js` lit les notes Obsidian selon les conventions du MJ (citations = à lire, `[[Nom]] : « … »` = réplique, `### Si : …` = branche, `**MUSIQUE** : …`, `**COMBAT** : n × [[Fiche]]`, `**Ensuite** →`, 🔒, `## MJ seulement`, tables `Attaques (d6)`).
-  - `js/musique.js` isole tout ce qui touche à YouTube (lecteur visible 200 × 200, fondus, reprise, boucle, Silence, écran allumé).
+  - `js/musique.js` isole tout ce qui touche à YouTube : ouvre la playlist de l'ambiance dans l'application YouTube, à côté ; Silence ; écran allumé.
   - `js/sons.js` joue les bruits et les ambiances (Web Audio), `js/banques.js` en donne la liste. Fichiers dans `sons/`, sources et licences dans `sons/SOURCES.txt`.
   - `js/experience.js` : les dix questions d'expérience de fin de séance et ce que le journal en sait, sans affichage.
   - `js/fil.js` lit le fil de la campagne dans les notes (`type: légende`, `type: artefact`, `**Prochain geste** : …`, `**Visages** : …`, `**Signe** : …`), sans affichage.
@@ -58,6 +58,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
 - `tests/essai-precedemment.js` : essai du « Précédemment » (séances séparées, cadenas, récit collé), avec le même paquet.
 - `test/` : la page de test v0 (musique et dossier).
+- `test/lecteur-youtube.js` : l'ancien lecteur intégré, gardé pour `test/sons.html`.
 - `test/musique.html` : essai de la musique ouverte dans YouTube, à côté de l'appli (départ, bruits, silence).
 - `polices/` : Uncial Antiqua (grands titres), Alegreya, Alegreya Sans (licence SIL OFL, fichiers `OFL-*.txt`), pour marcher hors ligne.
 

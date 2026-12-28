@@ -77,10 +77,10 @@ async function essai(nom, vue) {
   await chercher(p, 'boite'); await p.click('[data-resultats] .perso');
   v = await vise(); ok(v && v.visible && /Elle boite/.test(v.t), 'passage d\'une fiche : elle s\'ouvre au bon endroit');
 
-  // Fiche dégagée : ni le texte ni « Fermer » ne passent sous le lecteur, dans les quatre usages de la colonne
-  const libre = () => p.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const s = (q) => document.querySelector(q).getBoundingClientRect(); const c = s('.fiche-corps'); const f = s('.fiche-pied .btn'); return c.bottom <= l.top && f.right <= l.left && f.width >= 90 && c.height > 200; });
-  ok(await libre(), 'fiche : rien sous le lecteur'); await photo(p, 'fiche-degagee');
-  for (const q of ['pnj', 'persos', 'chercher']) { await p.click('button.outil[data-p="' + q + '"]'); ok(await libre(), q + ' : rien sous le lecteur'); await photo(p, 'colonne-' + q); }
+  // Fiche dégagée : ni le texte ni « Fermer » ne passent sous le bandeau, dans les quatre usages de la colonne
+  const libre = () => p.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const s = (q) => document.querySelector(q).getBoundingClientRect(); const c = s('.fiche-corps'); const f = s('.fiche-pied .btn'); return c.bottom <= l.top && f.bottom <= l.top && f.width >= 90 && c.height > 200; });
+  ok(await libre(), 'fiche : rien sous le bandeau'); await photo(p, 'fiche-degagee');
+  for (const q of ['pnj', 'persos', 'chercher']) { await p.click('button.outil[data-p="' + q + '"]'); ok(await libre(), q + ' : rien sous le bandeau'); await photo(p, 'colonne-' + q); }
   await p.click('.fiche-pied [data-a="fermer-fiche"]');
   ok(!(await p.$('aside.fiche')), '« Fermer » ferme la colonne');
 

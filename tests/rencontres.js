@@ -44,17 +44,17 @@ async function essai(nom, vue) {
   const texte = async (s) => (await p.textContent(s)).replace(/\s+/g, ' ');
   const etat = () => p.evaluate(() => ({ camp: window.__ecran.camp.rencontres, j: window.__ecran.etat.journal.filter((l) => l.k === 'Rencontre').map((l) => l.t), combat: window.__ecran.etat.combat }));
   const place = async (quoi) => {
-    const r = await p.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const mal = [];
+    const r = await p.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const mal = [];
       document.querySelectorAll('.panneau.rencontre button, .panneau.rencontre select, .re-garde, .re-aide p').forEach((e) => { const q = e.getBoundingClientRect(); if (!q.width) return; let h = q.top; let bas = q.bottom; for (let d = e.parentElement; d && !d.matches('.panneau'); d = d.parentElement) if (/auto|scroll/.test(getComputedStyle(d).overflowY)) { const z = d.getBoundingClientRect(); h = Math.max(h, z.top); bas = Math.min(bas, z.bottom); }
         const t = e.textContent.trim().slice(0, 30);
-        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('lecteur : ' + t);
+        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('bandeau : ' + t);
         if (e.matches('button, select') && (q.height < 44 || q.width < 44)) mal.push('petit : ' + t);
         if (q.right > innerWidth + 1) mal.push('dehors : ' + t);
         if (e.matches('button') && e.scrollWidth > e.clientWidth + 1) mal.push('texte coupé : ' + t); });
       const g = document.querySelector('.re-garde'); if (g && g.scrollHeight > g.clientHeight + 2) mal.push('la garde défile');
       document.querySelectorAll('.panneau.rencontre .defile').forEach((e) => { if (e.scrollWidth > e.clientWidth + 1) mal.push('défile de côté'); });
       return mal; });
-    dire(!r.length, quoi + ' : rien sous le lecteur, coupé ou trop petit ' + r.join(' | '));
+    dire(!r.length, quoi + ' : rien sous le bandeau, coupé ou trop petit ' + r.join(' | '));
   };
   const importer = async (x) => { await p.setInputFiles('input[data-a="importer"]', { name: 'e.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(x)) }); await p.click('.reprendre'); };
   const ligne = (d) => p.click(`.re-ligne:has(.n:text-is("${d}"))`);

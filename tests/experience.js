@@ -43,14 +43,14 @@ async function essai(nom, vue) {
   const photo = (q) => p.screenshot({ path: path.join(SORTIE, nom + '-xp-' + q + '.png') });
   const tot = async () => (await p.$$eval('.xp-n b', (l) => l.map((e) => e.textContent))).join(' ');
   const place = async () => {
-    const r = await p.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const mal = []; const pan = document.querySelector('.panneau');
+    const r = await p.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const mal = []; const pan = document.querySelector('.panneau');
       if (pan.scrollHeight > pan.clientHeight) pan.scrollTop = 1e5;
       pan.querySelectorAll('button').forEach((e) => { const q = e.getBoundingClientRect(); if (!q.width) return; const t = (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 40);
         const d = e.closest('.defile').getBoundingClientRect(); if (q.top >= d.bottom || q.bottom <= d.top) return;
-        if (q.right > l.left && q.left < l.right && q.bottom > l.top + 1 && q.top < l.bottom) mal.push('lecteur : ' + t);
+        if (q.right > l.left && q.left < l.right && q.bottom > l.top + 1 && q.top < l.bottom) mal.push('bandeau : ' + t);
         if (q.height < 44 || q.width < 44) mal.push('petit : ' + t + ' ' + Math.round(q.width) + '×' + Math.round(q.height)); if (q.right > innerWidth + 1) mal.push('dehors : ' + t); if (e.scrollWidth > e.clientWidth + 1) mal.push('coupé : ' + t); });
       pan.scrollTop = 0; return mal; });
-    dire(!r.length, 'rien sous le lecteur, coupé ou trop petit ' + r.join(' | '));
+    dire(!r.length, 'rien sous le bandeau, coupé ou trop petit ' + r.join(' | '));
   };
   await p.goto(URL_APPLI);
   await p.setInputFiles('input[data-a="importer"]', { name: 'e.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(paquet(PJ))) });

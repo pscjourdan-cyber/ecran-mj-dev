@@ -25,15 +25,15 @@ async function essai(nom, vue) {
   const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message));
   const photo = (q) => p.screenshot({ path: path.join(SORTIE, nom + '-cb-' + q + '.png') });
   const etat = () => p.evaluate(() => { const c = window.__ecran.etat.combat; return { round: c.round, tour: (c.lignes.find((l) => l.id === c.tour) || {}).nom, forces: c.lignes.filter((l) => !l.pj).map((l) => l.force), cartes: c.lignes.map((l) => l.carte), prot: c.lignes[4].prot, n: c.lignes.length, morts: window.__ecran.etat.journal.filter((j) => j.k === 'Mort').length }; });
-  // Aucun bouton du combat sous le lecteur, coupé, ou trop petit pour le doigt
+  // Aucun bouton du combat sous le bandeau, coupé, ou trop petit pour le doigt
   const place = async (quoi) => {
-    const r = await p.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const mal = [];
+    const r = await p.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const mal = [];
       document.querySelectorAll('.panneau.combat button').forEach((e) => { const q = e.getBoundingClientRect(); if (!q.width) return; const d = e.closest('.defile'); const z = d ? d.getBoundingClientRect() : { top: 0, bottom: 1e4 }; const h = Math.max(q.top, z.top); const bas = Math.min(q.bottom, z.bottom);
-        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('lecteur : ' + e.textContent);
+        if (bas > h && q.right > l.left && q.left < l.right && bas > l.top + 1 && h < l.bottom) mal.push('bandeau : ' + e.textContent);
         if (q.height < 40 || q.width < 44) mal.push('petit : ' + e.textContent + ' ' + Math.round(q.width) + '×' + Math.round(q.height));
         if (q.right > innerWidth + 1) mal.push('dehors : ' + e.textContent); });
       return mal; });
-    dire(!r.length, quoi + ' : rien sous le lecteur, rien de trop petit ' + r.join(' | '));
+    dire(!r.length, quoi + ' : rien sous le bandeau, rien de trop petit ' + r.join(' | '));
   };
   const ligne = (n) => `.cbt:has(.qui b:text-is("${n}"))`;
   const choisir = (n) => p.click(ligne(n) + ' .qui');
