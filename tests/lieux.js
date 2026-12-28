@@ -54,7 +54,12 @@ async function essai(nom, vue) {
     for (let i = 0; i < 25; i++) { await p.evaluate(() => document.querySelector('[data-a="lieu-autre"]').click()); noms.push((await carte())[0]); const q = await tient(); pire = Math.max(pire, q.depasse); if (q.dessous) mauvais.add('sous le lecteur'); q.coupe.forEach((x) => mauvais.add(x)); }
     ok(noms.every((x, i) => L.RESERVE[ty].nom.includes(x) && !noms.slice(Math.max(0, i - 5), i).includes(x)), ty + ' : 25 lieux, aucun nom répété de près');
   }
-  ok(!mauvais.size && pire <= (vue.height < 700 ? 400 : 0), 'cent lieux : tout se lit, rien sous le lecteur' + (mauvais.size ? ' : ' + [...mauvais].join(' | ') : '') + ' (dépasse de ' + pire + ' px)');
+  // Le pire cas : les textes qui prennent le plus de lignes, tous ensemble
+  for (const [ty] of L.TYPES) {
+    await p.evaluate((r) => [...document.querySelectorAll('.im-carte .im-ligne span')].forEach((e, i) => { let h = 0; let t = ''; r[i].forEach((x) => { e.textContent = x; if (e.offsetHeight > h) { h = e.offsetHeight; t = x; } }); e.textContent = t; }), ['voit', 'qui', 'cloche'].map((k) => L.RESERVE[ty][k]));
+    pire = Math.max(pire, (await tient()).depasse);
+  }
+  ok(!mauvais.size && pire <= 0, 'cent lieux et le pire cas : tout se lit, rien sous le lecteur' + (mauvais.size ? ' : ' + [...mauvais].join(' | ') : '') + ' (dépasse de ' + pire + ' px)');
 
   // Garder un lieu : journal, recherche, liste, modification, scène suivante, réouverture
   await p.click('[data-a="lieu-garder"]'); await p.click('[data-a="lieu-change"][data-k="qui"]'); const g = await carte(); const type = 'ruine';
@@ -72,7 +77,7 @@ async function essai(nom, vue) {
   await importer(paquet([note])); await p.waitForSelector('.message.ok'); await p.click('.reprendre'); await p.click(bouton); await onglet('tresor');
   await p.click('[data-a="tresor-rang"][data-v="simple"]'); ok((await carte())[0] === 'Dent de cuivre', 'la note du MJ remplace la réserve');
   await p.click('[data-a="tresor-ou"]'); await p.click('[data-a="tresor-rang"][data-v="rare"]'); const vus = new Set();
-  for (let i = 0; i < 30 && vus.size < 2; i++) { const c = (await carte())[0]; if (!vus.has(c)) { vus.add(c); const q = await tient(); ok(!q.dessous && !q.coupe.length && (vue.height < 700 || !q.depasse), c + ' : tout se lit'); await photo(c === 'Tas de pièces' ? 'tas' : 'statue'); if (c === 'Tas de pièces') ok((await p.$$('.im-des')).length === 3 && /9 ×/.test(await p.textContent('.im-carte')), 'trois sortes de pièces, neuf dés écrits en chiffre'); else ok(/encombrement 6/.test(await p.textContent('.im-carte')), 'poids en chiffres expliqué'); } await p.click('[data-a="tresor-autre"]'); }
+  for (let i = 0; i < 30 && vus.size < 2; i++) { const c = (await carte())[0]; if (!vus.has(c)) { vus.add(c); const q = await tient(); ok(!q.dessous && !q.coupe.length && !q.depasse, c + ' : tout se lit'); await photo(c === 'Tas de pièces' ? 'tas' : 'statue'); if (c === 'Tas de pièces') ok((await p.$$('.im-des')).length === 3 && /9 ×/.test(await p.textContent('.im-carte')), 'trois sortes de pièces, neuf dés écrits en chiffre'); else ok(/encombrement 6/.test(await p.textContent('.im-carte')), 'poids en chiffres expliqué'); } await p.click('[data-a="tresor-autre"]'); }
   await p.click('[data-a="tresor-etrange"]'); ok(/Très collant−1 en Dextérité/.test((await carte()).join()), 'étrangeté et son effet');
   const tr = (await carte())[0]; await p.click('[data-a="tresor-garder"]');
   const j = await p.evaluate(() => window.__ecran.etat.journal.map((l) => l.k + ' ' + l.t)); ok(j.some((l) => l.startsWith('Trésor Scène 1 · ' + tr) && /Très collant/.test(l)) && j.some((l) => l.startsWith('Lieu Scène 1 · ' + g[0]) && l.includes(g[2])), 'journal : lieu et trésor');

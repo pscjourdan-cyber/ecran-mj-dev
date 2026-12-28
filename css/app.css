@@ -764,9 +764,9 @@ small.mj, .im small.mj { display: flex; align-items: center; gap: 6px; font-size
 }
 
 /* ---------- Improviser un lieu ou un trésor : la carte, puis les actions à gauche du lecteur ---------- */
-.im-types button { min-height: 46px; padding: 0; }
+.fiche-corps .im-types { margin-bottom: 6px; } .im-types button { min-height: 46px; padding: 0; }
 .im-carte { border: 4px double #c39a45; border-radius: 6px; background: #2d2113; padding: 8px 12px 3px; } .im-carte h2 { font-size: 28px; line-height: 1.15; color: var(--or-clair); overflow-wrap: anywhere; }
-.im-ligne { width: 100%; min-height: 46px; display: flex; align-items: flex-start; gap: 11px; text-align: left; background: none; border: 0; border-top: 1px solid var(--trait-net); border-radius: 0; padding: 8px 2px; font-size: 19px; line-height: 1.24; color: var(--texte); }
+.im-ligne { width: 100%; min-height: 46px; display: flex; align-items: flex-start; gap: 11px; text-align: left; background: none; border: 0; border-top: 1px solid var(--trait-net); border-radius: 0; padding: 6px 2px; font-size: 19px; line-height: 1.22; color: var(--texte); }
 .im-ligne svg { width: 23px; height: 23px; flex: none; color: var(--or); } .im-ligne small { display: block; font-size: 17px; color: var(--doux); }
 .im-ou { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0 2px; font-size: 17px; color: var(--doux); text-align: left; } .im-ou span { color: var(--or); font-size: 20px; }
 .im-des { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 19px; } .im-de { width: 32px; height: 32px; fill: #fbf1dc; } .im-de circle { fill: #23160a; }
@@ -828,3 +828,12 @@ footer.bandeau { border-top: 0; padding-top: 14px; background: var(--entrelacs-b
   .scene-titre h1 { font-size: 30px; flex: 1; } .scene-titre .tete-ligne { margin-left: 0; width: 100%; }
   .b-lire:not(.pj) p:first-of-type::first-letter { font-size: 48px; line-height: 58px; }
 }
+
+/* L'histoire des PJ : une seule couleur, prune, prise par aucun autre bloc */
+.hi-l { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; } .hi-l, .hi { --pj: #b583ad; --pjf: #2a1826; --pjt: #efd5ea; }
+.hi-p { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px 0 12px; border-radius: 23px; border: 1px solid var(--pj); background: var(--pjf); color: var(--pjt); font-size: 17px; }
+.hi-p svg { width: 20px; height: 20px; flex: none; } .hi-p[aria-expanded="true"] { border-width: 2px; background: #472a41; } .hi-p.fait { opacity: .65; }
+.hi { border: 1px solid var(--pj); background: var(--pjf); border-radius: 6px; padding: 12px 14px; } .hi p { margin: 0; overflow-wrap: anywhere; } .hi .re-source { color: var(--pjt); font-size: 17px; }
+.hi .hi-t { font: 700 22px/1.25 var(--lire); color: #fff6e8; margin: 6px 0 8px; } .hi .hi-r { font-size: 17px; line-height: 1.35; color: #e6d6c4; } .hi .hi-r + .hi-r { margin-top: 6px; }
+.hi .hi-q { margin: 10px 0 12px; padding-top: 10px; border-top: 1px dashed var(--pj); font: italic 20px/1.35 var(--lire); color: #fbf1dc; }
+.hi .etf-b .btn { min-height: 50px; font-size: 17px; border-color: var(--pj); color: var(--pjt); } .hi .etf-b [aria-pressed="true"] { background: var(--pj); color: #1b130c; } .hi-e { margin: 0 0 4px; font-size: 17px; }

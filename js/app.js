@@ -11,10 +11,10 @@
   const X = window.Experience;
   const F = window.Fil;
   const Rl = window.Relance; const Et = window.Etoffer; const Ca = window.Carnet;
-  const W = window.Blessures; const Fo = window.Fort; const Li = window.Lieux;
+  const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.28.0';
+  const VERSION = '1.30.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -36,7 +36,7 @@
   function etatNeuf(ep) {
     return { v: 1, scene: ep.scenes[0] ? ep.scenes[0].id : null, jouees: [], debut: null, debutScene: null, offset: 0, jouesAvantDebut: [],
       branches: {}, cases: {}, lignes: {}, secrets: {}, indices: {}, recents: [], fiche: null, cote: null, image: null, panneau: 'scene', requete: '', zoom: 0,
-      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, exp: {}, maj: Date.now() };
+      nuit: false, ecranAllume: false, journal: [], combat: null, rencontre: { table: null, choix: null }, pj: ep.pj.slice(), joueurs: {}, pnj: null, improvises: [], defil: {}, seance: null, recits: {}, prec: null, precVu: 0, exp: {}, histoire: { k: null, q: {} }, maj: Date.now() };
   }
   function sauver() {
     if (!G.ep || !G.etat) return;
@@ -303,7 +303,7 @@
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
   // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage, les trésors et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || Li.estTable(n) || Fo.estNote(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
+  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || Li.estTable(n) || Fo.estNote(n) || Hi.estNote(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = idEpisode(nom);
@@ -518,6 +518,9 @@
     fleche: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     croix: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     route: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    etoile: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.8 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z"/></svg>',
+    anneaux: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg>',
+    rumeur: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l8 5V5l-8 5zM18.500 9a4 4 0 0 1 0 6"/></svg>',
     etoffer: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 3v4M17 5h4"/></svg>',
     eclair: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg>',
     signet: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
@@ -747,7 +750,7 @@
     const ZS = [1, 0.9, 0.8, 0.72];
     const z = et.zoom || 0;
     const som = [];
-    const ctx = { sc, n: 0, som };
+    const ctx = { sc, n: 0, som, histoire: histoireScene(sc) };
     const corps = sc.blocs.map((b, i) => bloc(b, sc.id + ':' + i, ctx)).join('');
     const lieu = sc.lieu ? inl(sc.lieu) + ' · ' : '';
     return `<main class="scene defile ${et.panneau === 'scene' ? '' : 'masque'}" data-garde="scene:${esc(sc.id)}" style="--zt:${ZS[z]}">
@@ -762,13 +765,13 @@
         ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
-      ${alertesBlessures()}${rappelFort()}${rendreRappel(sc)}<div class="blocs">${corps}</div>
+      ${alertesBlessures()}${rappelFort()}${rendreRappel(sc)}${rappelsPj(ctx.histoire.haut)}<div class="blocs">${corps}</div>
     </main>`;
   }
 
   const avecSi = (t) => (/^ils?\s/i.test(t) ? 'S\'' + t.replace(/^I/, 'i') : 'Si ' + t);
   // Chaque bloc porte sa clé, pour que la recherche puisse y mener.
-  const bloc = (b, cle, ctx) => rendreBloc(b, cle, ctx).replace(/^<(\w+)/, (m) => m + ' data-b="' + esc(cle) + '"');
+  const bloc = (b, cle, ctx) => rendreBloc(b, cle, ctx).replace(/^<(\w+)/, (m) => m + ' data-b="' + esc(cle) + '"') + (ctx.histoire ? rappelsPj(ctx.histoire[cle]) : '');
   function rendreBloc(b, cle, ctx) {
     const et = G.etat;
     switch (b.t) {
@@ -1296,7 +1299,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Fort', 'Le fort'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Lieu', 'Lieux improvisés'], ['Trésor', 'Trésors trouvés'], ['Relance', 'Relances utilisées'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Fort', 'Le fort'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Lieu', 'Lieux improvisés'], ['Trésor', 'Trésors trouvés'], ['Relance', 'Relances utilisées'], ['Histoire', 'L\'histoire des PJ'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -1669,11 +1672,12 @@
     G.table = Object.assign({}, ...notes.filter(W.estTable).map((n) => W.lireTable(n.texte)));
     const tr = notes.filter(Li.estTable).pop(); G.tresors = tr ? Li.lireTable(tr.texte) : null;
     const fort = notes.filter(Fo.estNote).pop(); G.noteFort = fort ? Fo.lireNote(fort) : null;
+    G.notesPj = notes.filter(Hi.estNote);
   }
   // Un épisode supprimé laisse à la campagne ses notes du fil : rien de ce qui a été suivi ne disparaît.
   function garderNotesFil(id) {
     const p = lireJ(K.paquet(id), null); if (!p) return;
-    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n) || Li.estTable(n) || Fo.estNote(n)); const cle = (n) => A.norm(A.base(n.chemin));
+    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n) || Li.estTable(n) || Fo.estNote(n) || Hi.estNote(n)); const cle = (n) => A.norm(A.base(n.chemin));
     G.camp.notesFil = G.camp.notesFil.filter((x) => !notes.some((n) => cle(n) === cle(x))).concat(notes);
   }
   const suivi = (x) => (G.camp.fil[x.s] || {})[x.cle] || {}; // une faction n'a que son horloge
@@ -1807,6 +1811,43 @@
         <div><p class="re-source">${I[ic]}<span>${titre(x)}${x.essentiel ? ' · essentiel' : ''}${x.ou ? ' · ' + x.ou : ''}</span></p><p class="re-amorce">${esc(x.amorce)}</p>${lignes}</div>
         <button class="re-autre" data-a="cale-autre" data-j="${j}" aria-label="Changer seulement cette relance">${I.refaire}</button></section>`;
     }).join('');
+  }
+
+  // ---------- L'histoire des PJ : Atout, secret, relation, Réputation (js/histoire.js) ----------
+  // Un repère sous le passage qui contient un mot du PJ. Rien ne s'ouvre seul ; ce qui est joué vit dans le journal.
+  const pjs = () => Hi.reunir(G.notesPj || [], G.etat.pj);
+  const ligneHistoire = (x, sc) => { const cle = Hi.cle(x, sc.id); return G.etat.journal.find((l) => l.cle === cle); };
+  function histoireScene(sc) {
+    const l = pjs(); if (!l.some((p) => p.items.length)) return {};
+    const s = seanceEnCours(); const deja = new Set(s ? G.etat.journal.filter((j) => j.k === 'Histoire' && idSeance(j) === s.id).map((j) => { const [, k, pj, , n] = j.cle.split('|'); return [k, pj, n].join('|'); }) : []);
+    const r = Hi.pourScene(sc.blocs, sc.id, l, (x) => (ligneHistoire(x, sc) ? 'ici' : deja.has([x.k, x.pj, x.n].join('|')) ? 'seance' : ''), sc.presents.map((p) => p.nom + ' ' + (p.fiche || '')).join(' '));
+    // Première entrée dans un lieu habité : aucune scène d'avant ne porte le même « Où ».
+    const ou = A.norm(sansMarques(sc.lieu)); const avant = G.ep.scenes.slice(0, G.ep.scenes.indexOf(sc));
+    const connu = Hi.plusConnu(l); if (connu && Hi.habite(lieuDevine(sc), [sc.lieu || '', sc.titre]) && !(ou && avant.some((y) => A.norm(sansMarques(y.lieu)) === ou))) r.haut = [connu].concat(r.haut || []);
+    return r;
+  }
+  const IC_HISTOIRE = { secret: 'cadenas', atout: 'etoile', relation: 'anneaux', reputation: 'rumeur' };
+  const cleRappel = (x) => [x.k, x.pj, x.n].join('|');
+  function rappelsPj(l) {
+    if (!l || !l.length) return ''; const et = G.etat; const sc = scene();
+    return `<div class="hi-l">${l.map((x) => { const fait = !!ligneHistoire(x, sc); const k = cleRappel(x); return `<button class="hi-p ${fait ? 'fait' : ''}" data-a="histoire" data-k="${esc(k)}" aria-expanded="${et.cote === 'histoire' && !et.fiche && et.histoire.k === k}">${I[IC_HISTOIRE[x.k]]}<b>${esc(x.pj)}</b><span>${Hi.GENRES[x.k]}${fait ? ' · joué' : ''}</span></button>`; }).join('')}</div>`;
+  }
+  const rappelOuvert = () => Object.values(histoireScene(scene())).flat().find((x) => cleRappel(x) === G.etat.histoire.k);
+  const questionHistoire = (x) => { const l = Hi.QUESTIONS[x.k]; return l[(G.etat.histoire.q[cleRappel(x)] || 0) % l.length]; };
+  function panneauHistoire() {
+    const x = rappelOuvert(); if (!x) return '<p class="petit">Rien à rappeler ici.</p>';
+    const fait = !!ligneHistoire(x, scene());
+    const regle = x.k === 'reputation' ? `${esc(x.pj)} est le PJ le plus connu : ${pl(x.score, 'dé')} à lancer pour tout le groupe. Un 6, et son nom est connu ici. Chez un autre peuple, la Réputation compte 2 de moins.`
+      : x.k === 'atout' ? 'Après un jet raté en lien avec ça : 1d12 de plus, une fois par séance. Si ça échoue encore, l\'Atout est perdu.' : '';
+    return `<section class="hi"><p class="re-source">${I[IC_HISTOIRE[x.k]]}<span>${esc(x.pj)} · ${Hi.GENRES[x.k]}${x.k === 'reputation' ? ' ' + x.score : ''}</span></p>${x.t ? `<p class="hi-t">${inl(maj(x.t))}</p>` : ''}
+      ${x.mot ? `<p class="hi-r">Dans la scène : « ${esc(x.mot)} »</p>` : ''}${regle ? `<p class="hi-r">${regle}</p>` : ''}<p class="hi-q">« ${esc(questionHistoire(x))} »</p>
+      <div class="etf-b"><button class="btn" data-a="histoire-joue" aria-pressed="${fait}">${fait ? 'Joué ✓' : 'Joué'}</button><button class="btn" data-a="histoire-question">Autre question</button></div></section>`;
+  }
+  // Dans Persos : ce que l'appli a compris de chaque note, et le modèle à copier.
+  function etatHistoire() {
+    const l = pjs(); if (!l.length) return '';
+    const dire = (p) => { if (p.absent) return 'pas encore de note'; const n = p.items.filter((x) => x.mots.length && x.k !== 'reputation').length; const sans = p.items.filter((x) => !x.mots.length && x.k !== 'reputation').length; return [n ? pl(n, 'rappel') : '', sans ? sans + ' sans mots' : '', p.score ? 'réputation ' + p.score : ''].filter(Boolean).join(', ') || 'note vide'; };
+    return `<div class="lbl" style="margin:16px 0 6px">Leur histoire</div>${l.map((p) => `<p class="hi-e"><b>${esc(p.pj)}</b> : ${dire(p)}</p>`).join('')}${l.every((p) => !p.absent && p.items.length) ? '' : `<button class="btn plein" style="margin:6px 0 14px" data-a="histoire-modele">${G.ui.modeleCopie ? 'Modèle copié ✓' : 'Copier le modèle de note'}</button>`}`;
   }
 
   // ---------- « Étoffer » : un détail de décor, une chose à toucher, une question pour un PJ (js/etoffer.js) ----------
@@ -1989,7 +2030,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (!et.fiche && et.cote === 'regles') return colonneRegles();
     const cale = !et.fiche && et.cote === 'cale';
     const etoffer = !et.fiche && et.cote === 'etoffer';
+    const histoire = !et.fiche && et.cote === 'histoire';
     if (cale) corps = panneauRelance();
+    else if (histoire) corps = panneauHistoire();
     else if (etoffer) corps = panneauEtoffer();
     else if (!et.fiche && et.cote === 'pnj') corps = ongletsImpro() + (improDe(et) === 'lieu' ? panneauLieu() : improDe(et) === 'tresor' ? panneauTresor() : panneauPnj());
     else if (et.fiche && fiche(et.fiche)) {
@@ -2016,7 +2059,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }
     const im = !et.fiche && et.cote === 'pnj' ? improDe(et) : '';
     const pied = im === 'lieu' ? piedImpro('lieu', !!lieuGarde(et.lieu.carte), et.lieu.avant) : im === 'tresor' ? piedImpro('tresor', tresorGarde(et.tresor.carte), et.tresor.avant) : `<div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
-    const onglets = !cale && !etoffer && (et.fiche || et.cote !== 'pnj') && (tabs || cote) ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
+    const onglets = !cale && !etoffer && !histoire && (et.fiche || et.cote !== 'pnj') && (tabs || cote) ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
     if (cote && !et.fiche) return onglets + rendreImageCote(et.image) + pied;
     return `${onglets}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || im || et.cote || '')}">${corps}</div>${pied}`;
   }
@@ -2194,7 +2237,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const et = G.etat;
     return `<div class="lbl" style="margin:4px 0 6px">La table · PJ et joueurs</div>
       ${et.pj.map((n, i) => `<div class="table-pj"><b>${esc(n)}</b><input value="${esc(et.joueurs[n] || '')}" data-a="joueur" data-n="${esc(n)}" placeholder="joueur ou joueuse" aria-label="Joueur de ${esc(n)}"><button data-a="pj-retirer" data-i="${i}" aria-label="Retirer ${esc(n)} de la table">${I.croix}</button></div>`).join('')}
-      <div class="ajout"><input class="champ" style="flex:1;min-height:48px" data-a="pj-nom" placeholder="Ajouter un PJ" aria-label="Nom du PJ à ajouter"><button class="btn" data-a="pj-ajouter">Ajouter</button></div>`;
+      <div class="ajout"><input class="champ" style="flex:1;min-height:48px" data-a="pj-nom" placeholder="Ajouter un PJ" aria-label="Nom du PJ à ajouter"><button class="btn" data-a="pj-ajouter">Ajouter</button></div>${etatHistoire()}`;
   }
 
   // ---------- Sons : le tiroir (à la place de la route) et les bruits du combat ----------
@@ -2723,6 +2766,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (r.faites[x.id]) { delete r.faites[x.id]; et.journal = et.journal.filter((l) => l.cle !== cle); return; }
       r.faites[x.id] = 1; noter('Relance', 'Scène ' + scene().num + ' · ' + x.amorce + (x.s === 'indice' || x.s === 'tenir' ? ' ' + maj(sansMarques(x.lignes[0][1])) : ''), cle);
     }),
+    histoire: (el) => faire((et) => { const k = el.dataset.k; if (et.cote === 'histoire' && !et.fiche && et.histoire.k === k) { et.cote = null; return; } if (et.histoire.q[k] == null) et.histoire.q[k] = Math.floor(Math.random() * 6); et.histoire.k = k; et.fiche = null; et.cote = 'histoire'; }, { hist: false }),
+    'histoire-question': () => faire((et) => { et.histoire.q[et.histoire.k] = ((et.histoire.q[et.histoire.k] || 0) + 1) % 6; }, { hist: false }),
+    // « Joué » : au journal, d'où la Fin de séance coche l'Atout ou le secret de ce PJ.
+    'histoire-joue': () => { const x = rappelOuvert(); if (!x) return; faire((et) => { const cle = Hi.cle(x, scene().id); if (et.journal.some((l) => l.cle === cle)) et.journal = et.journal.filter((l) => l.cle !== cle); else noter('Histoire', 'Scène ' + scene().num + ' · ' + x.pj + ' · ' + Hi.GENRES[x.k], cle); }); },
+    'histoire-modele': () => { copier(Hi.MODELE); G.ui.modeleCopie = true; rendre(); },
     'pnj-autre': () => faire((et) => { tirerPnj(et.pnj); }, { hist: false }),
     'pnj-avant': () => faire((et) => { const p = et.pnj; [p.carte, p.avant] = [p.avant, p.carte]; }, { hist: false }),
     // Changer le nom, le ton ou le trait d'un PNJ déjà gardé met aussi à jour sa ligne.
