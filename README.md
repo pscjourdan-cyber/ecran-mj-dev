@@ -18,6 +18,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
   - `js/carnet.js` : ce qui naît en séance (idées gardées, promesses) et le texte envoyé vers le carnet du MJ par le partage Android, sans affichage.
   - `js/blessures.js` : blessures critiques des PJ (lecture d'une note `type: blessures`, une table au D66 par titre ; délais, Soins, guérison, séquelles), sans affichage.
   - `js/fort.js` : le fort des joueurs (note `type: fort` avec un tableau des habitants ; experts, chantiers, Menace, assauts, dessin), règles sans affichage. L'état est dans la campagne (`camp.fort`).
+  - `js/histoire.js` : l'histoire des PJ (une note `type: pj` par PJ : Atout, Terrible secret, Relations, Réputation, chacun avec ses `(mots : …)`), et l'endroit de la scène où la rappeler, sans affichage. Ce qui est joué est dans le journal.
   - `js/zip.js` lit un `.zip` sur l'appareil, sans bibliothèque.
   - `js/images.js` garde les images citées par l'épisode (`![[plan.png|Titre 🔒]]`) dans la base du navigateur (IndexedDB), allégées, avec une vignette.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, expérience, bilan, « Précédemment », vérification).
@@ -46,6 +47,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 - `tests/combat.js` : cartes, tour en cours, dégâts, attaque, états et bruits du combat, en trois tailles d'écran (épisode inventé).
 - `tests/recits.js` : phrases à raconter en combat (coup, hors combat, attaque), en trois tailles d'écran (épisode inventé).
 - `tests/relance.js` : « Ça cale » (sources, branches, morts, remplaçants, journal, reprise), en quatre tailles d'écran (épisode inventé, et réel si `PAQUET=…`).
+- `tests/histoire.js` : histoire des PJ (lecture des notes, mots reconnus, repères, « Joué », Fin de séance, Réputation), en quatre tailles d'écran (groupe et épisode inventés, et réel si `PAQUET=…`).
 - `tests/carnet.js` : « Étoffer » et envoi de ce qui est né en séance, en quatre tailles d'écran à la fois (épisode inventé, et réel si `PAQUET=…`).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.

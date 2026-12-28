@@ -817,3 +817,12 @@ footer.bandeau { border-top: 0; padding-top: 14px; background: var(--entrelacs-b
   .scene-titre h1 { font-size: 30px; flex: 1; } .scene-titre .tete-ligne { margin-left: 0; width: 100%; }
   .b-lire:not(.pj) p:first-of-type::first-letter { font-size: 48px; line-height: 58px; }
 }
+
+/* L'histoire des PJ : une seule couleur, prune, prise par aucun autre bloc */
+.hi-l { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; } .hi-l, .hi { --pj: #b583ad; --pjf: #2a1826; --pjt: #efd5ea; }
+.hi-p { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px 0 12px; border-radius: 23px; border: 1px solid var(--pj); background: var(--pjf); color: var(--pjt); font-size: 17px; }
+.hi-p svg { width: 20px; height: 20px; flex: none; } .hi-p[aria-expanded="true"] { border-width: 2px; background: #472a41; } .hi-p.fait { opacity: .65; }
+.hi { border: 1px solid var(--pj); background: var(--pjf); border-radius: 6px; padding: 12px 14px; } .hi p { margin: 0; overflow-wrap: anywhere; } .hi .re-source { color: var(--pjt); font-size: 17px; }
+.hi .hi-t { font: 700 22px/1.25 var(--lire); color: #fff6e8; margin: 6px 0 8px; } .hi .hi-r { font-size: 17px; line-height: 1.35; color: #e6d6c4; } .hi .hi-r + .hi-r { margin-top: 6px; }
+.hi .hi-q { margin: 10px 0 12px; padding-top: 10px; border-top: 1px dashed var(--pj); font: italic 20px/1.35 var(--lire); color: #fbf1dc; }
+.hi .etf-b .btn { min-height: 50px; font-size: 17px; border-color: var(--pj); color: var(--pjt); } .hi .etf-b [aria-pressed="true"] { background: var(--pj); color: #1b130c; } .hi-e { margin: 0 0 4px; font-size: 17px; }
