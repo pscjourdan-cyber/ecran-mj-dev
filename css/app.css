@@ -763,6 +763,17 @@ small.mj, .im small.mj { display: flex; align-items: center; gap: 6px; font-size
   .fo-plan svg { width: 640px; } .fo-experts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fo-deux { grid-template-columns: minmax(0, 1fr); } .fo-jet { grid-template-columns: minmax(0, 1fr); } .fo-jet .fo-nombres { grid-template-columns: repeat(var(--k), minmax(0, 1fr)); gap: 5px; }
 }
 
+/* ---------- Improviser un lieu ou un trésor : la carte, puis les actions à gauche du lecteur ---------- */
+.fiche-corps .im-types { margin-bottom: 6px; } .im-types button { min-height: 46px; padding: 0; }
+.im-carte { border: 4px double #c39a45; border-radius: 6px; background: #2d2113; padding: 8px 12px 3px; } .im-carte h2 { font-size: 28px; line-height: 1.15; color: var(--or-clair); overflow-wrap: anywhere; }
+.im-ligne { width: 100%; min-height: 46px; display: flex; align-items: flex-start; gap: 11px; text-align: left; background: none; border: 0; border-top: 1px solid var(--trait-net); border-radius: 0; padding: 6px 2px; font-size: 19px; line-height: 1.22; color: var(--texte); }
+.im-ligne svg { width: 23px; height: 23px; flex: none; color: var(--or); } .im-ligne small { display: block; font-size: 17px; color: var(--doux); }
+.im-ou { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0 2px; font-size: 17px; color: var(--doux); text-align: left; } .im-ou span { color: var(--or); font-size: 20px; }
+.im-des { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 19px; } .im-de { width: 32px; height: 32px; fill: #fbf1dc; } .im-de circle { fill: #23160a; }
+.fiche-pied.im-pied { flex-direction: column; gap: 8px; } .im-pied > div { flex: 1; display: flex; gap: 6px; } .im-pied .btn { min-height: 0; font-size: 18px; } .im-pied > div .btn:last-child { flex: 0 0 48px; font-size: 22px; }
+@media (min-width: 1000px) and (max-width: 1150px) { .outils .outil[data-p="pnj"] { letter-spacing: -.4px; } }
+@media (min-width: 1000px) and (max-height: 790px) { .fiche-corps:has(.im-carte) { padding: 8px 14px; } .im-carte { padding: 4px 10px 0; } .im-carte h2 { font-size: 25px; } .im-ligne { font-size: 18px; line-height: 1.2; padding: 6px 2px; } .im-types.ru-onglets { margin-bottom: 6px; } }
+
 /* ---------- Calendrier et journaux à la suite ---------- */
 .cal-fin { margin-left: auto; } .accueil .camp-tete h1 + .btn { margin-left: auto; }
 .cal { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 22px; margin-top: 10px; align-items: start; }

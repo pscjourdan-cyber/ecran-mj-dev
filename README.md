@@ -17,6 +17,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
   - `js/etoffer.js` : « Étoffer », la réserve de détails et de questions par type de lieu (textes inventés), sans affichage. La partie `## Étoffer` d'une scène passe avant.
   - `js/carnet.js` : ce qui naît en séance (idées gardées, promesses) et le texte envoyé vers le carnet du MJ par le partage Android, sans affichage.
   - `js/blessures.js` : blessures critiques des PJ (lecture d'une note `type: blessures`, une table au D66 par titre ; délais, Soins, guérison, séquelles), sans affichage.
+  - `js/lieux.js` : bouton « Improviser », onglets Lieu et Trésor (réserve de textes inventés ; trésors lus dans une note `type: trésors`, un tableau au D66 par titre : « Simples, sur quelqu'un », « De valeur, dans une cachette », « Précieux… », « Étrangetés »), sans affichage. Les lieux gardés sont dans la campagne (`camp.lieux`).
   - `js/fort.js` : le fort des joueurs (note `type: fort` avec un tableau des habitants ; experts, chantiers, Menace, assauts, dessin), règles sans affichage. L'état est dans la campagne (`camp.fort`).
   - `js/calendrier.js` : date du jeu, fêtes, échéances, journaux de tous les épisodes à la suite et roue de l'année. Le jour est celui du voyage (`camp.voyage.jour`) ; `camp.cal` dit où il tombe dans l'année. `camp.journaux` garde le journal des épisodes supprimés, `camp.entre` ce qui arrive hors séance.
   - `js/histoire.js` : l'histoire des PJ (une note `type: pj` par PJ : Atout, Terrible secret, Relations, Réputation, chacun avec ses `(mots : …)`), et l'endroit de la scène où la rappeler, sans affichage. Ce qui est joué est dans le journal.
@@ -42,6 +43,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 - `tests/fort.js` : le fort (note, règles, mille campagnes au hasard, puis tout l'écran), en quatre tailles d'écran à la fois (fort et groupe inventés).
 - `tests/calendrier.js` : calendrier (règles, date, temps qui passe, échéances, fêtes, journaux de plusieurs épisodes, recherche, hors séance), en quatre tailles d'écran (campagne inventée).
 - `tests/canal.js` : site stable et site de dev côte à côte, données et copies hors ligne séparées.
+- `tests/lieux.js` : lieu et trésor improvisés (réserve, note de trésors, garder, recherche, bilan, reprise), en quatre tailles d'écran (épisode et table inventés).
 - `tests/voyage.js` : règles du voyage, puis tableau du groupe, jets, incidents, réserves et fin de journée, en cinq tailles d'écran (groupe et tables inventés).
 - `tests/rencontres.js` : tables par terrain (lecture, table entière, déjà tirées, combat prérempli, table de l'épisode, import des adversaires), en cinq tailles d'écran (tables inventées).
 - `tests/regles.js` : aide-mémoire (contenu, colonne, recherche, bouton du combat), en trois tailles d'écran (épisode inventé).

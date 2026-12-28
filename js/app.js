@@ -11,10 +11,10 @@
   const X = window.Experience;
   const F = window.Fil;
   const Rl = window.Relance; const Et = window.Etoffer; const Ca = window.Carnet;
-  const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Cal = window.Calendrier;
+  const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux; const Cal = window.Calendrier;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.30.0';
+  const VERSION = '1.31.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -303,8 +303,8 @@
     const ep = (n) => routes.some((r) => dansDossier(n, dossierDe(r)));
     return notes.filter((n) => !ep(n)).concat(notes.filter(ep));
   }
-  // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage et la boîte aux lettres (ajustements)
-  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || Fo.estNote(n) || Hi.estNote(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
+  // Toujours utiles, même sans être citées : le fil de la campagne (js/fil.js), les tables de rencontres, les incidents de voyage, les trésors et la boîte aux lettres (ajustements)
+  const sansCitation = (n) => F.concerne(n) || W.estTable(n) || Li.estTable(n) || Fo.estNote(n) || Hi.estNote(n) || A.estIncidents(n.chemin, A.typeNote(n)) || A.estRencontres(n.chemin, A.typeNote(n)) || /boite aux lettres/.test(A.typeNote(n));
 
   function importerEpisode(notes, routes, route, o) {
     const nom = nomEpisode(route); const id = idEpisode(nom);
@@ -328,9 +328,9 @@
     const suivent = tablesQuiSuivent(id, deja.concat(notes)).filter((n) => !deja.some((x) => memeNote(x, n)));
     return ranger({ format: 'ecran-mj/paquet-1', id, episode: nom, pj, images, notes: deja }, episode, episode, reste.concat(suivent), autres, o);
   }
-  // Les tables qui ne sont pas propres à un épisode (rencontres, incidents, blessures) passent au suivant avec leurs adversaires, s'il n'apporte pas les siennes.
+  // Les tables qui ne sont pas propres à un épisode (rencontres, incidents, blessures, trésors) passent au suivant avec leurs adversaires, s'il n'apporte pas les siennes.
   function tablesQuiSuivent(id, recues) {
-    const sortes = [(n) => A.estRencontres(n.chemin, A.typeNote(n)), (n) => A.estIncidents(n.chemin, A.typeNote(n)), W.estTable];
+    const sortes = [(n) => A.estRencontres(n.chemin, A.typeNote(n)), (n) => A.estIncidents(n.chemin, A.typeNote(n)), W.estTable, Li.estTable];
     const paquets = [...new Set([id, dernierPaquet()].concat(listePaquets().map((e) => e.id)))].map((k) => lireJ(K.paquet(k), null)).filter(Boolean);
     return sortes.flatMap((sorte) => {
       const commune = (notes) => { const d = notes.filter(A.estRoute).map(dossierDe).filter(Boolean); return (n) => sorte(n) && !A.entete(n.texte).meta.episode && !d.some((x) => dansDossier(n, x)); };
@@ -534,6 +534,9 @@
     cote: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14"/></svg>',
     refaire: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5"/><path d="M3.5 4v5.5H9"/><path d="M4 13a8 8 0 0 0 14.3 4l2.2-2.5"/><path d="M20.5 20v-5.5H15"/></svg>',
     pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
+    couronne: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18V7l4.500 4L12 5l3.500 6L20 7v11z"/></svg>',
+    cloche: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2.500 20h19zM12 10v4.500M12 17.300v.2"/></svg>',
+    poids: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9h12l2 11H4zM9 9a3 3 0 1 1 6 0"/></svg>',
     chercher: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     combat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M12 8v8M9 11h6"/></svg>',
     schema: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="5" r="2"/><circle cx="19.5" cy="5" r="2"/><circle cx="5" cy="19.5" r="2"/><path d="M6 6.5L9.8 10M18 6.5L14.2 10M6.5 18l3.4-3.6"/></svg>',
@@ -1391,7 +1394,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Fort', 'Le fort'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Temps', 'Le temps qui passe'], ['Fête', 'Fêtes'], ['Échéance', 'Échéances arrivées'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Relance', 'Relances utilisées'], ['Histoire', 'L\'histoire des PJ'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Fort', 'Le fort'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Temps', 'Le temps qui passe'], ['Fête', 'Fêtes'], ['Échéance', 'Échéances arrivées'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Lieu', 'Lieux improvisés'], ['Trésor', 'Trésors trouvés'], ['Relance', 'Relances utilisées'], ['Histoire', 'L\'histoire des PJ'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -1412,9 +1415,9 @@
   }
 
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
-  // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
+  // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj, lieux : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], carnet: [], idee: '', etoffe: {}, blessures: [], saisie: null, fort: null, cal: Cal.neuf(), entre: [], journaux: [] }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], carnet: [], idee: '', etoffe: {}, blessures: [], saisie: null, fort: null, cal: Cal.neuf(), entre: [], journaux: [], lieux: [] }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
@@ -1762,13 +1765,14 @@
     const notes = ((G.camp && G.camp.notesFil) || []).concat(...paquets.map((p) => p.notes));
     G.fil = F.reunir(notes);
     G.table = Object.assign({}, ...notes.filter(W.estTable).map((n) => W.lireTable(n.texte)));
+    const tr = notes.filter(Li.estTable).pop(); G.tresors = tr ? Li.lireTable(tr.texte) : null;
     const fort = notes.filter(Fo.estNote).pop(); G.noteFort = fort ? Fo.lireNote(fort) : null;
     G.notesPj = notes.filter(Hi.estNote);
   }
   // Un épisode supprimé laisse à la campagne ses notes du fil : rien de ce qui a été suivi ne disparaît.
   function garderNotesFil(id) {
     const p = lireJ(K.paquet(id), null); if (!p) return;
-    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n) || Fo.estNote(n) || Hi.estNote(n)); const cle = (n) => A.norm(A.base(n.chemin));
+    const notes = p.notes.filter((n) => F.concerne(n) || W.estTable(n) || Li.estTable(n) || Fo.estNote(n) || Hi.estNote(n)); const cle = (n) => A.norm(A.base(n.chemin));
     G.camp.notesFil = G.camp.notesFil.filter((x) => !notes.some((n) => cle(n) === cle(x))).concat(notes);
   }
   const suivi = (x) => (G.camp.fil[x.s] || {})[x.cle] || {}; // une faction n'a que son horloge
@@ -2125,7 +2129,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (cale) corps = panneauRelance();
     else if (histoire) corps = panneauHistoire();
     else if (etoffer) corps = panneauEtoffer();
-    else if (!et.fiche && et.cote === 'pnj') corps = panneauPnj();
+    else if (!et.fiche && et.cote === 'pnj') corps = ongletsImpro() + (improDe(et) === 'lieu' ? panneauLieu() : improDe(et) === 'tresor' ? panneauTresor() : panneauPnj());
     else if (et.fiche && fiche(et.fiche)) {
       const f = fiche(et.fiche);
       const stats = [];
@@ -2148,10 +2152,11 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         <div data-resultats>${mode === 'chercher' ? chercher(et.requete) : resultats(scene().fiches)}</div>
         ${mode === 'persos' && et.improvises.length ? `<div class="lbl" style="margin:14px 0 8px">PNJ improvisés</div>${et.improvises.slice().reverse().map(ligneImprovise).join('')}` : ''}`;
     }
-    const pied = `<div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
-    const onglets = !cale && !etoffer && !histoire && (tabs || cote) ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
+    const im = !et.fiche && et.cote === 'pnj' ? improDe(et) : '';
+    const pied = im === 'lieu' ? piedImpro('lieu', !!lieuGarde(et.lieu.carte), et.lieu.avant) : im === 'tresor' ? piedImpro('tresor', tresorGarde(et.tresor.carte), et.tresor.avant) : `<div class="fiche-pied"><button class="btn" data-a="fermer-fiche">${I.croix}<span>Fermer</span></button></div>`;
+    const onglets = !cale && !etoffer && !histoire && (et.fiche || et.cote !== 'pnj') && (tabs || cote) ? `<div class="tabs" role="tablist" aria-label="Dernières fiches">${tabs}${cote}</div>` : '';
     if (cote && !et.fiche) return onglets + rendreImageCote(et.image) + pied;
-    return `${onglets}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || et.cote || '')}">${corps}</div>${pied}`;
+    return `${onglets}<div class="fiche-corps defile" data-garde="fiche:${esc(et.fiche || im || et.cote || '')}">${corps}</div>${pied}`;
   }
   // ---------- Aide-mémoire : les règles, dans la colonne de « Chercher », pour garder la scène ou le combat sous les yeux ----------
   const ongletsChercher = (regles) => `<div class="ru-onglets" role="group" aria-label="Où chercher"><button data-a="chercher-episode" aria-pressed="${!regles}">Épisode</button><button data-a="regles" aria-pressed="${regles}">Règles</button></div>`;
@@ -2250,8 +2255,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     boite.scrollTop += el.getBoundingClientRect().top - boite.getBoundingClientRect().top - (barre ? barre.offsetHeight : 0) - 26;
     el.classList.add('vise'); setTimeout(() => el.classList.remove('vise'), 4000);
   }
-  const improvisesTrouves = (q) => G.etat.improvises.filter((x) => A.norm(x.nom + ' ' + (x.qui || '')).includes(q));
-  const ligneImprovise = (x) => `<button class="perso" data-a="pnj-voir" data-id="${esc(x.id)}"><b>${esc(x.nom)}${x.qui ? ' · ' + esc(x.qui) : ''}</b><span>${esc(x.ton)} · ${esc(x.trait)}</span></button>`;
+  const improvisesTrouves = (q) => G.etat.improvises.concat(G.camp.lieux).filter((x) => A.norm(x.nom + ' ' + (x.voit ? nomType(x.type) : x.qui || '')).includes(q));
+  const ligneImprovise = (x) => x.voit ? `<button class="perso" data-a="lieu-voir" data-id="${esc(x.id)}"><b>${esc(x.nom)} · ${nomType(x.type).toLowerCase()}</b><span>${esc(x.cloche)}</span></button>` : `<button class="perso" data-a="pnj-voir" data-id="${esc(x.id)}"><b>${esc(x.nom)}${x.qui ? ' · ' + esc(x.qui) : ''}</b><span>${esc(x.ton)} · ${esc(x.trait)}</span></button>`;
 
   // ---------- PNJ improvisé : un nom, un ton, un trait ----------
   // Les noms des fiches, des PJ et des PNJ déjà gardés ne ressortent jamais.
@@ -2277,6 +2282,52 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       <div class="pnj-actions"><button class="btn or" data-a="pnj-autre">Un autre</button>${garde ? `<button class="btn vert" data-a="pnj-garder" aria-pressed="true">Gardé ✓</button>` : `<button class="btn" data-a="pnj-garder">Garder</button>`}<button class="btn" data-a="pnj-avant" aria-label="Revenir au précédent" ${p.avant ? '' : 'disabled'}>↶</button></div>
       ${garde ? `<input class="champ" style="margin-top:8px" data-a="pnj-qui" value="${esc(garde.qui || '')}" placeholder="Qui est-ce ? (facultatif)" aria-label="Qui est ${esc(c.nom)}" enterkeyhint="done">${choixEtat(garde.nom)}` : ''}`;
   }
+  // ---------- « Improviser » : trois onglets dans la colonne, PNJ, lieu, trésor (js/lieux.js). Un autre, Garder et Fermer sont à gauche du lecteur. ----------
+  const improDe = (et) => et.impro || 'pnj';
+  const nomType = (t) => Li.TYPES.find((x) => x[0] === t)[1];
+  const choixIm = (liste, a, v, nom, cls) => `<div class="ru-onglets ${cls || ''}" role="group" aria-label="${nom}">${liste.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
+  const ongletsImpro = () => choixIm([['pnj', 'PNJ'], ['lieu', 'Lieu'], ['tresor', 'Trésor']], 'impro', improDe(G.etat), 'Improviser');
+  function tirerLieu(type) {
+    const l = G.etat.lieu = G.etat.lieu || { type: 'village', recents: [], carte: null, avant: null };
+    l.type = type || l.type; l.avant = l.carte; l.carte = Object.assign({ type: l.type }, Li.lieu(l.type, l.recents, nomsPris().concat(G.camp.lieux.map((x) => x.nom))));
+  }
+  function tirerTresor(val) {
+    const t = G.etat.tresor = G.etat.tresor || { rang: 'simple', ou: G.etat.lieu ? 'cache' : 'poche', recents: [], carte: null, avant: null };
+    Object.assign(t, val); t.avant = t.carte; t.carte = Li.tresor(G.tresors, t.rang, t.ou, t.recents);
+  }
+  // Ouvrir un onglet déjà utilisé retrouve sa carte ; seul le PNJ est neuf à chaque ouverture du bandeau, comme avant.
+  function ouvrirImpro(et, neuf) {
+    if (improDe(et) === 'lieu') { if (!et.lieu) tirerLieu(); return; }
+    if (improDe(et) === 'tresor') { if (!et.tresor) tirerTresor(); return; }
+    et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (neuf || !et.pnj.carte) tirerPnj(et.pnj);
+  }
+  const lieuGarde = (c) => c.id && G.camp.lieux.find((x) => x.id === c.id);
+  const tresorGarde = (c) => !!c.id && G.etat.journal.some((l) => l.cle === 'tresor:' + c.id);
+  const piedImpro = (k, garde, avant) => `<div class="fiche-pied im-pied"><div><button class="btn or" data-a="${k}-autre">Un autre</button><button class="btn" data-a="${k}-avant" aria-label="Revenir au précédent" ${avant ? '' : 'disabled'}>↶</button></div>
+      <button class="btn ${garde ? 'vert' : ''}" data-a="${k}-garder" aria-pressed="${garde}">${garde ? 'Gardé ✓' : 'Garder'}</button><button class="btn" data-a="fermer-fiche">Fermer</button></div>`;
+  function panneauLieu() {
+    const { type, carte: c, avant } = G.etat.lieu; const garde = !!lieuGarde(c);
+    const ligne = (k, nom, ic) => `<button class="im-ligne" data-a="lieu-change" data-k="${k}" aria-label="${nom} : ${esc(c[k])} Toucher pour changer">${ic}<span>${esc(c[k])}</span></button>`;
+    const autres = G.camp.lieux.filter((x) => x.id !== c.id).reverse();
+    return `${choixIm(Li.TYPES, 'lieu-type', type, 'Type de lieu', 'im-types')}
+      <section class="im-carte" aria-live="polite"><div class="pnj-nom"><h2>${esc(c.nom)}</h2><button data-a="lieu-change" data-k="nom" aria-label="Changer seulement le nom">${I.refaire}</button></div>
+        ${ligne('voit', 'À lire', I.oeil)}${ligne('qui', 'Qui décide', I.couronne)}${ligne('cloche', 'Ce qui cloche', I.cloche)}</section>
+      ${autres.length ? titreListe('Lieux gardés') + autres.map(ligneImprovise).join('') : ''}`;
+  }
+  const DE = '<svg class="im-de" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="2" width="30" height="30" rx="6"/><circle cx="10" cy="10" r="2.900"/><circle cx="24" cy="10" r="2.900"/><circle cx="17" cy="17" r="2.900"/><circle cx="10" cy="24" r="2.900"/><circle cx="24" cy="24" r="2.900"/></svg>';
+  function panneauTresor() {
+    const { rang, ou, carte: c } = G.etat.tresor; const lieu = G.etat.lieu && G.etat.lieu.carte;
+    const des = Li.valeur(c.valeur).map((v) => `<div class="im-des" role="img" aria-label="Lance ${v.n} D6 : ${esc(Li.pieces(v.piece))}"><b>Lance</b>${v.n > 4 ? `<b>${v.n} ×</b>${DE}` : DE.repeat(v.n)}<span>${Li.pieces(v.piece)}</span></div>`).join('');
+    return `${choixIm(Li.RANGS, 'tresor-rang', rang, 'Valeur du trésor', 'im-types')}
+      <section class="im-carte" aria-live="polite"><button class="im-ou" data-a="tresor-ou" aria-label="${esc(Li.OU[ou])}. Toucher pour changer d'endroit">${esc(Li.OU[ou])}${ou === 'cache' && lieu ? ' · ' + esc(lieu.nom) : ''}<span aria-hidden="true">⇄</span></button>
+        <h2>${esc(c.nom)}</h2>${des || (c.valeur && !/^[–—-]$/.test(c.valeur) ? `<div class="im-des">${esc(c.valeur)}</div>` : '')}
+        ${c.poids && !/^[–—-]$/.test(c.poids) ? `<div class="im-ligne">${I.poids}<span>${esc(/^\d+$/.test(c.poids) ? 'Très lourd, encombrement ' + c.poids : c.poids)}</span></div>` : ''}
+        <button class="im-ligne" data-a="tresor-etrange" aria-label="Étrangeté : ${esc(c.etrange || 'rien de spécial')}. Toucher pour changer">${I.etoffer}<span>${esc(c.etrange || 'Rien de spécial')}${c.effet ? `<small>${esc(c.effet)}</small>` : ''}</span></button></section>`;
+  }
+  function noterImpro(k, cle, t) { const l = G.etat.journal.find((j) => j.cle === cle); if (l) l.t = t; else noter(k, t, cle); }
+  const finie = (t) => String(t).replace(/([^.!?…»])$/, '$1.');
+  const noterLieu = (x) => { if (!x.de || x.de === G.ep.id) noterImpro('Lieu', 'lieu:' + x.id, 'Scène ' + x.scene + ' · ' + x.nom + ' (' + nomType(x.type).toLowerCase() + '). ' + [x.voit, x.qui, x.cloche].map(finie).join(' ')); };
+  const noterTresor = (c) => noterImpro('Trésor', 'tresor:' + c.id, 'Scène ' + c.scene + ' · ' + c.nom + (c.valeur && !/^[–—-]$/.test(c.valeur) ? ' (' + c.valeur + ')' : '') + (c.etrange ? '. ' + finie(c.etrange) + (c.effet ? ' ' + finie(c.effet) : '') : ''));
   function tablePj() {
     const et = G.etat;
     return `<div class="lbl" style="margin:4px 0 6px">La table · PJ et joueurs</div>
@@ -2435,7 +2486,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       <div class="outils" role="group" aria-label="Outils">${outil(['route', 'Route', 'tel'])}${ambiance}${outil(['musiques', 'Musiques'])}${FAMILLES.map((l) => '<div class="vsep"></div>' + l.map(outil).join('')).join('')}</div>`;
   }
   // Après le son, les outils rangés par famille : personnages, action, suivi.
-  const FAMILLES = [[['persos', 'Persos'], ['chercher', 'Chercher'], ['pnj', 'PNJ']], [['combat', 'Combat'], ['rencontre', 'Rencontre'], ['voyage', 'Voyage']], [['journal', 'Journal']]];
+  const FAMILLES = [[['persos', 'Persos'], ['chercher', 'Chercher'], ['pnj', 'Improviser']], [['combat', 'Combat'], ['rencontre', 'Rencontre'], ['voyage', 'Voyage']], [['journal', 'Journal']]];
   // Le volet des ambiances s'ouvre au-dessus du bandeau, sans jamais recouvrir le lecteur YouTube.
   function rendreVolet() {
     if (!G.ui.volet) return '';
@@ -2786,7 +2837,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         if (p === 'pnj') {
           const ouvert = et.cote === 'pnj' && !et.fiche;
           et.fiche = null; et.cote = ouvert ? null : 'pnj';
-          if (!ouvert) { et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; tirerPnj(et.pnj); }
+          if (!ouvert) ouvrirImpro(et, true);
           return;
         }
         if (p === 'persos' || p === 'chercher') { const ouvert = !et.fiche && (et.cote === p || (p === 'chercher' && et.cote === 'regles')); et.fiche = null; et.cote = ouvert ? null : p; return; }
@@ -2843,7 +2894,35 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const x = { id: c.id, g: c.g, nom: c.nom, ton: c.ton, trait: c.trait, qui: '', scene: scene().num };
       x.de = G.ep.id; et.improvises.push(x); noterPnj(x);
     }),
-    'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
+    'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; et.impro = 'pnj'; }, { hist: false }),
+    impro: (el) => faire((et) => { et.impro = el.dataset.v; ouvrirImpro(et); }, { hist: false }),
+    'lieu-type': (el) => faire(() => tirerLieu(el.dataset.v), { hist: false }),
+    'lieu-autre': () => faire(() => tirerLieu(), { hist: false }),
+    'lieu-avant': () => faire((et) => { const l = et.lieu; [l.carte, l.avant] = [l.avant, l.carte]; l.type = l.carte.type; }, { hist: false }),
+    'lieu-change': (el) => faire((et) => {
+      const k = el.dataset.k; const l = et.lieu; const x = lieuGarde(l.carte); if (!x) l.avant = Object.assign({}, l.carte);
+      l.carte[k] = Li.champ(l.carte.type, k, l.recents, k === 'nom' ? nomsPris().concat(G.camp.lieux.map((y) => y.nom)) : [l.carte[k]]);
+      if (x) { x[k] = l.carte[k]; noterLieu(x); }
+    }, { hist: false }),
+    'lieu-garder': () => faire((et) => {
+      const c = et.lieu.carte;
+      if (lieuGarde(c)) { G.camp.lieux = G.camp.lieux.filter((x) => x.id !== c.id); et.journal = et.journal.filter((l) => l.cle !== 'lieu:' + c.id); delete c.id; return; }
+      c.id = 'l' + Date.now(); const x = Object.assign({}, c, { scene: scene().num, de: G.ep.id }); G.camp.lieux.push(x); noterLieu(x);
+    }),
+    'lieu-voir': (el) => faire((et) => {
+      const x = G.camp.lieux.find((y) => y.id === el.dataset.id); if (!x) return; const l = et.lieu = et.lieu || { recents: [], carte: null, avant: null };
+      if (!l.carte || l.carte.id !== x.id) { l.avant = l.carte; l.carte = { id: x.id, type: x.type, nom: x.nom, voit: x.voit, qui: x.qui, cloche: x.cloche }; } l.type = x.type; et.fiche = null; et.cote = 'pnj'; et.impro = 'lieu';
+    }, { hist: false }),
+    'tresor-rang': (el) => faire(() => tirerTresor({ rang: el.dataset.v }), { hist: false }),
+    'tresor-ou': () => faire((et) => tirerTresor({ ou: et.tresor.ou === 'cache' ? 'poche' : 'cache' }), { hist: false }),
+    'tresor-autre': () => faire(() => tirerTresor(), { hist: false }),
+    'tresor-avant': () => faire((et) => { const t = et.tresor; [t.carte, t.avant] = [t.avant, t.carte]; t.rang = t.carte.rang; t.ou = t.carte.ou; }, { hist: false }),
+    'tresor-etrange': () => faire((et) => { const t = et.tresor; const g = tresorGarde(t.carte); if (!g) t.avant = Object.assign({}, t.carte); Object.assign(t.carte, Li.etrange(G.tresors, t.recents)); if (g) noterTresor(t.carte); }, { hist: false }),
+    'tresor-garder': () => faire((et) => {
+      const c = et.tresor.carte;
+      if (tresorGarde(c)) { et.journal = et.journal.filter((l) => l.cle !== 'tresor:' + c.id); delete c.id; return; }
+      c.id = 't' + Date.now(); c.scene = scene().num; noterTresor(c);
+    }),
     panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; Object.assign(G.ui.cal, { vue: '', sel: null, res: null, q: '', tout: false }); faire((et) => { et.panneau = el.dataset.p; if (et.panneau === 'experience' || et.panneau === 'calendrier') { et.fiche = null; et.cote = null; } if (et.panneau === 'bilan') reponsesExp(et); }, { hist: false }); },
     image: (el) => {
       const cle = el.dataset.k;
