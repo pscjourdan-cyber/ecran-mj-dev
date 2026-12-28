@@ -1,7 +1,7 @@
 // Le coffre en ligne : branchement, deux appareils, coupure d'Internet, copie de secours, images, clé refusée.
 // GitHub est remplacé par un faux serveur en mémoire (mêmes adresses, mêmes codes, mêmes empreintes). Épisodes inventés.
 // Usage : node tests/coffre.js [adresse]   (CAPTURES=<dossier> pour garder des images)
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const crypto = require('crypto'); const zlib = require('zlib');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/';
 let echecs = 0;

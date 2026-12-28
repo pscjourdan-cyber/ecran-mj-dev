@@ -1,7 +1,7 @@
 // Essai des images et des plans : import (dossier, zip, fichiers), vignettes, vue en grand, plan à côté du texte, portrait,
 // images manquantes, sauvegarde, hors ligne et suppression, avec un épisode et des images inventés.
 // Usage : SORTIE=/dossier/captures node tests/images.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

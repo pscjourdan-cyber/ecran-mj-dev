@@ -1,6 +1,6 @@
 // Essai du fil de la campagne : légendes, factions, objets et déguisements, avec une campagne inventée.
 // Usage : SORTIE=/dossier/captures node tests/fil.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const F = require('../js/fil.js');

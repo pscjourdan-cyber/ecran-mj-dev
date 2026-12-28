@@ -1,6 +1,6 @@
 // Essai du module Voyage : activités, jets, incidents lus dans les notes, réserves, fin de journée, avec un groupe et des tables inventés.
 // Usage : SORTIE=/dossier/captures node tests/voyage.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 require('../js/voyage.js');
@@ -72,7 +72,7 @@ async function essai(nom, vue) {
   await p.setInputFiles('input[data-a="importer"]', { name: 'e.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(paquet)) });
   await p.click('.reprendre');
   await p.click('.outil[data-p="voyage"]');
-  dire(await p.$eval('.outil[data-p="voyage"]', (e) => e.getAttribute('aria-pressed')) === 'true' && (await p.$$('.vo-pj')).length === 5, 'le bouton Voyage ouvre le tableau des 5 PJ');
+  dire(await p.$eval('.outil[data-p="voyage"], [data-a="plus"]', (e) => e.getAttribute('aria-pressed')) === 'true' && (await p.$$('.vo-pj')).length === 5, 'le bouton Voyage ouvre le tableau des 5 PJ');
   dire(/avance : 2 hexagones/.test(await texte('.vo-info')), 'le groupe avance de 2 hexagones');
   await place('tableau'); await photo('tableau');
   await p.selectOption('[data-a="vo-terrain"]', 'foret'); await p.selectOption('[data-a="vo-saison"]', '3');

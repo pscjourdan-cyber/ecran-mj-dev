@@ -14,7 +14,7 @@
   const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux; const Cal = window.Calendrier;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.31.1';
+  const VERSION = '1.32.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -533,6 +533,7 @@
     entier: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 9h8v6H8z"/></svg>',
     cote: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14"/></svg>',
     refaire: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5"/><path d="M3.5 4v5.5H9"/><path d="M4 13a8 8 0 0 0 14.3 4l2.2-2.5"/><path d="M20.5 20v-5.5H15"/></svg>',
+    autres: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
     pnj: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M2.5 21c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/><path d="M18.5 2.5l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300L14 7l3.300-1.200z"/></svg>',
     couronne: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18V7l4.500 4L12 5l3.500 6L20 7v11z"/></svg>',
     cloche: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2.500 20h19zM12 10v4.500M12 17.300v.2"/></svg>',
@@ -2466,30 +2467,42 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   }
 
   // ---------- Bandeau du bas ----------
+  // Téléphone tenu debout : les dix outils ne tiennent pas sur une rangée ; quatre restent en bas, « Plus » ouvre les six autres.
+  const bandeauCourt = () => window.innerWidth < 720;
+  const COURT = ['route', 'persos', 'chercher', 'combat'];
+  const outilActif = () => { const et = G.etat; return et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : ['experience', 'bilan', 'campagne', 'calendrier'].includes(et.panneau) ? 'journal' : et.panneau; };
+  const boutonOutil = ([id, lib, cls]) => `<button class="outil ${cls || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : outilActif() === id}">${I[id]}<span>${lib}</span></button>`;
+  function boutonAmbiance() {
+    const cur = G.musique.courant; const amb = AMB5.find(([cle]) => cur && cur.amb === cle);
+    return `<button class="outil amb" style="--c:${amb ? amb[2] : '#ece4d6'}" data-a="volet" aria-expanded="${G.ui.volet === true}" aria-label="Ambiances${amb ? ', en cours : ' + amb[1] : ''}">${I[amb ? amb[3] : 'ambiance']}<span>Ambiance</span></button>`;
+  }
+  const ROUTE = ['route', 'Route', 'tel']; const MUSIQUES = ['musiques', 'Musiques'];
+  function rendreOutils() {
+    if (!bandeauCourt()) return `<div class="outils" role="group" aria-label="Outils">${boutonOutil(ROUTE)}${boutonAmbiance()}${boutonOutil(MUSIQUES)}${FAMILLES.map((l) => '<div class="vsep"></div>' + l.map(boutonOutil).join('')).join('')}</div>`;
+    const actif = [MUSIQUES].concat(...FAMILLES).some(([id]) => !COURT.includes(id) && id === outilActif());
+    return `<div class="outils court" role="group" aria-label="Outils">${[ROUTE].concat(...FAMILLES).filter(([id]) => COURT.includes(id)).map(boutonOutil).join('')}<button class="outil" data-a="plus" aria-expanded="${G.ui.volet === 'plus'}" aria-pressed="${actif || !!G.ui.volet}" aria-label="Plus d'outils">${I.autres}<span>Plus</span></button></div>`;
+  }
   function rendreBandeau() {
-    const et = G.etat; const mu = G.musique; const cur = mu.courant;
+    const mu = G.musique; const cur = mu.courant;
     const lecture = mu.statut === 'lecture' || mu.statut === 'chargement';
     const statuts = { arret: 'Touche lecture pour démarrer', chargement: 'Chargement…', lecture: 'En lecture', pause: 'En pause', silence: 'Silence', horsligne: 'Pas d\'Internet : musique indisponible', bloque: 'Touche lecture pour lancer le son', erreur: 'Erreur' };
     const sc = scene();
     const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
     const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
     const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
-    const actId = et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : ['experience', 'bilan', 'campagne', 'calendrier'].includes(et.panneau) ? 'journal' : et.panneau;
-    const outil = ([id, lib, cls]) => `<button class="outil ${cls || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : actId === id}">${I[id]}<span>${lib}</span></button>`;
-    const amb = AMB5.find(([cle]) => cur && cur.amb === cle);
-    const ambiance = `<button class="outil amb" style="--c:${amb ? amb[2] : '#ece4d6'}" data-a="volet" aria-expanded="${G.ui.volet}" aria-label="Ambiances${amb ? ', en cours : ' + amb[1] : ''}">${I[amb ? amb[3] : 'ambiance']}<span>Ambiance</span></button>`;
     const nbSons = Object.keys(estAmbiance).filter(S.enCours).length;
     return `<button class="outil b-sons" data-a="tiroir" aria-pressed="${G.ui.tiroir}" aria-label="Sons${nbSons ? ', ' + nbSons + ' en cours' : ''}">${I.sons}<span>Sons</span>${nbSons ? `<i class="nb">${nbSons}</i>` : ''}</button>
       <button class="lecture" data-a="lecture" aria-label="${lecture ? 'Pause' : 'Lecture'}">${lecture ? I.pause : I.jouer}</button>
       <button class="silence" data-a="silence" aria-label="Silence (fondu)">${I.silence}<span>Silence</span></button>
       ${rendreSonsEnCours()}<div class="morceau-en-cours" aria-live="polite"><b>${esc(cur ? cur.titre || 'Morceau' : (sc.prevu ? 'Prévu : ' + sc.prevu.titre : 'Aucune musique'))}</b><span style="color:${couleur}">${esc(txtStatut)}</span></div>
-      <div class="outils" role="group" aria-label="Outils">${outil(['route', 'Route', 'tel'])}${ambiance}${outil(['musiques', 'Musiques'])}${FAMILLES.map((l) => '<div class="vsep"></div>' + l.map(outil).join('')).join('')}</div>`;
+      ${rendreOutils()}`;
   }
   // Après le son, les outils rangés par famille : personnages, action, suivi.
   const FAMILLES = [[['persos', 'Persos'], ['chercher', 'Chercher'], ['pnj', 'Improviser']], [['combat', 'Combat'], ['rencontre', 'Rencontre'], ['voyage', 'Voyage']], [['journal', 'Journal']]];
   // Le volet des ambiances s'ouvre au-dessus du bandeau, sans jamais recouvrir le lecteur YouTube.
   function rendreVolet() {
     if (!G.ui.volet) return '';
+    if (G.ui.volet === 'plus') return `<div class="volet plus" role="group" aria-label="Autres outils">${boutonAmbiance()}${[MUSIQUES].concat(...FAMILLES).filter(([id]) => !COURT.includes(id)).map(boutonOutil).join('')}</div>`;
     const cur = G.musique.courant; const prevu = scene().prevu;
     return `<div class="volet" role="group" aria-label="Ambiances">${AMB5.map(([cle, lib, c, ic]) => `<button style="--c:${c}" data-a="ambiance" data-cle="${cle}" aria-pressed="${!!cur && cur.amb === cle}" ${G.ep.reserve.some((x) => x.cle === cle) ? '' : 'disabled'}>${I[ic]}<span>${lib}</span></button>`).join('')}
       <button style="--c:#ece4d6" data-a="prevu" aria-label="Revenir au morceau prévu" ${prevu ? '' : 'disabled'}>${I.prevu}<span>Prévu</span></button></div>`;
@@ -2822,14 +2835,15 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'onglet-sons': (el) => { G.ui.onglet = el.dataset.o; rendre(); },
     // En combat, le bruit est déjà parti quand le doigt s'est posé (voir pointerdown) ; ici, il ne reste que le clavier.
     son: (el, ev) => { if (!el.closest('.coups') || ev.detail === 0) lancerSon(el); },
-    volet: () => ouvrirVolet(!G.ui.volet),
+    volet: () => ouvrirVolet(G.ui.volet !== true),
+    plus: () => ouvrirVolet(G.ui.volet ? false : 'plus'),
     prevu: () => { ouvrirVolet(false); const p = scene().prevu; if (p) jouerMorceau(p); },
     ambiance: (el) => { ouvrirVolet(false); jouerAmbiance(el.dataset.cle); },
     'jouer-pioche': (el) => jouerAmbiance(el.dataset.cle),
     jouer: (el) => jouerMorceau({ video: el.dataset.v, titre: el.dataset.t, debut: +el.dataset.d || 0 }),
     'jouer-lien': () => { const v = ($('[data-a="lien-yt"]') || {}).value || ''; const id = A.idYoutube(v); const li = A.idListe(v); if (id) jouerMorceau({ video: id, titre: 'Lien collé' }); else if (li) jouerMorceau({ liste: li, titre: 'Playlist collée' }); },
     outil: (el) => {
-      const p = el.dataset.p;
+      const p = el.dataset.p; G.ui.volet = false;
       if (p === 'route') { G.ui.voirRoute = !G.ui.voirRoute; G.ui.tiroir = false; rendre(); return; }
       G.ui.voirRoute = false;
       if (window.innerWidth < 1000) G.ui.tiroir = false;
@@ -3087,7 +3101,10 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
 
   // Délégation des événements
   document.addEventListener('click', (ev) => {
-    if (G.ui.volet && !ev.target.closest('.volet, [data-a="volet"]')) { G.ui.volet = false; const v = $('.volet'); if (v) v.remove(); const b = $('[data-a="volet"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+    if (G.ui.volet && !ev.target.closest('.volet, [data-a="volet"], [data-a="plus"]')) { // le bandeau n'est pas redessiné : le geste en cours doit garder son bouton
+      G.ui.volet = false; const v = $('.volet'); if (v) v.remove(); const b = $('.bandeau [data-a="volet"], .bandeau [data-a="plus"]');
+      if (b) { b.setAttribute('aria-expanded', 'false'); if (b.dataset.a === 'plus') b.setAttribute('aria-pressed', String(!COURT.includes(outilActif()) && [MUSIQUES].concat(...FAMILLES).some(([id]) => id === outilActif()))); }
+    }
     const el = ev.target.closest('[data-a]');
     if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'file')) return;
     if (el.tagName === 'INPUT' && el.type === 'file') { // l'accueil peut être redessiné pendant que le choix de fichier est ouvert
@@ -3166,6 +3183,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     minuterieDefil = setTimeout(() => { if (G.ep && G.etat) { G.etat.defil[scene().id] = Math.round(el.scrollTop); sauver(); } }, 400);
   }, true);
   window.addEventListener('resize', brancherVues);
+  window.addEventListener('resize', () => { const o = $('.outils'); if (o && o.classList.contains('court') !== bandeauCourt()) ouvrirVolet(false); }); // téléphone tourné
   window.addEventListener('pagehide', sauver);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
   window.addEventListener('resize', () => { if ($('[data-schema]')) { G.ui.schema.z = null; rendre(); } });

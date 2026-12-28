@@ -1,7 +1,7 @@
 // Essai de l'import d'un épisode avec ses fiches (dossier entier, zip, fichiers, fiches manquantes), avec un coffre inventé.
 // Usage : SORTIE=/dossier/captures [PAQUET=/chemin/vers/paquet.json] node tests/import.js [url]
 // Avec PAQUET (privé, jamais dans le dépôt), le même essai est refait sur un épisode réel, remis en dossiers.
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

@@ -1,6 +1,6 @@
 // Essai des blessures critiques : lecture de la table, règles, page Blessures, saisie, combat, voyage et rappels. Groupe et table inventés.
 // Usage : SORTIE=/dossier/captures node tests/blessures.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const W = require('../js/blessures.js');

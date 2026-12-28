@@ -1,6 +1,6 @@
 // Essai des phrases à raconter en combat : coup reçu, adversaire hors combat, attaque de l'adversaire, avec un épisode inventé.
 // Usage : SORTIE=/dossier/captures node tests/recits.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 require('../js/recits.js');

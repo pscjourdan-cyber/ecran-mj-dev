@@ -1,6 +1,6 @@
 // Essai du bandeau : légendes lisibles, rien ne dépasse, volet des ambiances à côté du lecteur, avec un épisode inventé.
 // Usage : SORTIE=/dossier/captures node tests/bandeau.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/?local';
@@ -41,6 +41,22 @@ async function essai(nom, vue) {
   if (large) dire(m.ordre === 'Sons Silence Ambiance Musiques Persos Chercher Improviser Combat Rencontre Voyage Journal', 'ordre : ' + m.ordre);
   await photo('ferme');
 
+  // Téléphone : les six autres outils derrière « Plus »
+  if (!large) {
+    const plus = '[data-a="plus"]'; const allume = () => p.$eval(plus, (e) => e.getAttribute('aria-pressed') + e.getAttribute('aria-expanded'));
+    const vus = () => p.$$eval('.outils .outil', (x) => x.filter((e) => e.getBoundingClientRect().right <= innerWidth).map((e) => e.textContent.trim()).join(' '));
+    dire(await vus() === 'Route Persos Chercher Combat Plus' && await allume() === 'falsefalse', 'une seule rangée, rien de caché : ' + await vus());
+    await p.click(plus); dire(await p.$$eval('.plus .outil', (x) => x.map((e) => e.textContent.trim()).join(' ')) === 'Ambiance Musiques Improviser Rencontre Voyage Journal' && await allume() === 'truetrue', '« Plus » ouvre les six autres');
+    dire(await p.evaluate(() => { const v = document.querySelector('.plus').getBoundingClientRect(); const l = document.querySelector('#lecteur').getBoundingClientRect(); return v.top >= 0 && v.left >= 0 && v.right <= innerWidth && v.bottom <= l.top && [...document.querySelectorAll('.plus .outil')].every((e) => e.scrollWidth <= e.clientWidth && e.offsetHeight >= 44); }), 'volet entier, au-dessus du lecteur'); await photo('plus');
+    await p.click(plus); dire(!(await p.$('.plus')), 'un deuxième toucher le ferme');
+    await p.click(plus); await p.keyboard.press('Escape'); dire(!(await p.$('.plus')), 'Échap le ferme');
+    await p.click(plus); await p.click('.plus [data-p="journal"]'); dire(!(await p.$('.plus')) && await p.isVisible('.p-journal') && await allume() === 'truefalse', 'choisir un outil ferme le volet, « Plus » reste allumé');
+    await p.click(plus); await p.click('.morceau-en-cours'); dire(!(await p.$('.plus')) && await allume() === 'truefalse', 'toucher ailleurs le ferme');
+    await p.click(plus); await p.click('.plus [data-p="journal"]'); dire(await allume() === 'falsefalse', 'retour à la scène : « Plus » s\'éteint');
+    await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => document.querySelectorAll('.outils .outil').length === 10); dire(true, 'téléphone couché : les dix outils sur une rangée');
+    await p.setViewportSize(vue); await p.waitForSelector(plus);
+  }
+
   // Le volet
   const volet = () => p.$('.volet');
   await p.click('[data-a="volet"]');
@@ -50,10 +66,11 @@ async function essai(nom, vue) {
   await photo('ouvert');
   await p.click('.volet [data-cle="combat"]');
   dire(!(await volet()) && /La charge/.test(await p.textContent('.morceau-en-cours')), 'choisir une ambiance la lance et ferme le volet');
+  if (!large) await p.click('[data-a="plus"]');
   dire(/Combat/.test(await p.getAttribute('[data-a="volet"]', 'aria-label')), 'le bouton prend la couleur de l\'ambiance en cours'); await photo('en-cours');
   await p.click('[data-a="volet"]'); await p.click('.volet [data-a="prevu"]');
   dire(!(await volet()) && /rivière/.test(await p.textContent('.morceau-en-cours')), '« Prévu » revient au morceau de la scène');
-  await p.click('[data-a="volet"]'); await p.click('[data-a="volet"]'); dire(!(await volet()), 'un deuxième toucher ferme le volet');
+  await p.click('[data-a="volet"]'); await p.click(large ? '[data-a="volet"]' : '[data-a="plus"]'); dire(!(await volet()), 'un deuxième toucher ferme le volet');
   await p.click('[data-a="volet"]'); await p.click('main.scene button.lien');
   dire(!(await volet()) && await p.textContent('aside.fiche h2') === 'Odile', 'toucher ailleurs ferme le volet, et le geste compte');
   await p.click('[data-a="volet"]'); await p.keyboard.press('Escape'); dire(!(await volet()), 'Échap ferme le volet');

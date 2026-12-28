@@ -1,6 +1,6 @@
 // Essai des rencontres par terrain : lecture des tables, table entière, déjà tirées, garde, combat prérempli, table de l'épisode, import. Tout est inventé.
 // Usage : SORTIE=/dossier/captures [MODELE=note.md] node tests/rencontres.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const A = require('../js/analyse.js');

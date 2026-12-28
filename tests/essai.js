@@ -1,7 +1,7 @@
 // Essai de bout en bout, en format tablette et téléphone.
 // Usage : PAQUET=/chemin/vers/paquet.json SORTIE=/dossier/captures node tests/essai.js [url]
 // Le paquet (privé) n'est jamais dans le dépôt : on le donne par la variable PAQUET.
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const URL_APPLI = process.argv[2] || 'http://127.0.0.1:8080/?local';

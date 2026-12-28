@@ -1,6 +1,6 @@
 // Essai de la fin de séance : dix questions, réponses proposées par le journal, absents, totaux, bilan, reprise, avec un groupe inventé.
 // Usage : SORTIE=/dossier/captures node tests/experience.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 require('../js/experience.js');
@@ -64,7 +64,7 @@ async function essai(nom, vue) {
   dire((await p.$$('.xp-q')).length === 10 && (await p.$$('.xp-c')).length === 50, 'dix questions, cinq PJ');
   dire(await tot() === '2 2 2 2 2', 'présence et monstre vaincu déjà cochés : ' + await tot());
   dire(/Au journal : Noyé/.test(await p.textContent('.xp-q[data-q="monstre"]')) && /Scène jouée : Le Pont/.test(await p.textContent('.xp-q[data-q="site"]')), 'le journal est rappelé sous les questions');
-  dire(await p.$eval('.outil[data-p="journal"]', (e) => e.getAttribute('aria-pressed')) === 'true', 'le bouton Journal reste allumé');
+  dire(await p.$eval('.outil[data-p="journal"], [data-a="plus"]', (e) => e.getAttribute('aria-pressed')) === 'true', 'le bouton Journal reste allumé');
   await place();
   await p.click('.xp-c[data-q="present"][data-n="Corvin"]'); await p.click('.xp-q[data-q="tresor"]'); await p.click('.xp-c[data-q="risque"][data-n="Brune"]');
   dire(await tot() === '3 4 0 3 3', 'un absent, un trésor pour tous, une vie risquée : ' + await tot()); await photo('tableau');

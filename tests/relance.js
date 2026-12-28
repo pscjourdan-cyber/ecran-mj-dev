@@ -1,6 +1,6 @@
 // Essai de « Ça cale » : sources, remplaçants, journal, reprise, avec un épisode inventé (et un épisode réel si PAQUET=…).
 // Usage : SORTIE=/dossier/captures [PAQUET=/chemin/paquet.json] node tests/relance.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const L = require('../js/relance.js');

@@ -1,6 +1,6 @@
 // Essai du fort : note, règles, séances au hasard, puis l'écran (premier chantier, dés, experts, assaut, habitants, rappels, bilan). Fort et groupe inventés.
 // Usage : SORTIE=/dossier/captures node tests/fort.js [url]
-const { chromium } = require('playwright');
+const { chromium } = require('./navigateur');
 const fs = require('fs');
 const path = require('path');
 const Fo = require('../js/fort.js');
