@@ -27,6 +27,9 @@ type: scène
 
 **INDICE ESSENTIEL** : la clé porte le sceau du moulin. **Secours** : [[Odile]] reconnaît le sceau si on lui montre un dessin.
 
+- [ ] **Premier craquement** : la glace se fend sous la lanterne.
+- [ ] **Deuxième** : [[Odile]] crie.
+
 ## Le gué
 ### Si : ils aident Odile
 - Elle les invite.
@@ -88,6 +91,10 @@ async function essai(nom, vue) {
   if (await p.$('main.scene.masque')) { await p.click('.panneau [data-p="journal"]'); await p.click('.panneau [data-p="scene"]'); };
   await p.click('.b-indice.trouve .rond');
   ok(await p.$('.b-indice.trouve') === null, 'toucher encore annule');
+  const cases = await p.$$eval('.b-cases-t > div', (x) => x.map((e) => ({ t: e.innerText, h: e.getBoundingClientRect().top, bas: e.getBoundingClientRect().bottom })));
+  ok(cases.length === 2 && !/\*\*|\[\[/.test(cases.map((x) => x.t).join()) && cases[0].bas <= cases[1].h, 'horloge : une ligne par case, texte lisible');
+  await p.click('.b-cases-t .case >> nth=0');
+  ok(await p.$$eval('.b-cases-t .cochee', (x) => x.length) === 1, 'une case d\'horloge se coche');
   await p.click('.present >> nth=0');
   ok(await p.textContent('aside.fiche h2') === 'Odile', 'toucher un présent ouvre sa fiche');
   await p.click('aside.fiche [data-a="fermer-fiche"]');

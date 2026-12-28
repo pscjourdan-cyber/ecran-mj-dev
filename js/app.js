@@ -14,7 +14,7 @@
   const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux; const Cal = window.Calendrier;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.33.0';
+  const VERSION = '1.33.1';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -821,6 +821,8 @@
         // Cases numérotées à rebours (5, 4, 3…) : la première case libre dit ce qui reste.
         const chiffres = b.items.every((x) => /^\s*\d+\s*$/.test(x));
         const n = b.items.length;
+        // Du texte à côté des cases (une horloge, une liste) : une ligne par case, le texte à droite.
+        if (b.items.some((x) => x.trim().length > 3)) return `<div class="b-cases-t">${b.items.map((x, k) => { const on = !!et.cases[cle + '.' + k]; return `<div class="${on ? 'cochee' : ''}"><button class="case" data-a="case" data-k="${esc(cle + '.' + k)}" aria-pressed="${on}" aria-label="${esc(inl(x).replace(/<[^>]+>/g, '').slice(0, 80))}">${on ? '✕' : ''}</button><span>${inl(x)}</span></div>`; }).join('')}</div>`;
         return `<div class="b-cases">${b.items.map((x, k) => { const on = !!et.cases[cle + '.' + k]; const lib = chiffres ? String(n - k) : x; return `<button class="case" data-a="case" data-k="${esc(cle + '.' + k)}" aria-pressed="${on}" aria-label="${esc(lib)}">${on ? '✕' : esc(lib)}</button>`; }).join('')}</div>`;
       }
       case 'combat':
