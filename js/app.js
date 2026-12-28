@@ -11,10 +11,10 @@
   const X = window.Experience;
   const F = window.Fil;
   const Rl = window.Relance; const Et = window.Etoffer; const Ca = window.Carnet;
-  const W = window.Blessures; const Fo = window.Fort;
+  const W = window.Blessures; const Fo = window.Fort; const Cal = window.Calendrier;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.28.0';
+  const VERSION = '1.29.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -29,7 +29,7 @@
   const G = {
     images: {}, imagesDe: null, imagesLues: false,
     ecran: 'accueil', camp: null, ep: null, paquet: null, etat: null, hist: [], repetition: false,
-    message: null, suppr: null, ui: { coffre: { cle: '', question: null, enCours: false, erreur: null }, voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, fort: { sel: null, aj: null, menace: false, tout: false }, carnet: { tout: false, dite: false, dit: '' }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
+    message: null, suppr: null, ui: { coffre: { cle: '', question: null, enCours: false, erreur: null }, voirRoute: false, tiroir: false, volet: false, bruits: false, combat: null, camp: { regles: [], ajout: null, etatDe: null, supprH: null, finis: false, rappel: false, onglet: 'tenir', sel: {}, ouvert: false }, fort: { sel: null, aj: null, menace: false, tout: false }, cal: { page: 'calendrier', vue: '', n: 7, i: 0, jour: 1, sel: null, suppr: null, res: null, q: '', tout: false }, carnet: { tout: false, dite: false, dit: '' }, regles: { sec: 'jets', ouv: null, q: '' }, voy: { qui: null, reserves: false, ouvert: false }, image: null, onglet: 'ambiance', erreurSon: '', marqueLibre: null, ajout: { fiche: '', n: 1 } }, musique: M.etat(),
   };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
@@ -50,6 +50,7 @@
     o = o || {};
     if (o.hist !== false) { G.hist.push(JSON.stringify([G.etat, G.camp])); if (G.hist.length > 40) G.hist.shift(); }
     fn(G.etat);
+    calerSaison();
     sauver();
     rendre();
   }
@@ -60,7 +61,7 @@
     const t0 = Date.now(); const et = G.etat;
     if (!seanceEnCours()) et.seance = { id: t0 };
     et.seance.fin = t0;
-    et.journal.push({ h: hhmm(t0), k, t, cle: cle || undefined, s: et.seance.id, sc: scene().num });
+    et.journal.push({ h: hhmm(t0), k, t, cle: cle || undefined, s: et.seance.id, sc: scene().num, j: jourDuJeu() });
   }
 
   // ---------- Paquets ----------
@@ -759,7 +760,7 @@
         ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
-      ${alertesBlessures()}${rappelFort()}${rendreRappel(sc)}<div class="blocs">${corps}</div>
+      ${bandeDate()}${alertesBlessures()}${rappelFort()}${rendreRappel(sc)}<div class="blocs">${corps}</div>
     </main>`;
   }
 
@@ -938,8 +939,8 @@
     if (p === 'scene' || p === 'precedemment' || p === 'schema') return '';
     const onglet = (id, lib) => `<button class="btn" data-a="panneau" data-p="${id}" aria-pressed="${p === id}">${lib}</button>`;
     if (p === 'campagne' && G.ui.camp.onglet === 'fort') return `<section class="panneau defile p-fort" data-garde="panneau:fort">${pageFort()}</section>`;
-    const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : p === 'journal' || p === 'campagne' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}</div>` : p === 'experience' || p === 'bilan' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="journal">‹ Journal</button><h2>Fin de séance</h2>${onglet('experience', 'Expérience')}${onglet('bilan', 'Bilan')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
-    const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, campagne: (retour) => retour + pageCampagne(), experience: panneauExperience, bilan: panneauBilan, verifier: panneauVerifier }[p];
+    const retour = p === 'rencontre' && G.etat.rencontre.voyage ? `<button class="btn retour" data-a="panneau" data-p="voyage">‹ Retour au voyage</button>` : ['calendrier', 'journal', 'campagne'].includes(p) ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>${onglet('calendrier', 'Calendrier')}${onglet('journal', 'Journal')}${onglet('campagne', 'Campagne')}${p === 'campagne' ? '' : `<button class="btn cal-fin" data-a="panneau" data-p="experience">Fin de séance</button>`}</div>` : p === 'experience' || p === 'bilan' ? `<div class="camp-tete"><button class="btn" data-a="panneau" data-p="journal">‹ Journal</button><h2>Fin de séance</h2>${onglet('experience', 'Expérience')}${onglet('bilan', 'Bilan')}</div>` : `<button class="btn retour" data-a="panneau" data-p="scene">‹ Retour à la scène</button>`;
+    const corps = { combat: panneauCombat, rencontre: panneauRencontre, musiques: panneauMusiques, journal: panneauJournal, calendrier: (retour) => retour + pageCalendrier(), campagne: (retour) => retour + pageCampagne(), experience: panneauExperience, bilan: panneauBilan, verifier: panneauVerifier }[p];
     if (p === 'voyage') return `<section class="panneau voyage">${ecranVoyage()}</section>`;
     if (p === 'rencontre' && G.ep.tables.length) return `<section class="panneau rencontre">${ecranRencontre()}</section>`;
     if (p === 'combat' && G.etat.combat) return `<section class="panneau combat">${ecranCombat()}</section>`;
@@ -1179,8 +1180,8 @@
     if (v.fin) return finDeJournee(v, noms);
     const liste = (a, l, cur, nom) => `<select class="champ" data-a="${a}" aria-label="${nom}">${l.map(([k, t]) => `<option value="${k}" ${String(k) === String(cur) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     const tete = `<div class="vo-tete"><button class="btn" data-a="panneau" data-p="scene">‹ Scène</button>
-      <label class="vo-jour">Jour <input class="champ" type="number" inputmode="numeric" min="1" value="${v.jour}" data-a="vo-jour" aria-label="Jour de voyage"></label>
-      ${liste('vo-saison', V.SAISONS.map((s, i) => [i, s[0]]), v.saison, 'Saison')}${liste('vo-terrain', Object.keys(V.TERRAINS).map((k) => [k, V.TERRAINS[k][0]]), v.terrain, 'Terrain')}
+      ${Cal.regle(G.camp.cal) ? `<button class="btn vo-date" data-a="cal-aller">Jour ${v.jour} · ${V.SAISONS[v.saison][0]}</button>` : `<label class="vo-jour">Jour <input class="champ" type="number" inputmode="numeric" min="1" value="${v.jour}" data-a="vo-jour" aria-label="Jour de voyage"></label>
+      ${liste('vo-saison', V.SAISONS.map((s, i) => [i, s[0]]), v.saison, 'Saison')}`}${liste('vo-terrain', Object.keys(V.TERRAINS).map((k) => [k, V.TERRAINS[k][0]]), v.terrain, 'Terrain')}
       <button class="btn" data-a="vo-cheval" aria-pressed="${v.cheval}">${v.cheval ? 'À cheval' : 'À pied'}</button></div>
       <div class="vo-quarts" role="group" aria-label="Quart de jour">${V.QUARTS.map((q, i) => `<button data-a="vo-quart" data-v="${i}" class="${i < v.q ? 'passe' : ''}" aria-pressed="${i === v.q}">${ASTRE[V.SAISONS[v.saison][1][i]]}<span>${q}</span></button>`).join('')}</div>`;
     if (!noms.length) return tete + `<div class="encadre"><p>Le tableau suit chaque PJ : ajoute d'abord les noms du groupe.</p><button class="btn or" data-a="outil" data-p="persos">Ouvrir Persos</button></div>`;
@@ -1258,14 +1259,108 @@
   }
 
   function panneauJournal(retour) {
-    const et = G.etat;
-    return retour + `<p class="petit" style="margin:10px 0 12px">Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts. Ajoute une note quand tu veux.</p>
-      ${seancePassee() ? '<button class="btn" style="margin-bottom:12px" data-a="prec-ouvrir">Précédemment : la dernière séance</button>' : ''}
-      <button class="btn or plein" style="margin-bottom:14px" data-a="panneau" data-p="experience">${I.bilan}<span>Fin de séance : expérience et bilan</span></button>
-      <label class="lbl" for="note-rapide" style="display:block;margin-bottom:6px">Note rapide</label>
-      <div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Ex. ils ont promis de revenir" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button><button class="btn" data-a="note-tenir">À tenir</button></div>
-      <div class="journal">${et.journal.slice().reverse().map((l) => `<div class="jl ${esc(l.k.split(' ')[0])}"><span class="h">${esc(l.h)}</span><span class="k">${esc(l.k)}</span><span>${inl(l.t)}</span></div>`).join('') || '<p class="petit">Rien pour l\'instant.</p>'}</div>`;
+    return retour + `<div class="cal-notes"><div class="ajout"><input id="note-rapide" class="champ" style="flex:1" data-a="note" placeholder="Note rapide, ex. ils ont promis de revenir" aria-label="Note rapide" enterkeyhint="done"><button class="btn or" data-a="ajouter-note">Ajouter</button><button class="btn" data-a="note-tenir">À tenir</button></div>
+      ${seancePassee() ? '<button class="btn" data-a="prec-ouvrir">Précédemment : la dernière séance</button>' : ''}</div>` + pageChronique();
   }
+
+  // ---------- Calendrier : la roue de l'année, ce qui vient, et les journaux de tous les épisodes à la suite (js/calendrier.js) ----------
+  // Une seule date : le jour du voyage. camp.cal dit où il tombe dans l'année ; la saison du voyage suit.
+  const jourDuJeu = () => (G.camp && Cal.regle(G.camp.cal) ? G.camp.voyage.jour : undefined);
+  function calerSaison() { const c = G.camp; if (c && c.cal && Cal.regle(c.cal)) c.voyage.saison = Cal.date(c.cal, c.voyage.jour).saison; }
+  const aVenir = (a, b) => Cal.venir(G.camp.cal, G.camp.blessures, G.camp.voyage.jour, a, b);
+  // Hors séance, ce qui arrive va dans camp.entre : aucun épisode n'est ouvert.
+  function noterTemps(k, t) { if (G.ecran === 'seance') noter(k, t); else { const m = Date.now(); G.camp.entre.push({ h: hhmm(m), k, t, s: new Date(m).setHours(0, 0, 0, 0), j: jourDuJeu() }); } }
+  function noterJour() { const j = G.camp.voyage.jour; if (!Cal.regle(G.camp.cal)) return; Cal.venir(G.camp.cal, [], j, j, j).forEach((e) => noterTemps(e.k, e.t)); }
+  // Jour après jour, pour que chaque ligne du journal porte le bon jour. Les réserves et les états des PJ ne bougent pas : le voyage est en pause.
+  function passerJours(n) {
+    const v = G.camp.voyage; const de = v.jour;
+    const vus = aVenir(de, de + n).filter((e) => e.j > de || e.k === 'Danger');
+    noterTemps('Temps', n > 1 ? n + ' jours passent' : 'Un jour passe');
+    for (let i = 0; i < n; i++) { v.jour++; passerTemps(24); noterJour(); }
+    Object.assign(v, { q: 0, marches: 0, camp: false, fin: null, dormi: {}, marche: {}, tirages: [] });
+    Object.values(v.pj).forEach((p) => { p.r = null; p.inc = null; });
+    G.ui.cal.res = { n, vus }; G.ui.cal.vue = ''; G.ui.cal.sel = null;
+  }
+  const ongletsAccueil = () => [['calendrier', 'Calendrier'], ['journal', 'Journal'], ['campagne', 'Campagne']].map(([k, t]) => `<button class="btn" data-a="cal-page" data-v="${k}" aria-pressed="${G.ui.cal.page === k}">${t}</button>`).join('');
+  const pageAccueilCampagne = () => ({ calendrier: pageCalendrier, journal: pageChronique }[G.ui.cal.page] || pageCampagne)();
+  const pasAPas = (a, t, moins) => `<div class="cal-pas"><button class="btn" data-a="${a}" data-d="-1" ${moins ? '' : 'disabled'} aria-label="Un de moins">−</button><b>${t}</b><button class="btn" data-a="${a}" data-d="1" aria-label="Un de plus">+</button></div>`;
+  function pageCalendrier() {
+    const cal = G.camp.cal; const u = G.ui.cal; const j = G.camp.voyage.jour; const regle = Cal.regle(cal);
+    const marques = regle ? aVenir(j + 1, j + 300).filter((e) => e.k !== 'Fête').map((e) => e.j) : [];
+    const vue = !regle || u.vue === 'date' ? reglerDate() : u.vue === 'temps' ? choisirTemps() : u.vue === 'ech' ? choisirEcheance() : calAujourdhui();
+    return `<div class="cal ${!regle || u.vue ? 'choix' : ''}"><div>${Cal.roue(cal, j, marques, esc)}</div><div class="cal-cote" data-garde="cal">${vue}</div></div>`;
+  }
+  function calAujourdhui() {
+    const cal = G.camp.cal; const u = G.ui.cal; const j = G.camp.voyage.jour; const res = u.res;
+    return `<h2>Aujourd'hui, jour ${j} de la campagne</h2><p>${esc(Cal.phrase(cal, j))}.</p>
+      ${res ? `<div class="message ok" role="status"><p><b>${res.n > 1 ? res.n + ' jours ont passé.' : 'Un jour a passé.'}</b>${res.vus.length ? ' ' + res.vus.map((e) => esc(e.k === 'Danger' ? e.t + ' (délai écoulé, à toi de trancher)' : e.k === 'Guérison' ? e.t + ' (guérie)' : e.t)).join(' · ') : ' Rien de prévu n\'est arrivé.'}</p>${G.ecran === 'seance' ? '<button class="btn" data-a="annuler">Annuler</button>' : ''}</div>` : ''}
+      <div class="duo"><button class="btn or" data-a="cal-vue" data-v="temps">Passer du temps</button><button class="btn" data-a="cal-vue" data-v="ech">+ Échéance</button></div>
+      <h2>À venir</h2>${aVenir(j, j + 200).map((e) => ligneVenir(e, j)).join('')}
+      <button class="btn cal-regler" data-a="cal-vue" data-v="date">Régler la date</button>`;
+  }
+  const genre = (e) => ({ 'Échéance': 'Échéance, jour ' + e.j, 'Guérison': 'Guérison, jour ' + e.j, Danger: e.fini ? 'Délai écoulé, à toi de trancher' : 'Avant la mort' }[e.k] || 'Fête, jour ' + e.j);
+  const corpsVenir = (e, j) => `<i>${Cal.dans(e.j - j)}</i><span>${e.k === 'Fête' ? `<b>${esc(e.t)}</b>` : esc(e.t)}<small>${genre(e)}</small></span>`;
+  function ligneVenir(e, j) {
+    const u = G.ui.cal; const cle = e.k + e.cle; const ouvert = u.sel === cle;
+    if (e.k === 'Guérison' || e.k === 'Danger') return `<button class="cal-l ${e.k === 'Danger' ? 'danger' : ''}" data-a="bl-voir" data-id="${esc(e.cle)}">${corpsVenir(e, j)}</button>`;
+    const pas = (d, t) => `<button class="btn" data-a="cal-bouger" data-k="${e.k}" data-id="${esc(e.cle)}" data-d="${d}" ${d < 0 && e.j <= j ? 'disabled' : ''}>${t}</button>`;
+    return `<button class="cal-l" data-a="cal-ouvrir" data-v="${esc(cle)}" aria-expanded="${ouvert}">${corpsVenir(e, j)}</button>${ouvert ? `<div class="cal-plus"><div class="duo">${pas(-1, 'Un jour plus tôt')}${pas(1, 'Un jour plus tard')}${e.k === 'Échéance' ? `<button class="btn ${u.suppr === e.cle ? 'rouge' : ''}" data-a="cal-suppr" data-id="${esc(e.cle)}">${u.suppr === e.cle ? 'Supprimer ?' : 'Supprimer'}</button>` : ''}</div>${e.k === 'Fête' ? `<label>Son nom <input class="champ" data-a="cal-nom" data-i="${e.cle % 8}" value="${esc(e.t)}" enterkeyhint="done"></label>` : ''}</div>` : ''}`;
+  }
+  function choisirTemps() {
+    const u = G.ui.cal; const j = G.camp.voyage.jour; const f = Cal.fetes(G.camp.cal, j + 1, j + 420)[0]; const l = aVenir(j, j + u.n).filter((e) => e.j > j || e.k === 'Danger');
+    const choix = [[1, '1 jour'], [7, '1 semaine'], [14, '2 semaines'], [30, '30 jours']].filter(([n]) => n !== f.j - j).concat([[f.j - j, 'Jusqu\'à : ' + f.t]]);
+    return `<h2>Combien de temps passe ?</h2><div class="cal-choix">${choix.map(([n, t]) => `<button class="btn" data-a="cal-n" data-v="${n}" aria-pressed="${u.n === n}">${esc(t)}</button>`).join('')}</div>
+      ${pasAPas('cal-n', pl(u.n, 'jour'), u.n > 1)}<div class="duo"><button class="btn" data-a="cal-vue" data-v="">Fermer</button><button class="btn or" data-a="cal-passer">Passer ${pl(u.n, 'jour')}</button></div>
+      <h2>Ce qui arrive pendant ce temps</h2>${l.map((e) => `<div class="cal-l ${e.k === 'Danger' ? 'danger' : ''}">${corpsVenir(e, j)}</div>`).join('') || '<p>Rien de prévu.</p>'}`;
+  }
+  function choisirEcheance() {
+    const u = G.ui.cal;
+    return `<h2>Une échéance</h2><input class="champ plein" data-a="cal-ech" value="${esc(u.t || '')}" placeholder="Ex. le bateau repart" aria-label="Ce qui arrive" enterkeyhint="done"><div class="cal-choix">${[1, 3, 7, 14, 30, 45].map((n) => `<button class="btn" data-a="cal-n" data-v="${n}" aria-pressed="${u.n === n}">${n === 1 ? 'Demain' : 'Dans ' + n + ' jours'}</button>`).join('')}</div>
+      ${pasAPas('cal-n', 'Dans ' + pl(u.n, 'jour'), u.n > 1)}<div class="duo"><button class="btn" data-a="cal-vue" data-v="">Fermer</button><button class="btn or" data-a="cal-ajouter">Ajouter</button></div>`;
+  }
+  function reglerDate() {
+    const u = G.ui.cal; const regle = Cal.regle(G.camp.cal); const j = G.camp.voyage.jour; const max = Cal.duree(u.i);
+    return `<h2>Où en est ta campagne ?</h2><p>${regle ? 'Les échéances gardent leur jour de campagne. Les fêtes décalées reviennent à leur date normale.' : 'Choisis la période en cours dans ton histoire.'}</p>
+      <div class="cal-choix deux">${Cal.FETES.map((f, i) => `<button class="btn" data-a="cal-periode" data-v="${i}" aria-pressed="${u.i === i}">${esc(f[2])}</button>`).join('')}</div>
+      <div class="cal-pas"><button class="btn" data-a="cal-jour" data-d="-5" ${u.jour > 1 ? '' : 'disabled'} aria-label="Cinq jours plus tôt">−5</button><button class="btn" data-a="cal-jour" data-d="-1" ${u.jour > 1 ? '' : 'disabled'} aria-label="Un jour plus tôt">−</button><b>Jour ${u.jour} sur ${max}</b><button class="btn" data-a="cal-jour" data-d="1" ${u.jour < max ? '' : 'disabled'} aria-label="Un jour plus tard">+</button><button class="btn" data-a="cal-jour" data-d="5" ${u.jour < max ? '' : 'disabled'} aria-label="Cinq jours plus tard">+5</button></div>
+      <div class="duo">${regle ? '<button class="btn" data-a="cal-vue" data-v="">Fermer</button>' : ''}<button class="btn or" data-a="cal-regler">C'est la bonne date</button></div>
+      <label class="cal-num">Jour de la campagne <input class="champ" type="number" inputmode="numeric" min="1" max="9999" id="cal-num" value="${u.num || j}"></label>`;
+  }
+  // En haut de la scène, seulement quand quelque chose tombe dans les trois jours.
+  function bandeDate() {
+    if (!Cal.regle(G.camp.cal)) return '';
+    const j = G.camp.voyage.jour; const l = aVenir(j, j + 3).filter((e) => e.k !== 'Danger'); if (!l.length) return '';
+    const d = Cal.date(G.camp.cal, j);
+    return `<button class="cal-bande" data-a="cal-aller"><b>${esc(d.periode)}, jour ${d.n}</b><span>${esc(l[0].t)}${l.length > 1 ? ` <small>et ${pl(l.length - 1, 'autre')}</small>` : ''}</span><i>${Cal.dans(l[0].j - j)}</i></button>`;
+  }
+
+  // Les journaux des autres épisodes ne changent pas pendant la séance : relus seulement si leur texte a changé.
+  const journauxLus = new Map();
+  function journalDe(id) {
+    const brut = Co.getItem(K.etat(id)); const vu = journauxLus.get(id);
+    if (!vu || vu.brut !== brut) { let l = []; try { l = (JSON.parse(brut) || {}).journal || []; } catch (e) {} journauxLus.set(id, { brut, l }); }
+    return journauxLus.get(id).l;
+  }
+  function chronique() {
+    const ici = G.ecran === 'seance' ? G.ep.id : null;
+    const l = listePaquets().map((p) => ({ id: p.id, titre: p.titre, l: p.id === ici ? G.etat.journal : journalDe(p.id) }));
+    if (ici && !l.some((x) => x.id === ici)) l.push({ id: ici, titre: G.ep.titre, l: G.etat.journal });
+    return Cal.chronique(l.concat(G.camp.journaux.map((x, i) => ({ id: 'garde' + i, titre: x.titre, l: x.l })), { id: 'entre', titre: 'Entre deux séances', l: G.camp.entre }));
+  }
+  // Supprimer un épisode n'efface pas ce qui a été joué.
+  function garderJournal(id) { const l = journalDe(id); const p = listePaquets().find((x) => x.id === id); if (l.length) G.camp.journaux.push({ titre: p ? p.titre : 'Épisode supprimé', l: l.map(({ h, k, t, s, j }) => ({ h, k, t, s, j })) }); }
+  const SEANCES = 6; // au-delà, un bouton montre la suite : la page reste légère
+  function listeChronique() {
+    const q = G.ui.cal.q.trim(); let l = chronique();
+    const marque = (t) => { const m = q && Cal.trouver(t, q); return m ? m.map((x, i) => (i % 2 ? '<mark>' + esc(x) + '</mark>' : esc(x))).join('') : esc(t); };
+    if (q) l = l.map((g) => Object.assign({}, g, { l: g.l.filter((x) => Cal.trouver(sansMarques(x.t), q)) })).filter((g) => g.l.length);
+    const n = l.reduce((x, g) => x + g.l.length, 0); const vus = q || G.ui.cal.tout ? l : l.slice(0, SEANCES);
+    if (!n) return `<p class="petit">${q ? 'Rien dans les journaux pour « ' + esc(q) + ' ».' : 'Rien pour l\'instant. Il se remplit tout seul : scènes jouées, choix, indices trouvés, morts.'}</p>`;
+    const quand = (g) => (g.quand ? new Date(g.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'date non notée');
+    return (q ? `<p class="petit">${pl(n, 'ligne')} dans tous les épisodes</p>` : '') + vus.map((g) => `<h2 class="cal-seance">${esc(g.titre)}<small>${quand(g)}</small></h2><div class="journal">${g.l.slice().reverse().map((x) => `<div class="jl ${esc(x.k.split(' ')[0])}"><span class="h">${x.j ? 'Jour ' + x.j : esc(x.h)}</span><span class="k">${esc(x.k)}</span><span>${q ? marque(sansMarques(x.t)) : inl(x.t)}</span></div>`).join('')}</div>`).join('')
+      + (vus.length < l.length ? `<button class="btn plein" style="margin-top:14px" data-a="cal-tout">Voir ${pl(l.length - vus.length, 'séance')} de plus</button>` : '');
+  }
+  const pageChronique = () => `<div class="cal-cherche"><input class="champ" type="search" data-a="cal-q" value="${esc(G.ui.cal.q)}" placeholder="Retrouver un nom dans tous les épisodes" aria-label="Retrouver un nom dans tous les épisodes"></div><div data-chronique>${listeChronique()}</div>`;
 
   // ---------- Expérience : dix questions, un tableau. et.exp garde, par séance, seulement ce que le meneur a touché ----------
   // La séance racontée est la dernière notée, même quand on remplit le tableau le lendemain.
@@ -1293,7 +1388,7 @@
   function bilanMd() {
     const et = G.etat;
     const d = new Date();
-    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Fort', 'Le fort'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Relance', 'Relances utilisées'], ['Note', 'Notes']];
+    const groupes = [['Scène jouée', 'Scènes jouées'], ['Choix', 'Choix des joueurs'], ['Indice', 'Indices trouvés'], ['Fort', 'Le fort'], ['Blessure', 'Blessures critiques'], ['Mort', 'Morts'], ['Hors combat', 'Hors combat, encore en vie'], ['Voyage', 'Voyage'], ['Temps', 'Le temps qui passe'], ['Fête', 'Fêtes'], ['Échéance', 'Échéances arrivées'], ['Incident', 'Incidents de voyage'], ['Légende', 'Légendes entendues'], ['Objet', 'Objets de la campagne'], ['Percé', 'Déguisements percés'], ['Réglé', 'Promesses et conséquences réglées'], ['Horloge', 'Horloges arrivées au bout'], ['PNJ', 'PNJ improvisés'], ['Relance', 'Relances utilisées'], ['Note', 'Notes']];
     const parties = groupes.map(([k, titre]) => { const it = et.journal.filter((l) => l.k === k); return it.length ? '### ' + titre + '\n' + it.map((l) => '- ' + l.h + ' · ' + l.t).join('\n') + '\n' : ''; }).filter(Boolean);
     const sautees = G.ep.scenes.filter((s) => !et.jouees.includes(s.id)).map((s) => '- Scène ' + s.num + ' · ' + s.titre);
     if (sautees.length) parties.push('### Scènes non jouées\n' + sautees.join('\n') + '\n');
@@ -1316,14 +1411,14 @@
   // ---------- Campagne : ce qui passe d'un épisode à l'autre ----------
   // tenir : promesses et conséquences ; indices : jamais trouvés dans les autres épisodes ; horloges ; etats : par nom ; pnj : improvisés gardés.
   // En répétition, G.camp est une copie qui n'est jamais écrite.
-  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], carnet: [], idee: '', etoffe: {}, blessures: [], saisie: null, fort: null }, lireJ(K.campagne, {}));
+  const lireCampagne = () => Object.assign({ v: 1, tenir: [], indices: [], horloges: [], etats: {}, pnj: [], voyage: V.neuf(), fil: { legendes: {}, objets: {}, visages: {} }, notesFil: [], rencontres: {}, groupe: [], carnet: [], idee: '', etoffe: {}, blessures: [], saisie: null, fort: null, cal: Cal.neuf(), entre: [], journaux: [] }, lireJ(K.campagne, {}));
   const idCampagne = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const titreCourt = (t) => String(t).split(/\s+[—–]\s+/)[0];
   const sansMarques = (t) => String(t || '').replace(/!?\[\[(?:[^\]|]*\|)?([^\]|#]+)(?:#[^\]|]*)?\]\]/g, '$1').replace(/\*+/g, '').trim();
   // Depuis l'accueil, il n'y a pas de séance ouverte : seule la campagne est écrite.
   function faireCampagne(fn) {
     if (G.ecran === 'seance') { faire(fn); return; }
-    fn(); ecrireJ(K.campagne, G.camp); rendre();
+    fn(); calerSaison(); ecrireJ(K.campagne, G.camp); rendre();
   }
   function noterCampagne(k, t, cle, oui) {
     if (G.ecran !== 'seance') return;
@@ -2285,7 +2380,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const prevu = sc.prevu && cur && ((sc.prevu.video && sc.prevu.video === cur.video) || (sc.prevu.liste && sc.prevu.liste === cur.liste));
     const couleur = mu.statut === 'horsligne' || mu.statut === 'erreur' ? '#f2c48d' : mu.statut === 'silence' ? '#f0a49c' : mu.statut === 'lecture' ? (prevu ? '#b5cfa8' : '#d8b865') : '#a8998a';
     const txtStatut = (statuts[mu.statut] || '') + (mu.detail && mu.statut === 'erreur' ? ' : ' + mu.detail : '') + (mu.statut === 'lecture' ? (prevu ? ' · prévu ici' : ' · choisi à la main') : '');
-    const actId = et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : ['experience', 'bilan', 'campagne'].includes(et.panneau) ? 'journal' : et.panneau;
+    const actId = et.fiche ? '' : et.cote ? (et.cote === 'regles' ? 'chercher' : et.cote) : ['experience', 'bilan', 'campagne', 'calendrier'].includes(et.panneau) ? 'journal' : et.panneau;
     const outil = ([id, lib, cls]) => `<button class="outil ${cls || ''}" data-a="outil" data-p="${id}" aria-pressed="${id === 'route' ? G.ui.voirRoute : actId === id}">${I[id]}<span>${lib}</span></button>`;
     const amb = AMB5.find(([cle]) => cur && cur.amb === cle);
     const ambiance = `<button class="outil amb" style="--c:${amb ? amb[2] : '#ece4d6'}" data-a="volet" aria-expanded="${G.ui.volet}" aria-label="Ambiances${amb ? ', en cours : ' + amb[1] : ''}">${I[amb ? amb[3] : 'ambiance']}<span>Ambiance</span></button>`;
@@ -2317,7 +2412,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const lect = $('#lecteur');
     if (G.ecran !== 'seance' || !G.ep) {
       app.className = '';
-      app.innerHTML = G.ecran === 'campagne' && G.ui.camp.onglet === 'fort' ? `<div class="accueil page-fort">${pageFort()}</div>` : G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1></div>${pageCampagne()}</div>` : G.ecran === 'idees' ? pageIdees() : rendreAccueil();
+      app.innerHTML = G.ecran === 'campagne' && G.ui.camp.onglet === 'fort' ? `<div class="accueil page-fort">${pageFort()}</div>` : G.ecran === 'campagne' ? `<div class="accueil"><div class="camp-tete"><button class="btn" data-a="accueil">‹ Accueil</button><h1>Campagne</h1>${ongletsAccueil()}</div>${pageAccueilCampagne()}</div>` : G.ecran === 'idees' ? pageIdees() : rendreAccueil();
       montrerOnglet(); montrerChantier(); app.querySelectorAll('[data-garde]').forEach((el) => { if (pos[el.dataset.garde] != null && !nouveau) el.scrollTop = pos[el.dataset.garde]; });
       lect.classList.toggle('cache-accueil', !lect.classList.contains('actif'));
       lect.style.bottom = '12px';
@@ -2431,6 +2526,23 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
   // La règle ouverte remonte en haut de la colonne, pour se lire d'un coup.
   function montrerRegle() { const o = $('.ru.ouv'); const c = $('[data-regles]'); if (o && c) c.scrollTop += o.getBoundingClientRect().top - c.getBoundingClientRect().top - 4; }
   const ACT = {
+    'cal-page': (el) => { Object.assign(G.ui.cal, { page: el.dataset.v, vue: '', sel: null, res: null, q: '', tout: false }); rendre(true); },
+    'cal-aller': () => { Object.assign(G.ui.cal, { vue: '', sel: null, res: null }); faire((et) => { et.panneau = 'calendrier'; et.fiche = null; et.cote = null; }, { hist: false }); },
+    'cal-vue': (el) => {
+      const u = G.ui.cal; u.vue = el.dataset.v; u.res = null; u.n = 7; u.t = ''; u.sel = null; u.num = null;
+      if (u.vue === 'date') { const d = Cal.date(G.camp.cal, G.camp.voyage.jour); u.i = d.i; u.jour = d.n; }
+      rendre();
+    },
+    'cal-n': (el) => { const u = G.ui.cal; u.n = Math.max(1, Math.min(365, el.dataset.v ? +el.dataset.v : u.n + +el.dataset.d)); rendre(); },
+    'cal-passer': () => faireCampagne(() => passerJours(G.ui.cal.n)),
+    'cal-ajouter': () => { const u = G.ui.cal; const t = (u.t || '').trim(); if (!t) { $('[data-a="cal-ech"]').focus(); return; } faireCampagne(() => { G.camp.cal.ech.push({ id: idCampagne(), j: G.camp.voyage.jour + u.n, t }); u.vue = ''; u.t = ''; }); },
+    'cal-ouvrir': (el) => { const u = G.ui.cal; u.sel = u.sel === el.dataset.v ? null : el.dataset.v; u.suppr = null; rendre(); },
+    'cal-bouger': (el) => faireCampagne(() => { const c = G.camp.cal; const d = +el.dataset.d; if (el.dataset.k === 'Fête') Cal.decaler(c, +el.dataset.id, d); else { const e = c.ech.find((x) => x.id === el.dataset.id); if (e) e.j += d; } }),
+    'cal-suppr': (el) => { const u = G.ui.cal; const id = el.dataset.id; if (u.suppr !== id) { u.suppr = id; rendre(); return; } faireCampagne(() => { G.camp.cal.ech = G.camp.cal.ech.filter((e) => e.id !== id); u.suppr = null; u.sel = null; }); },
+    'cal-periode': (el) => { const u = G.ui.cal; u.i = +el.dataset.v; u.jour = Math.min(u.jour, Cal.duree(u.i)); rendre(); },
+    'cal-jour': (el) => { const u = G.ui.cal; u.jour = Math.max(1, Math.min(Cal.duree(u.i), u.jour + +el.dataset.d)); rendre(); },
+    'cal-regler': () => { const u = G.ui.cal; const n = Math.max(1, Math.min(9999, parseInt($('#cal-num').value, 10) || G.camp.voyage.jour)); faireCampagne(() => { const c = G.camp; const e = n - c.voyage.jour; c.cal.ech.forEach((x) => { x.j += e; }); c.voyage.jour = n; Cal.regler(c.cal, n, u.i, u.jour); u.vue = ''; u.num = null; }); },
+    'cal-tout': () => { G.ui.cal.tout = true; rendre(); },
     ouvrir: (el) => { const { id, force } = el.dataset; G.message = null; entrer(id, { force }, () => ouvrirEpisode(id)); },
     repeter: (el) => { const { id } = el.dataset; G.message = null; entrer(id, { rep: true }, () => ouvrirEpisode(id, true)); },
     verifier: (el) => { const { id } = el.dataset; G.message = null; entrer(id, {}, () => { ouvrirEpisode(id); faire((et) => { et.panneau = 'verifier'; }, { hist: false }); }); },
@@ -2462,7 +2574,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const id = el.dataset.id; const v = Co.ailleurs();
       if (v) { G.message = { type: 'alerte', texte: 'Une séance est ouverte sur ' + v.nom + ' : termine-la avant de supprimer un épisode.' }; rendre(); return; }
       if (G.suppr !== id) { G.suppr = id; rendre(); return; }
-      reporterIndices(id); garderNotesFil(id); ecrireJ(K.campagne, G.camp);
+      reporterIndices(id); garderNotesFil(id); garderJournal(id); ecrireJ(K.campagne, G.camp);
       Co.removeItem(K.paquet(id)); Co.removeItem(K.etat(id)); Co.removeItem(K.etat(id, true));
       ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
       if (Co.getItem(K.dernier) === id) Co.removeItem(K.dernier);
@@ -2520,7 +2632,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       const finir = (plus) => { try { sessionStorage.setItem(MEM + 'message', 'Données du site de dev copiées ici.' + plus); } catch (e) {} location.replace(location.pathname); };
       Im.copier(Canal.neutre, MEM).then(() => finir(''), () => finir(' Les images n\'ont pas pu être copiées : importe à nouveau le dossier.'));
     },
-    campagne: () => { G.message = null; G.suppr = null; entrer(null, {}, () => { G.ecran = 'campagne'; rendre(); }); },
+    campagne: () => { G.message = null; G.suppr = null; Object.assign(G.ui.cal, { page: 'campagne', vue: '', sel: null, res: null, q: '', tout: false }); entrer(null, {}, () => { G.ecran = 'campagne'; rendre(); }); },
     'camp-indice': (el) => faire((et) => { basculerIndice(et, el.dataset.k); basculerRegle(el.dataset.k); }),
     'camp-regler': (el) => faireCampagne(() => {
       const l = G.camp.tenir.concat(G.camp.indices).find((x) => x.id === el.dataset.id); if (!l) return;
@@ -2571,7 +2683,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (b.s !== 'fin' && G.ui.camp.supprB !== b.id) { G.ui.camp.supprB = b.id; rendre(); return; }
       G.ui.camp.supprB = null; G.ui.camp.ouvert = false; faireCampagne(() => { G.camp.blessures = G.camp.blessures.filter((x) => x !== b); if (b.s !== 'fin') noterBlessure(b, null); });
     },
-    'bl-temps': (el) => faireCampagne(() => passerTemps(+el.dataset.v)),
+    'bl-temps': (el) => faireCampagne(() => { if (+el.dataset.v === 24 && Cal.regle(G.camp.cal)) { passerJours(1); G.ui.cal.res = null; } else passerTemps(+el.dataset.v); }),
     'fil-onglet': (el) => { G.ui.camp.onglet = el.dataset.v; G.ui.camp.ouvert = false; if (el.dataset.v === 'fort') { allerFort(); if (G.ecran === 'seance') sauver(); } rendre(); },
     fo: (el) => toucherFort(el.dataset.k, el.dataset.v, el.dataset.n),
     'fort-voir': () => { if (G.ecran === 'seance') faire(() => allerFort(), { hist: false }); else { allerFort(); rendre(); } },
@@ -2636,7 +2748,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
         }
         if (p === 'persos' || p === 'chercher') { const ouvert = !et.fiche && (et.cote === p || (p === 'chercher' && et.cote === 'regles')); et.fiche = null; et.cote = ouvert ? null : p; return; }
         if (p === 'combat' && !et.combat) { const b = premierCombat(scene().blocs); if (b) { et.combat = nouveauCombat(b.groupes, b.consignes); donnerCartes(et); } }
-        et.panneau = et.panneau === p || (p === 'journal' && et.panneau === 'campagne') ? 'scene' : p;
+        et.panneau = et.panneau === p || (p === 'journal' && ['campagne', 'calendrier'].includes(et.panneau)) ? 'scene' : p;
         if (p === 'rencontre') et.rencontre = et.rencontre.note ? { table: et.rencontre.table, choix: null } : Object.assign({}, et.rencontre, { voyage: false }); // la dernière est jouée : on repart de la table
         if (et.panneau === 'combat' || et.panneau === 'voyage') { et.fiche = null; et.cote = null; }
         if (et.panneau === 'voyage') G.ui.voy.ouvert = false;
@@ -2684,7 +2796,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       x.de = G.ep.id; et.improvises.push(x); noterPnj(x);
     }),
     'pnj-voir': (el) => faire((et) => { const x = et.improvises.find((y) => y.id === el.dataset.id); if (!x) return; const p = et.pnj = et.pnj || { peuple: 'humain', recents: [], carte: null }; if (!p.carte || p.carte.id !== x.id) { p.avant = p.carte; p.carte = { id: x.id, g: x.g, nom: x.nom, ton: x.ton, trait: x.trait }; } et.fiche = null; et.cote = 'pnj'; }, { hist: false }),
-    panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; faire((et) => { et.panneau = el.dataset.p; if (et.panneau === 'experience') { et.fiche = null; et.cote = null; } if (et.panneau === 'bilan') reponsesExp(et); }, { hist: false }); },
+    panneau: (el) => { G.ui.copie = false; G.ui.sauve = ''; G.ui.copieVerif = false; G.message = null; Object.assign(G.ui.cal, { vue: '', sel: null, res: null, q: '', tout: false }); faire((et) => { et.panneau = el.dataset.p; if (et.panneau === 'experience' || et.panneau === 'calendrier') { et.fiche = null; et.cote = null; } if (et.panneau === 'bilan') reponsesExp(et); }, { hist: false }); },
     image: (el) => {
       const cle = el.dataset.k;
       if (!G.images[cle]) return;
@@ -2791,7 +2903,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     'vo-dormi': (el) => faireVoyage((v) => { v.dormi[el.dataset.n] = !v.dormi[el.dataset.n]; }),
     'vo-regler': (el) => { G.ui.voy.qui = el.dataset.n; G.ui.voy.reserves = true; G.ui.voy.ouvert = true; faireVoyage((v) => { v.fin = null; }); },
     'vo-retour': () => faireVoyage((v) => { v.fin = null; }),
-    'vo-jour-suivant': () => faireVoyage((v, noms) => { passerTemps(6); V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); }),
+    'vo-jour-suivant': () => faireVoyage((v, noms) => { passerTemps(6); V.nouveauJour(v, noms); const e = noms.filter((n) => v.pj[n].e.length).map((n) => n + ' : ' + v.pj[n].e.join(', ').toLowerCase()); noter('Voyage', 'Jour ' + v.jour + (e.length ? ' · ' + e.join(' · ') : '')); noterJour(); }),
     'vo-rencontre': () => faire((et) => {
       const v = G.camp.voyage; if (!v.tirages.includes(v.q)) v.tirages.push(v.q);
       et.panneau = 'rencontre'; et.fiche = null; et.cote = null; et.rencontre = { table: null, choix: null, voyage: true };
@@ -2869,6 +2981,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     if (/^importer/.test(el.dataset.a || '') && el.files && el.files.length) { importer(el.files, el.dataset.cible); el.value = ''; }
     if (el.dataset.a === 'vo-saison') faireVoyage((v) => { v.saison = +el.value; });
     if (el.dataset.a === 'r-table' && el.value) faire((et) => { et.rencontre = { table: el.value, choix: null, voyage: et.rencontre.voyage }; }, { hist: false });
+    if (el.dataset.a === 'cal-nom') { const i = +el.dataset.i; const t = el.value.trim(); faireCampagne(() => { if (t && t !== Cal.FETES[i][0]) G.camp.cal.noms[i] = t; else delete G.camp.cal.noms[i]; }); }
     if (el.dataset.a === 'vo-terrain') faireVoyage((v) => { v.terrain = el.value; });
     if (el.dataset.a === 'vo-jour') faireVoyage((v) => { v.jour = Math.max(1, Math.min(9999, parseInt(el.value, 10) || v.jour)); });
     if (el.dataset.a === 'pnj-peuple') faire((et) => { et.pnj.peuple = el.value; tirerPnj(et.pnj); }, { hist: false });
@@ -2888,6 +3001,9 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp);
       if (vide !== !G.camp.saisie.main.nom) { const p = el.selectionStart; rendre(); const n = document.getElementById(el.id); n.focus(); n.setSelectionRange(p, p); }
     }
+    if (el.dataset && el.dataset.a === 'cal-ech') G.ui.cal.t = el.value;
+    if (el.id === 'cal-num') G.ui.cal.num = el.value;
+    if (el.dataset && el.dataset.a === 'cal-q') { G.ui.cal.q = el.value; $('[data-chronique]').innerHTML = listeChronique(); }
     if (el.dataset && el.dataset.a === 'fo-question') { G.camp.fort.q = el.value; if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp); }
     if (el.dataset && el.dataset.a === 'fo-texte') { const x = G.ui.fort[el.dataset.k]; x[el.dataset.c] = el.value; const b = $('[data-fo-ok]'); if (b) b.disabled = !x.nom.trim(); }
     if (el.dataset && el.dataset.a === 'idee-texte') { G.camp.idee = el.value; G.ui.carnet.dite = false; $('[data-a="idee-garder"]').disabled = !el.value.trim(); sauver(); }
@@ -2906,6 +3022,8 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const a = ev.target.dataset.a;
     if (a === 'pnj-qui') ev.target.blur();
     if (a === 'note') ACT['ajouter-note']();
+    if (a === 'cal-ech') ACT['cal-ajouter']();
+    if (a === 'cal-nom' || a === 'cal-q') ev.target.blur();
     if (a === 'camp-texte' || a === 'camp-fin') ACT['camp-' + G.ui.camp.ajout]();
     if (a === 'marque-libre') ACT['marque-ok'](ev.target);
     if (a === 'pj-nom') ACT['pj-ajouter']();
