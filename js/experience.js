@@ -19,10 +19,12 @@
     const tombes = lignes.filter((l) => l.k === 'Mort' || l.k === 'Hors combat'); const monstres = tombes.filter(estMonstre);
     const vus = monstres.length ? monstres : tombes;
     if (vus.length) r.monstre = { indice: (monstres.length ? 'Au journal : ' : 'Pas un monstre ? ') + vus[0].t.replace(/ \(round \d+\)$/, '') + (vus.length > 1 ? ' et ' + (vus.length - 1) + (vus.length > 2 ? ' autres' : ' autre') : ''), coche: monstres.length > 0 };
+    // Un secret ou un Atout marqué « Joué » dans une scène : la case de ce PJ seulement (voir js/histoire.js).
+    ['atout', 'secret'].forEach((q) => { const pour = [...new Set(lignes.filter((l) => l.k === 'Histoire' && l.cle.split('|')[1] === q).map((l) => l.cle.split('|')[2]))]; if (pour.length) r[q] = { indice: 'Joué : ' + pour.join(', '), pour }; });
     return r;
   }
   // rep : { 'question|PJ': true ou false }, seulement ce que le meneur a touché. Un absent ne gagne rien, mais ses réponses restent.
-  const brut = (rep, j, q, n) => { const v = rep[q + '|' + n]; return v == null ? !!(j[q] && j[q].coche) : v; };
+  const brut = (rep, j, q, n) => { const v = rep[q + '|' + n]; return v == null ? !!(j[q] && (j[q].coche || (j[q].pour || []).includes(n))) : v; };
   const oui = (rep, j, q, n) => brut(rep, j, 'present', n) && brut(rep, j, q, n);
   const total = (rep, j, n) => QUESTIONS.filter(([q]) => oui(rep, j, q, n)).length;
   function basculer(rep, j, q, n) { rep[q + '|' + n] = !brut(rep, j, q, n); }
