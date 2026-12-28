@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b130c">
+<meta name="robots" content="noindex">
+<title>Essai : la musique à côté</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1b130c; color: #f3e9d6; font: 20px/1.4 system-ui, Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 0 0 6px; } h2 { font-size: 22px; margin: 0 0 6px; color: #dcb04e; } p { margin: 0 0 12px; }
+  section { border: 1px solid #6b5334; border-radius: 6px; background: #271c12; padding: 16px; margin: 16px 0; }
+  input { width: 100%; font: inherit; color: inherit; background: #130d08; border: 1px solid #6b5334; border-radius: 6px; padding: 12px; margin: 0 0 12px; }
+  .rang { display: flex; flex-wrap: wrap; gap: 10px; }
+  button, a.b { flex: 1 1 150px; min-height: 60px; display: flex; align-items: center; justify-content: center; text-align: center; font: inherit; font-weight: 700; color: inherit; text-decoration: none; background: #2b2015; border: 1px solid #6b5334; border-radius: 6px; padding: 8px 12px; cursor: pointer; touch-action: manipulation; }
+  .or { border: 2px solid #dcb04e; background: #49340f; color: #fbeabd; } [aria-pressed="true"] { border: 2px solid #dcb04e; background: #49340f; }
+  a[aria-disabled="true"] { opacity: .45; } .q { margin: 16px 0 8px; font-weight: 700; } .info { color: #bda98a; font-size: 18px; margin: 10px 0 0; } .info:empty { display: none; }
+  :focus-visible { outline: 3px solid #dcb04e; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<h1>La musique à côté : l'essai</h1>
+<p>Deux minutes, sur la tablette, avec l'enceinte allumée. Rien n'est envoyé : tes réponses restent ici jusqu'à ce que tu les copies.</p>
+
+<section>
+  <h2>1. Lancer une playlist</h2>
+  <p>Dans YouTube, ouvre une de tes playlists, lance-la, puis « Partager » et « Copier le lien ». Colle-le ici.</p>
+  <input id="lien" type="url" inputmode="url" placeholder="https://youtube.com/…" aria-label="Lien de la playlist">
+  <div class="rang"><a class="b or" id="yt" href="#">Lancer dans YouTube</a><a class="b" id="ytm" href="#">Lancer dans YouTube Music</a></div>
+  <p class="info" id="absence" aria-live="polite"></p>
+  <p class="q">La musique est partie toute seule ?</p><div class="rang" data-q="Départ"></div>
+  <p class="q">De retour ici, elle continue ?</p><div class="rang" data-q="Retour"></div>
+</section>
+
+<section>
+  <h2>2. Frapper pendant la musique</h2>
+  <p>Touche plusieurs fois, musique en marche.</p>
+  <div class="rang"><button class="or" id="epee">Coup d'épée</button></div>
+  <p class="q">Que fait la musique ?</p><div class="rang" data-q="Bruits"></div>
+</section>
+
+<section>
+  <h2>3. Faire silence d'ici</h2>
+  <p>L'appli ne commande pas YouTube, mais elle peut demander la parole : YouTube doit alors se taire.</p>
+  <div class="rang"><button class="or" id="silence">Silence</button></div>
+  <p class="info" id="etat" aria-live="polite"></p>
+  <p class="q">Que fait la musique ?</p><div class="rang" data-q="Silence"></div>
+  <p class="q">Pour la relancer, le bouton lecture de l'enceinte marche ?</p><div class="rang" data-q="Enceinte"></div>
+</section>
+
+<section>
+  <h2>4. Me donner le résultat</h2>
+  <div class="rang"><button class="or" id="copier">Copier mes réponses</button></div>
+  <p class="info" id="bilan" aria-live="polite" style="white-space:pre-line"></p>
+</section>
+</main>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const CLE = 'ecran-mj-test/musique'; let m = { r: {} };
+try { m = Object.assign(m, JSON.parse(localStorage.getItem(CLE) || '{}')); } catch (e) {}
+const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(m)); } catch (e) {} };
+
+// Les réponses
+const CHOIX = { 'Départ': ['Oui', 'Il a fallu toucher lecture', 'Non'], Retour: ['Oui', 'Oui, avec une petite fenêtre', 'Non, elle s\'arrête'], Bruits: ['Elle continue', 'Elle baisse un instant', 'Elle se coupe'], Silence: ['Elle s\'arrête', 'Elle baisse', 'Rien ne change'], Enceinte: ['Oui', 'Non', 'Pas de bouton'] };
+document.querySelectorAll('[data-q]').forEach((d) => {
+  const q = d.dataset.q; const peindre = () => d.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(m.r[q] === b.textContent)));
+  CHOIX[q].forEach((t) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { m.r[q] = t; garder(); peindre(); }; d.append(b); }); peindre();
+});
+
+// Le lien : ouvert directement dans l'application voulue (Android), ou dans le navigateur ailleurs
+function liens() {
+  const t = $('#lien').value; const v = (/(?:[?&]v=|youtu\.be\/)([\w-]{11})/.exec(t) || [])[1]; const l = (/[?&]list=([\w-]+)/.exec(t) || [])[1];
+  const chemin = v ? '/watch?v=' + v + (l ? '&list=' + l : '') : l ? '/playlist?list=' + l : '';
+  [['#yt', 'www.youtube.com', 'com.google.android.youtube'], ['#ytm', 'music.youtube.com', 'com.google.android.apps.youtube.music']].forEach(([s, hote, appli]) => {
+    const a = $(s); const web = 'https://' + hote + chemin; a.setAttribute('aria-disabled', String(!chemin));
+    if (!chemin) { a.removeAttribute('href'); return; }
+    a.href = /Android/.test(navigator.userAgent) ? `intent://${hote}${chemin}#Intent;scheme=https;package=${appli};S.browser_fallback_url=${encodeURIComponent(web)};end` : web;
+    if (!/Android/.test(navigator.userAgent)) a.target = '_blank';
+  });
+}
+$('#lien').value = m.lien || ''; $('#lien').oninput = () => { m.lien = $('#lien').value; garder(); liens(); }; liens();
+['#yt', '#ytm'].forEach((s) => { $(s).onclick = () => { m.appli = s === '#yt' ? 'YouTube' : 'YouTube Music'; m.parti = Date.now(); garder(); }; });
+const retour = () => { if (document.hidden || !m.parti) return; const s = Math.round((Date.now() - m.parti) / 1000); if (s < 1) return; m.absence = s; m.parti = 0; garder(); $('#absence').textContent = 'Tu as quitté cet écran ' + s + ' s.'; };
+document.addEventListener('visibilitychange', retour); retour();
+
+// Le bruit passe par Web Audio, comme dans l'appli
+let ctx = null; let bruit = null;
+$('#epee').onclick = async () => {
+  ctx = ctx || new AudioContext(); if (ctx.state !== 'running') await ctx.resume();
+  bruit = bruit || await ctx.decodeAudioData(await (await fetch('../sons/epee-01.mp3')).arrayBuffer());
+  const s = ctx.createBufferSource(); s.buffer = bruit; s.connect(ctx.destination); s.start();
+};
+
+// Silence : un vrai lecteur audio, long et presque muet, prend la parole ; Android demande alors aux autres de se taire
+function souffle() {
+  const f = 8000; const n = f * 12; const d = new DataView(new ArrayBuffer(44 + n * 2)); const mot = (o, t) => [...t].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+  mot(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); mot(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, f, true); d.setUint32(28, f * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); mot(36, 'data'); d.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, 330 * Math.sin(2 * Math.PI * 45 * i / f), true);
+  return URL.createObjectURL(new Blob([d], { type: 'audio/wav' }));
+}
+let voix = null; let fin = 0;
+$('#silence').onclick = async () => {
+  voix = voix || new Audio(souffle()); voix.currentTime = 0; clearTimeout(fin);
+  try { await voix.play(); $('#etat').textContent = 'L\'appli a pris la parole pendant trois secondes.'; } catch (e) { $('#etat').textContent = 'Le navigateur a refusé : ' + e.name; }
+  fin = setTimeout(() => voix.pause(), 3000);
+};
+
+$('#copier').onclick = async () => {
+  const t = ['Essai de la musique à côté'].concat(m.appli ? ['Application : ' + m.appli] : [], m.absence ? ['Hors de l\'écran : ' + m.absence + ' s'] : [], Object.keys(CHOIX).map((q) => q + ' : ' + (m.r[q] || 'pas répondu'))).join('\n');
+  try { await navigator.clipboard.writeText(t); $('#bilan').textContent = 'Copié. Colle-le dans notre conversation.\n\n' + t; } catch (e) { $('#bilan').textContent = t; }
+};
+</script>
+</body>
+</html>
