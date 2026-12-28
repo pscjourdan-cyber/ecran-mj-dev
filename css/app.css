@@ -176,6 +176,11 @@ main.scene.masque { visibility: hidden; }
 .case { display: inline-flex; width: 40px; height: 40px; margin: 2px; align-items: center; justify-content: center; border-radius: 8px; border: 2px solid #6a5a48; background: transparent; font-size: 20px; font-weight: 700; color: var(--texte); vertical-align: middle; }
 .case[aria-pressed="true"] { background: var(--rouge); border-color: var(--rouge); color: #fff; }
 .b-cases { display: flex; flex-wrap: wrap; gap: 4px; }
+.b-cases-t { display: grid; gap: 8px; margin: 10px 0; }
+.b-cases-t > div { display: flex; align-items: flex-start; gap: 12px; }
+.b-cases-t .case { flex: none; width: 44px; height: 44px; margin: 0; }
+.b-cases-t span { padding-top: 6px; }
+.b-cases-t .cochee > span { opacity: .6; }
 .b-combat-l { display: flex; }
 .b-combat { min-height: 52px; border-radius: 26px; border: 2px solid var(--rouge); background: #3a1a1a; color: #fbe3df; font-size: 17px; display: inline-flex; align-items: center; gap: 10px; padding: 4px 18px; text-align: left; max-width: 100%; }
 .b-combat svg { width: 22px; height: 22px; flex: none; }
