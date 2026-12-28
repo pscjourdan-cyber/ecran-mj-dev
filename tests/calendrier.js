@@ -68,7 +68,7 @@ async function essai(nom, vue) {
   dire(c.voyage.saison === 2, 'la saison du voyage a suivi');
   await act('annuler', ' >> visible=true >> nth=0'); c = await camp(); dire(c.voyage.jour === 47 && c.blessures[0].s === 'guerison', 'annuler ramène tout');
   // Dans la scène et en voyage
-  await p.click('.camp-tete [data-p="scene"]'); dire(/Déclin de l'été, jour 44/.test(await texte('.cal-bande')) && /dans 3 j/.test(await texte('.cal-bande')), 'la scène prévient trois jours avant'); await place('scène'); await photo('scene');
+  await p.click('.camp-tete [data-p="scene"]'); dire(/Déclin de l'été, jour 44/.test(await texte('.cal-bande')) && /dans 3 j/.test(await texte('.cal-bande')), 'la date et la prochaine chose sont en haut de la scène'); await place('scène'); await photo('scene');
   await p.click('.cal-bande'); dire(!!(await p.$('.cal-roue')), 'la ligne ouvre le calendrier');
   await p.click('.outil[data-p="voyage"]'); dire(/Jour 47 · Été/.test(await texte('.vo-date')) && !(await p.$('[data-a="vo-jour"]')), 'en voyage, la même date');
   // Un autre épisode, un autre soir
@@ -78,6 +78,8 @@ async function essai(nom, vue) {
   let t = await texte('[data-chronique]'); dire(t.indexOf('Le Moulin noyé') >= 0 && t.indexOf('Le Moulin noyé') < t.indexOf('Le Bac de Combe-Noire') && /27 septembre 2026/.test(t) && /Jour 47/.test(t), 'les deux épisodes à la suite, le plus récent d\'abord');
   await p.type('[data-a="cal-q"]', 'ODILE'); t = await texte('[data-chronique]'); dire(await p.inputValue('[data-a="cal-q"]') === 'ODILE' && /2 lignes dans tous les épisodes/.test(t) && (await p.$$('.jl mark')).length === 2, 'un nom retrouvé dans les deux'); await photo('cherche');
   await p.fill('[data-a="cal-q"]', 'zzz<b>'); dire(/Rien dans les journaux/.test(await texte('[data-chronique]')), 'nom absent : l\'appli le dit');
+  await p.evaluate(() => { const c = window.__ecran.camp; c.cal.ech = []; c.blessures = []; c.voyage.jour = 60; }); await p.click('.camp-tete [data-p="scene"]'); dire(/Montée de l'automne, jour 11.*Bascule de l'automne.*dans 35 j/.test((await texte('.cal-bande')).replace(/\s+/g, ' ')), 'même quand rien ne presse, la date reste affichée'); await photo('scene-loin');
+  await p.evaluate(() => { const c = window.__ecran.camp; c.voyage.jour = 47; c.cal.ech = [{ id: 'z', j: 50, t: 'Ravel' }]; }); await onglet('journal');
   // Hors séance, puis épisode supprimé
   await accueil(); await p.click('[data-a="campagne"]'); await act('cal-page', '[data-v="calendrier"]'); await place('hors séance'); await act('cal-vue', '[data-v="temps"]'); await act('cal-n', '[data-v="1"]'); await act('cal-passer'); c = await camp(); dire(c.voyage.jour === 48 && c.entre[0].t === 'Un jour passe', 'hors séance, un jour passe et se note'); await photo('accueil');
   await act('cal-page', '[data-v="journal"]'); dire(/Entre deux séances/.test(await texte('[data-chronique]')) && /Odile, la passeuse/.test(await texte('[data-chronique]')), 'hors séance, tous les journaux se lisent');
