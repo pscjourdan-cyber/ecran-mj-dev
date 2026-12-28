@@ -101,9 +101,8 @@ async function essai(nom, vue) {
   const res = await p.$$eval('[data-resultats] .perso', (x) => x.length);
   ok(res > 0, 'recherche « mar » : ' + res + ' résultats');
   await p.screenshot({ path: path.join(SORTIE, nom + '-recherche.png') });
-  // Musique sans YouTube joignable : l'appli le dit, rien ne casse
-  await p.click('button.lecture');
-  await p.waitForTimeout(1500);
+  // Une ambiance sans playlist mène aux réglages
+  await p.click('button.lecture'); await p.click('.volet [data-cle="calme"]'); await p.waitForSelector('.playlists');
   ok(true, 'musique : ' + (await p.textContent('.morceau-en-cours')));
   // Hors ligne
   await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready);

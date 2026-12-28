@@ -107,8 +107,8 @@ async function essai(nom, vue) {
   // En grand
   await p.click('main.scene .im >> nth=1'); await p.waitForSelector('.gd .visu img');
   await p.waitForFunction(() => document.querySelector('.gd .visu img').naturalWidth > 0);
-  const lect = await boite(p, '#lecteur'); let i = await boite(p, '.gd .visu img'); const cadre = await boite(p, '.gd .visu');
-  dit(await p.isVisible('#lecteur') && (i.d <= lect.x || i.b <= lect.y), 'en grand : l\'image entière évite le lecteur, toujours visible');
+  const lect = await boite(p, 'footer.bandeau'); let i = await boite(p, '.gd .visu img'); const cadre = await boite(p, '.gd .visu');
+  dit(i.b <= lect.y + 1, 'en grand : l\'image entière s\'arrête au bandeau');
   dit(i.x >= cadre.x && i.y >= cadre.y && Math.abs(i.l / i.h - 4 / 3) < 0.01, 'proportions gardées, rien de coupé');
   dit(/MJ seulement/.test(await texte(p, '.gd-tete')), 'le cadenas prévient');
   const boutons = await p.$$eval('.gd-cm .btn', (x) => x.filter((e) => e.offsetWidth).map((e) => Math.min(e.offsetWidth, e.offsetHeight))); dit(boutons.length === (large ? 5 : 4) && Math.min(...boutons) >= 48, 'boutons assez grands (' + Math.min(...boutons) + ' px au moins)');

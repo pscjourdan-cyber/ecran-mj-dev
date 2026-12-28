@@ -40,11 +40,11 @@ async function essai(nom, vue, donnees, reel) {
     const mal = await p.evaluate(() => {
       const R = (e) => e.getBoundingClientRect(); const touche = (a, c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1; const r = [];
       const cs = [...document.querySelectorAll('.sch-n, .sch-titre')]; cs.forEach((a, i) => cs.slice(i + 1).forEach((c) => { if (touche(R(a), R(c))) r.push(a.textContent + ' / ' + c.textContent); }));
-      const zone = document.querySelector('[data-schema]'); const l = R(document.querySelector('#lecteur')); const entier = zone.scrollWidth <= zone.clientWidth + 1 && zone.scrollHeight <= zone.clientHeight + 1;
-      [...document.querySelectorAll('.sch button')].filter((e) => !e.closest('.sch-zone') || (entier && innerWidth >= 1000)).forEach((e) => { if (touche(R(e), l)) r.push('sous le lecteur : ' + e.textContent); });
+      const zone = document.querySelector('[data-schema]'); const l = R(document.querySelector('.bandeau')); const entier = zone.scrollWidth <= zone.clientWidth + 1 && zone.scrollHeight <= zone.clientHeight + 1;
+      [...document.querySelectorAll('.sch button')].filter((e) => !e.closest('.sch-zone') || (entier && innerWidth >= 1000)).forEach((e) => { if (touche(R(e), l)) r.push('sous le bandeau : ' + e.textContent); });
       [...document.querySelectorAll('.sch-cote button, .sch-haut button, .sch-filtres button')].forEach((e) => { if (e.offsetHeight < 44 || R(e).right > innerWidth + 1) r.push('bouton : ' + e.textContent); });
       if (document.documentElement.scrollWidth > innerWidth) r.push('la page dépasse'); return r;
-    }); dire(!mal.length, quoi + ' : rien ne se touche, rien sous le lecteur, boutons assez grands ' + mal.join(' | '));
+    }); dire(!mal.length, quoi + ' : rien ne se touche, rien sous le bandeau, boutons assez grands ' + mal.join(' | '));
   };
   const toucher = (t) => p.locator('.sch-n', { hasText: t }).first().click();
   const ouvrir = async () => { if (!large) await p.click('.outil[data-p="route"]'); await p.click('nav.route [data-a="schema"]'); await p.waitForSelector('.sch-traits'); };

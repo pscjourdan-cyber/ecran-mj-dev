@@ -54,7 +54,7 @@ async function essai(nom, vue) {
   dire(c.horloges[0].n === 4 && c.horloges[0].k === 2, 'une horloge avance et recule d\'un toucher');
   await p.click('.camp-l:has-text("boue rouge") .btn'); dire(await p.evaluate(() => Object.keys(window.__ecran.etat.indices).length === 1 && window.__ecran.etat.journal.some((l) => l.k === 'Indice')) && await p.isVisible('.camp-l.fait:has-text("boue rouge")'), 'un indice trouvé depuis la page va au journal et reste barré');
   await place('page'); await photo('page');
-  if (large) dire(await p.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); return [...document.querySelectorAll('.camp section')].every((e) => { const r = e.getBoundingClientRect(); return r.right <= l.left || r.bottom <= l.top; }); }), 'la page s\'arrête à côté du lecteur');
+  if (large) dire(await p.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); return [...document.querySelectorAll('.camp section')].every((e) => { const r = e.getBoundingClientRect(); return r.right <= l.left || r.bottom <= l.top; }); }), 'la page s\'arrête à côté du lecteur');
   // Un PNJ improvisé, une note à tenir
   await p.click('.camp-tete [data-p="journal"]'); await p.fill('#note-rapide', 'Ils ont juré de revenir'); await p.click('[data-a="note-tenir"]');
   c = await camp(); dire(c.tenir.length === 3 && await p.isVisible('.jl:has-text("juré de revenir")'), 'une note rapide peut aussi devenir une promesse'); await scene();

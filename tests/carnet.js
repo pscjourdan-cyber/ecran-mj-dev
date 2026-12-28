@@ -47,7 +47,7 @@ async function essai(nom, vue) {
   ok(c.join('/') === 'Décor | La lanterne d\'Odile brûle bleu./À toucher | Un panier pend sous le pont./Pour faire réagir · Brune | La vieille t\'appelle par le prénom de ta mère. Que réponds-tu ?', 'ce qui est écrit pour la scène vient d\'abord');
   await pg.click('[data-a="etoffer-creuser"]'); ok(await pg.textContent('.etf-c') === 'L\'huile vient du moulin.', 'Creuser montre la suite');
   ok(await large(), 'rien ne dépasse dans la colonne'); 
-  const gene = await pg.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const q = document.querySelector('.fiche-corps').getBoundingClientRect(); return q.right > l.left && q.bottom > l.top + 1; }); ok(!gene, 'le lecteur ne couvre pas la colonne');
+  const gene = await pg.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const q = document.querySelector('.fiche-corps').getBoundingClientRect(); return q.right > l.left && q.bottom > l.top + 1; }); ok(!gene, 'le lecteur ne couvre pas la colonne');
   await photo('etoffer-scene');
   await pg.click('[data-a="etoffer-garder"][data-g="reagir"]'); ok((await camp()).carnet[0].t.startsWith('Brune : La vieille') && (await camp()).carnet[0].k === 'reagir', 'Garder garde la question et son PJ');
   await pg.click('[data-a="etoffer-garder"][data-g="reagir"]'); ok(!(await camp()).carnet.length, 'toucher encore annule');

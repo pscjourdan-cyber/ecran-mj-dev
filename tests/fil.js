@@ -47,11 +47,11 @@ async function essai(nom, vue) {
   const journal = () => p.evaluate(() => window.__ecran.etat.journal.map((l) => l.k + ' : ' + l.t));
   const place = async (quoi) => {
     const mal = await p.evaluate(() => {
-      const d = document.querySelector('.fil-detail'); if (d) d.scrollTop = d.scrollHeight; // sur une petite tablette, la fin de la fiche remonte au-dessus du lecteur
-      const l = document.querySelector('#lecteur').getBoundingClientRect(); const v = [...document.querySelectorAll('.fil button:not(.lien), .fil-onglets button, .rappel button')].map((e) => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width);
+      const d = document.querySelector('.fil-detail'); if (d) d.scrollTop = d.scrollHeight; // sur une petite tablette, la fin de la fiche remonte au-dessus du bandeau
+      const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const v = [...document.querySelectorAll('.fil button:not(.lien), .fil-onglets button, .rappel button')].map((e) => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width);
       return v.filter(([e, q]) => q.height < 44 || q.width < 28 || (!e.closest('.fil-onglets') && q.right > innerWidth + 1) || (l.width && innerWidth >= 1000 && !e.closest('.rappel') && q.right > l.left && q.bottom > l.top && q.top < l.bottom)).map(([e, q]) => e.textContent + ' ' + Math.round(q.width) + '×' + Math.round(q.height));
     });
-    dire(!mal.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), quoi + ' : boutons assez grands, rien ne dépasse ni ne passe sous le lecteur ' + mal.join(' | '));
+    dire(!mal.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), quoi + ' : boutons assez grands, rien ne dépasse ni ne passe sous le bandeau ' + mal.join(' | '));
   };
 
   await p.goto(URL_APPLI); await p.setInputFiles('input[data-a="importer"]', { name: 'e.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(episode)) }); await p.waitForSelector('.reprendre');

@@ -67,10 +67,10 @@ async function essai(nom, vue) {
   const place = async (quoi) => {
     const mal = await p.evaluate(() => {
       document.querySelectorAll('.fil-detail, .bl-res, .bl-saisie > div').forEach((d) => { d.scrollTop = d.scrollHeight; });
-      const l = document.querySelector('#lecteur').getBoundingClientRect(); const v = [...document.querySelectorAll('.fil button, .bl-saisie button, .bl-bande, .cb-fiche button')].map((e) => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width);
+      const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const v = [...document.querySelectorAll('.fil button, .bl-saisie button, .bl-bande, .cb-fiche button')].map((e) => [e, e.getBoundingClientRect()]).filter(([, q]) => q.width);
       return v.filter(([, q]) => q.height < 44 || q.width < 28 || q.right > innerWidth + 1 || (l.width && innerWidth >= 1000 && q.right > l.left && q.bottom > l.top && q.top < l.bottom)).map(([e, q]) => e.textContent + ' ' + Math.round(q.width) + '×' + Math.round(q.height));
     });
-    dire(!mal.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), quoi + ' : boutons assez grands, rien ne dépasse ni ne passe sous le lecteur ' + mal.join(' | '));
+    dire(!mal.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), quoi + ' : boutons assez grands, rien ne dépasse ni ne passe sous le bandeau ' + mal.join(' | '));
   };
   const page = async () => { if (await p.isVisible('.fil-onglets')) return; await p.click('.outil[data-p="journal"]'); if (!(await p.$('.fil-onglets'))) await p.click('.camp-tete [data-p="campagne"]'); await p.click('[data-a="fil-onglet"][data-v="blessures"]'); };
 

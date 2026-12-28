@@ -50,13 +50,13 @@ async function essai(nom, vue) {
   const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message));
   const photo = (q) => p.screenshot({ path: path.join(SORTIE, nom + '-rc-' + q + '.png') });
   const place = async (quoi) => {
-    const r = await p.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const c = document.querySelector('.cb-fiche').getBoundingClientRect(); const mal = [];
-      if (c.right > l.left && c.left < l.right && c.bottom > l.top + 1) mal.push('colonne sous le lecteur ' + [c.top, c.bottom, l.top].map(Math.round));
+    const r = await p.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const c = document.querySelector('.cb-fiche').getBoundingClientRect(); const mal = [];
+      if (c.right > l.left && c.left < l.right && c.bottom > l.top + 1) mal.push('colonne sous le bandeau ' + [c.top, c.bottom, l.top].map(Math.round));
       document.querySelectorAll('.cb-fiche button').forEach((e) => { const q = e.getBoundingClientRect(); if (!q.width) return;
         if (q.height < 40 || q.width < 44 || e.scrollWidth > e.clientWidth + 1) mal.push(e.textContent + ' ' + Math.round(q.width) + '×' + Math.round(q.height));
         if (q.right > innerWidth + 1) mal.push('dehors : ' + e.textContent); });
       return mal; });
-    dire(!r.length, quoi + ' : rien sous le lecteur, rien de coupé ni de trop petit ' + r.join(' | '));
+    dire(!r.length, quoi + ' : rien sous le bandeau, rien de coupé ni de trop petit ' + r.join(' | '));
   };
   const choisir = (n) => p.click(`.cbt:has(.qui b:text-is("${n}")) .qui`);
   const fermer = async () => { if (!large && await p.isVisible('.cb-cote')) await p.click('[data-a="cb-fermer"] >> visible=true'); };

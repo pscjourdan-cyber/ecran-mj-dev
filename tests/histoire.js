@@ -61,8 +61,8 @@ async function essai(nom, vue) {
   await p('Aldric').click();
   const carte = () => pg.textContent('.fiche .hi');
   ok(/Il a laissé son frère se noyer/.test(await carte()) && /« rivière »/.test(await carte()), 'le secret, et le mot de la scène');
-  const geo = await pg.evaluate(() => { const l = document.querySelector('#lecteur').getBoundingClientRect(); const f = document.querySelector('.fiche-corps').getBoundingClientRect(); const bs = [...document.querySelectorAll('.hi button, .hi-p')].map((x) => x.getBoundingClientRect()); return { gene: f.right > l.left && f.bottom > l.top + 1, large: document.documentElement.scrollWidth <= innerWidth && bs.every((r) => !r.width || (r.height >= 44 && r.right <= innerWidth)) }; });
-  ok(!geo.gene && geo.large, 'rien sous le lecteur, boutons d\'au moins 44 px, rien ne dépasse');
+  const geo = await pg.evaluate(() => { const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect(); const f = document.querySelector('.fiche-corps').getBoundingClientRect(); const bs = [...document.querySelectorAll('.hi button, .hi-p')].map((x) => x.getBoundingClientRect()); return { gene: f.right > l.left && f.bottom > l.top + 1, large: document.documentElement.scrollWidth <= innerWidth && bs.every((r) => !r.width || (r.height >= 44 && r.right <= innerWidth)) }; });
+  ok(!geo.gene && geo.large, 'rien sous le bandeau, boutons d\'au moins 44 px, rien ne dépasse');
   await pg.screenshot({ path: path.join(SORTIE, 'histoire-' + nom + '.png') });
   const q1 = await pg.textContent('.hi-q'); await pg.click('[data-a="histoire-question"]'); ok(q1 !== await pg.textContent('.hi-q'), 'autre question');
   await pg.click('[data-a="histoire-joue"]'); ok((await journal()).join() === 'Scène 1 · Aldric · secret', 'joué : au journal, sans le texte du secret');

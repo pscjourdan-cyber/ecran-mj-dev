@@ -23,10 +23,10 @@ async function essai(nom, vue) {
   await p.click(bouton);
   const a = await carte();
   ok(a.nom && a.ton && a.trait, 'un toucher : nom, ton et trait');
-  // Rien n'est caché sous le lecteur YouTube
-  const l = await p.$eval('#lecteur', (x) => x.getBoundingClientRect().toJSON());
+  // Rien n'est caché sous le bandeau
+  const l = await p.$eval('footer.bandeau', (x) => x.getBoundingClientRect().toJSON());
   const caches = await p.$$eval('.pnj-carte, .pnj-actions button', (x, r) => x.filter((e) => { const q = e.getBoundingClientRect(); return q.right > r.left && q.bottom > r.top; }).length, l);
-  ok(caches === 0, 'le lecteur ne recouvre rien');
+  ok(caches === 0, 'le bandeau ne recouvre rien');
   await p.click('[data-k="ton"]'); const t = await carte();
   ok(t.nom === a.nom && t.ton !== a.ton && t.trait === a.trait, 'toucher le ton ne change que le ton');
   await p.click('[data-a="pnj-autre"]'); const c = await carte();

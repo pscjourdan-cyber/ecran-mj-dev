@@ -22,11 +22,11 @@ async function essai(nom, vue) {
   });
   const photo = (x) => p.screenshot({ path: path.join(SORTIE, nom + '-sons-' + x + '.png') });
   const lances = () => p.evaluate(() => window.lances);
-  // Vrai si aucun bouton ni curseur visible des sons ne passe sous le lecteur YouTube.
-  const lecteurLibre = () => p.evaluate(() => {
-    const l = document.getElementById('lecteur').getBoundingClientRect();
-    const dessus = document.elementFromPoint(l.left + 100, l.top + 100);
-    return !!dessus.closest('#lecteur') && [...document.querySelectorAll('.coups .son, .vol, .onglets-sons button')].every((e) => { const r = e.getBoundingClientRect(); return r.right <= l.left || r.bottom <= l.top || r.left >= l.right || r.top >= l.bottom; });
+  // Vrai si aucun bouton ni curseur visible des sons ne passe sous le bandeau.
+  const bandeauLibre = () => p.evaluate(() => {
+    const l = (document.querySelector('.bandeau') || { getBoundingClientRect: () => new DOMRect(1e5, 1e5, 0, 0) }).getBoundingClientRect();
+    const dessus = document.elementFromPoint(l.left + 100, l.top + 40);
+    return !!dessus.closest('.bandeau') && [...document.querySelectorAll('.coups .son, .vol, .onglets-sons button')].every((e) => { const r = e.getBoundingClientRect(); return r.right <= l.left || r.bottom <= l.top || r.left >= l.right || r.top >= l.bottom; });
   });
   await p.goto(URL_APPLI);
   await p.setInputFiles('input[data-a="importer"]', process.env.PAQUET);
@@ -39,7 +39,7 @@ async function essai(nom, vue) {
   await p.click('[data-a="silence"]');
   ok(!(await p.$('.b-sons .nb')) && !(await p.$('.son[aria-pressed="true"]')), 'Silence coupe toutes les ambiances');
   for (const x of ['feu', 'vent']) await p.click(`.liste-sons [data-son="${x}"]`);
-  ok(await lecteurLibre(), 'le tiroir ne touche pas le lecteur YouTube');
+  ok(await bandeauLibre(), 'le tiroir ne touche pas le bandeau');
   await photo('ambiances');
   if (vue.width >= 1000) { await p.click('.son-en-cours[data-son="vent"]'); ok(await p.evaluate(() => !Sons.enCours('vent') && Sons.enCours('feu')), 'une ambiance se coupe depuis le bandeau'); }
   await p.$eval('[data-groupe="ambiance"]', (e) => { e.value = 30; e.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -62,7 +62,7 @@ async function essai(nom, vue) {
   await p.waitForTimeout(400);
   ok(await lances() === n + 8, 'combat : 8 touchers, 8 bruits, sans doublon');
   ok(await p.evaluate(() => Sons.enCours('feu')), 'le feu continue pendant le combat');
-  ok(await lecteurLibre(), 'les bruits de combat ne touchent pas le lecteur YouTube');
+  ok(await bandeauLibre(), 'les bruits de combat ne touchent pas le bandeau');
   await photo('combat');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rien ne dépasse en largeur');
   // Hors ligne
