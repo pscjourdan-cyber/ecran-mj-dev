@@ -1333,12 +1333,12 @@
       <div class="duo">${regle ? '<button class="btn" data-a="cal-vue" data-v="">Fermer</button>' : ''}<button class="btn or" data-a="cal-regler">C'est la bonne date</button></div>
       <label class="cal-num">Jour de la campagne <input class="champ" type="number" inputmode="numeric" min="1" max="9999" id="cal-num" value="${u.num || j}"></label>`;
   }
-  // En haut de la scène, seulement quand quelque chose tombe dans les trois jours.
+  // En haut de chaque scène : la date et la prochaine chose qui arrive (choix de Pascal, 28/12). Le « et n autres » compte les trois jours qui viennent.
   function bandeDate() {
     if (!Cal.regle(G.camp.cal)) return '';
-    const j = G.camp.voyage.jour; const l = aVenir(j, j + 3).filter((e) => e.k !== 'Danger'); if (!l.length) return '';
+    const j = G.camp.voyage.jour; const l = aVenir(j, j + 420).filter((e) => e.k !== 'Danger'); const pres = l.filter((e) => e.j <= Math.max(j + 3, l[0].j)).length - 1;
     const d = Cal.date(G.camp.cal, j);
-    return `<button class="cal-bande" data-a="cal-aller"><b>${esc(d.periode)}, jour ${d.n}</b><span>${esc(l[0].t)}${l.length > 1 ? ` <small>et ${pl(l.length - 1, 'autre')}</small>` : ''}</span><i>${Cal.dans(l[0].j - j)}</i></button>`;
+    return `<button class="cal-bande" data-a="cal-aller"><b>${esc(d.periode)}, jour ${d.n}</b><span>${esc(l[0].t)}${pres ? ` <small>et ${pl(pres, 'autre')}</small>` : ''}</span><i>${Cal.dans(l[0].j - j)}</i></button>`;
   }
 
   // Les journaux des autres épisodes ne changent pas pendant la séance : relus seulement si leur texte a changé.
