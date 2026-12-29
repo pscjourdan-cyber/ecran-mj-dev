@@ -11,16 +11,16 @@
   const X = window.Experience;
   const F = window.Fil;
   const Rl = window.Relance; const Et = window.Etoffer; const Ca = window.Carnet;
-  const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux; const Cal = window.Calendrier;
+  const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux; const Cal = window.Calendrier; const Re = window.Relecture;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.34.0';
+  const VERSION = '1.35.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const Co = window.Coffre; // garde les données : dans le navigateur, ou dans le coffre en ligne du MJ
   const MEM = Canal.memoire;
-  const K = { liste: MEM + 'paquets', paquet: (id) => MEM + 'paquet/' + id, etat: (id, rep) => MEM + 'etat/' + id + (rep ? '#repetition' : ''), dernier: MEM + 'dernier', campagne: MEM + 'campagne', volumes: MEM + 'volumes-sons', sauvegarde: MEM + 'derniere-sauvegarde' };
+  const K = { liste: MEM + 'paquets', paquet: (id) => MEM + 'paquet/' + id, etat: (id, rep) => MEM + 'etat/' + id + (rep ? '#repetition' : ''), remarques: (id) => MEM + 'remarques/' + id, dernier: MEM + 'dernier', campagne: MEM + 'campagne', volumes: MEM + 'volumes-sons', sauvegarde: MEM + 'derniere-sauvegarde' };
   const lireJ = (k, d) => { try { const v = Co.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const ecrireJ = (k, v) => { try { Co.setItem(k, JSON.stringify(v)); return true; } catch (e) { alerteStockage(); return false; } };
   function alerteStockage() { G.message = { type: 'alerte', texte: 'Mémoire de l\'appareil pleine : la dernière action n\'a pas pu être gardée.' }; }
@@ -80,7 +80,7 @@
     if (!rep) ouvrirPrecedemment();
     if (rep) sauver();
     Co.setItem(K.dernier, id);
-    G.ecran = 'seance'; G.ui.image = null;
+    G.ecran = 'seance'; G.ui.image = null; G.ui.relire = null;
     chargerImages();
     if (et.ecranAllume) M.ecranAllume(true);
     S.preparer(B.combat.map(([id]) => id)).catch(() => {}); // les bruits de combat partent sans attendre
@@ -503,6 +503,7 @@
 
   // ---------- Icônes ----------
   const I = {
+    crayon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>',
     bulle: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-3A7.5 7.5 0 1 1 20 11.5z"/></svg>',
     sons: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 14v-4M8 17V7M12 21V3M16 17V7M20 14v-4"/></svg>',
     silence: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
@@ -680,10 +681,10 @@
   }
   Co.surChangement((e) => {
     if (G.ecran === 'seance' && G.ep) {
-      if (e.recu) { lireFil(); if (rafraichirEpisode()) rendreCalme(); }
+      if (e.recu) { lireFil(); if (rafraichirEpisode() || G.ui.relire) rendreCalme(); }
       if (Co.etat.ok && !Co.enAttente()) G.envoyees = G.etat.journal.length;
       if (Co.etat.ok && G.imagesAttendues && !Co.etat.envoi) { G.imagesAttendues = false; chargerImages(); }
-      majPastille();
+      majPastille(); if (G.ui.relire) majBandeau();
     } else if (['campagne', 'idees'].includes(G.ecran) && e.perdu) { G.ecran = 'accueil'; G.message = { type: 'alerte', texte: 'La campagne a été reprise sur ' + e.perdu + '.' }; quitter(); } else if (G.ecran === 'accueil') {
       if (G.message && G.message.fin && G.message.type === 'alerte' && !Co.enCopie()) G.message = { type: 'ok', fin: true, texte: 'Tout est rangé dans ton coffre. La copie de cet appareil est effacée.' };
       else if (!e.recu) { const z = $('[data-coffre]'); if (z) z.innerHTML = ligneCoffre(); return; }
@@ -752,11 +753,11 @@
     const ZS = [1, 0.9, 0.8, 0.72];
     const z = et.zoom || 0;
     const som = [];
-    const ctx = { sc, n: 0, som, histoire: histoireScene(sc) };
+    const ctx = { sc, n: 0, som, histoire: histoireScene(sc), rq: G.ui.relire && remarques() };
     const corps = sc.blocs.map((b, i) => bloc(b, sc.id + ':' + i, ctx)).join('');
     const lieu = sc.lieu ? inl(sc.lieu) + ' · ' : '';
     return `<main class="scene defile ${et.panneau === 'scene' ? '' : 'masque'}" data-garde="scene:${esc(sc.id)}" style="--zt:${ZS[z]}">
-      <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span><span data-pastille>${pastilleCoffre()}</span></div>
+      <div class="scene-tete"><span class="n" id="haut">Scène ${sc.num}</span><span class="info">${lieu}prévu ${sc.dureeMin || '?'} min${sc.coupable ? ' · à couper si besoin' : ''}</span><span data-pastille>${pastilleCoffre()}</span>${G.ui.relire ? '' : `<button class="rq-ouvrir" data-a="relire">${I.crayon}Relire</button>`}</div>
       <div class="scene-titre"><button class="rond" data-a="jouee" aria-pressed="${jouee}" aria-label="${jouee ? 'Scène jouée : toucher pour annuler' : 'Marquer la scène comme jouée'}">${jouee ? '✓' : ''}</button><h1>${esc(sc.titre)}</h1>${rendrePresents(sc)}</div>
       ${rendreBut(sc)}
       <div class="barre" data-barre>
@@ -767,13 +768,14 @@
         ${boutonImages()}<button class="puce-som" data-a="saut" data-id="haut">↑ Début</button>
         ${som.map((s) => `<button class="puce-som" data-a="saut" data-id="${s.id}">${esc(s.t)}</button>`).join('')}
       </div>
-      ${bandeDate()}${alertesBlessures()}${rappelFort()}${rendreRappel(sc)}${rappelsPj(ctx.histoire.haut)}<div class="blocs">${corps}</div>
+      ${G.ui.relire ? '' : bandeDate() + alertesBlessures() + rappelFort() + rendreRappel(sc) + rappelsPj(ctx.histoire.haut)}<div class="blocs">${corps}</div>
     </main>`;
   }
 
   const avecSi = (t) => (/^ils?\s/i.test(t) ? 'S\'' + t.replace(/^I/, 'i') : 'Si ' + t);
   // Chaque bloc porte sa clé, pour que la recherche puisse y mener.
-  const bloc = (b, cle, ctx) => rendreBloc(b, cle, ctx).replace(/^<(\w+)/, (m) => m + ' data-b="' + esc(cle) + '"') + (ctx.histoire ? rappelsPj(ctx.histoire[cle]) : '');
+  const bloc = (b, cle, ctx) => (ctx.rq ? blocRelu(b, cle, ctx) : blocJoue(b, cle, ctx));
+  const blocJoue = (b, cle, ctx) => rendreBloc(b, cle, ctx).replace(/^<(\w+)/, (m) => m + ' data-b="' + esc(cle) + '"') + (ctx.histoire ? rappelsPj(ctx.histoire[cle]) : '');
   function rendreBloc(b, cle, ctx) {
     const et = G.etat;
     switch (b.t) {
@@ -799,7 +801,7 @@
       case 'puces':
         return `<ul class="b-puces">${b.items.map((x) => `<li class="n${x.niveau || 0}">${inl(x.texte)}</li>`).join('')}</ul>`;
       case 'secret': {
-        const vu = !!et.secrets[cle];
+        const vu = !!et.secrets[cle] || !!ctx.rq;
         // Tout le cadre se touche, mais seul le cadenas est un bouton, car le texte peut contenir des liens. Flouté, ses liens dorment (inert).
         return `<section class="b-secret ${vu ? 'vu' : ''}" data-a="secret" data-k="${esc(cle)}"><button class="pastille" data-a="secret" data-k="${esc(cle)}" aria-pressed="${vu}" aria-label="Secret, MJ seul : ${vu ? 'touche pour cacher' : 'touche pour voir'}" title="Secret · MJ seul">${I.cadenas}</button><p ${vu ? '' : 'inert'}>${inl(b.texte)}</p></section>`;
       }
@@ -832,7 +834,7 @@
       case 'combat':
         return `<div class="b-combat-l"><button class="b-combat" data-a="combat-bloc" data-k="${esc(cle)}" title="Ouvrir le combat">${I.epee}<b>Combat</b><span>· ${inlSansLien(b.groupes.map((g) => g.nombre + ' × ' + ((fiche(g.fiche) || {}).nom || g.fiche)).join(', ') || b.texte)}</span></button></div>`;
       case 'branche': {
-        const ouvert = !!et.branches[cle];
+        const ouvert = !!et.branches[cle] || !!ctx.rq; // en relecture, tout est ouvert sans rien noter
         const tete = `<button class="branche" data-a="branche" data-k="${esc(cle)}" data-l="${esc(b.label)}" aria-expanded="${ouvert}"><span class="pastille" aria-hidden="true">${I.fourche}</span><span>${inlSansLien(avecSi(b.label))}</span><span class="fl">${ouvert ? '▾' : '▸'}</span></button>`;
         return ouvert ? `<section class="branche-cadre">${tete}<div class="branche-corps">${b.blocs.map((x, k) => bloc(x, cle + '.' + k, ctx)).join('')}</div></section>` : tete;
       }
@@ -844,6 +846,52 @@
       }
       default: return '';
     }
+  }
+
+  // ---------- « Relire » : une remarque sur un passage (js/relecture.js) ----------
+  // Rien ne change dans les notes. Les remarques partent dans le coffre comme le reste, ou attendent Internet sur l'appareil.
+  const remarques = () => Re.vives(lireJ(K.remarques(G.ep.id), []));
+  function blocRelu(b, cle, ctx) {
+    const r = Re.pour(ctx.rq, ctx.sc, cle, b); const sel = G.ui.relire.cle === cle;
+    return `<div class="rq-b ${sel ? 'sel' : ''}" data-rq="${esc(cle)}" tabindex="0" role="button" aria-pressed="${sel}">${r ? `<span class="rq-n">${esc(r.note)}</span>` : ''}${rendreBloc(b, cle, ctx).replace(/^<(\w+)/, (m) => m + ' data-b="' + esc(cle) + '"')}</div>`;
+  }
+  const remarqueOuverte = () => { const u = G.ui.relire; return u.id ? remarques().find((r) => r.id === u.id) : null; };
+  function choisirPassage(cle) {
+    const u = G.ui.relire; const sc = scene(); const l = remarques(); const b = cle === 'scene' ? null : Re.bloc(sc, cle);
+    const r = b ? Re.pour(l, sc, cle, b) : l.find((x) => x.sc === sc.id && !x.passage);
+    if (u.cle === cle) return;
+    // Le passage est retenu tel qu'il est lu : si l'épisode est réécrit pendant la frappe, la remarque reste sur le bon texte.
+    u.vise = { sc: sc.id, num: sc.num, titre: sc.titre, cle: b ? cle : '', genre: b ? b.t : '', passage: b ? Re.texte(b) : '' };
+    Object.assign(u, { cle, id: r ? r.id : null, note: r ? r.note : '', liste: false, rate: false }); rendre();
+  }
+  function ecrireRemarque(r) { return ecrireJ(K.remarques(G.ep.id), Re.fusionner(lireJ(K.remarques(G.ep.id), []), [r])); }
+  // Une remarque en cours de frappe n'est jamais perdue en touchant ailleurs : elle est gardée.
+  function garderRemarque() {
+    const u = G.ui.relire; if (!u || !u.cle) return true;
+    const note = u.note.trim(); const avant = remarqueOuverte(); if (!note || (avant && avant.note === note)) return true;
+    const t = Date.now();
+    const r = Object.assign({}, avant || Object.assign({ id: 'r' + t + Math.random().toString(36).slice(2, 5) }, u.vise), { note, maj: Math.max(t, avant ? avant.maj + 1 : 0) });
+    u.rate = !ecrireRemarque(r); if (!u.rate) u.id = r.id; return !u.rate;
+  }
+  function panneauRelire() {
+    const u = G.ui.relire; const l = remarques();
+    if (!u.cle) {
+      return `<div class="rq"><div class="rq-t"><h2>${l.length ? 'Tes remarques' : 'Touche un passage'}</h2><button class="btn rq-tel" data-a="relire-liste">Fermer</button></div>${l.length ? '' : '<p>Tu notes ce qui ne va pas. Ça marche sans Internet, et rien ne change dans ton texte.</p>'}
+        <button class="btn plein" data-a="relire-scene">Une remarque sur toute la scène</button>
+        ${l.map((r) => `<button class="rq-l" data-a="relire-aller" data-id="${esc(r.id)}"><b>${esc(r.note)}</b><span>Scène ${esc(r.num)} · ${esc(r.passage ? sansMarques(r.passage).slice(0, 80) : 'toute la scène')}</span></button>`).join('')}
+        ${l.length ? `<button class="btn plein" data-a="relire-copier">${u.copie ? 'Copié ✓ · colle-le dans la discussion' : 'Copier toutes les remarques'}</button>` : ''}</div>`;
+    }
+    const r = remarqueOuverte(); const v = r || u.vise; const passage = sansMarques(v.passage);
+    return `<div class="rq"><div class="rq-t"><h2>${u.cle === 'perdu' ? 'Passage changé depuis' : passage ? Re.GENRES[v.genre] || 'Texte' : 'Toute la scène'}</h2><button class="btn" data-a="relire-fermer">Fermer</button></div>
+      ${passage ? `<blockquote>${esc(passage)}</blockquote>` : ''}<label class="lbl" for="rq-note">Ce que tu veux changer</label>
+      <div class="rq-m">${Re.MOTS.map((t) => `<button class="btn" data-a="relire-mot" data-t="${t}">${t}</button>`).join('')}</div>
+      <textarea id="rq-note" class="champ idee" data-a="relire-note" rows="4" placeholder="Ou avec tes mots">${esc(u.note)}</textarea>
+      ${u.rate ? '<p class="rq-rate" role="alert">Pas gardée : la mémoire de l\'appareil est pleine. Copie ton texte ailleurs.</p>' : ''}
+      <button class="btn or plein" data-a="relire-garder">Garder la remarque</button>${r ? '<button class="btn plein" data-a="relire-effacer">Effacer la remarque</button>' : ''}</div>`;
+  }
+  function bandeauRelire() {
+    const n = remarques().length; const attend = !Co.actif ? 'sur cet appareil' : Co.etat.ok && !Co.enAttente() && navigator.onLine !== false ? 'dans ton coffre' : 'ici, envoi au retour d\'Internet';
+    return `<div class="rq-bas"><span role="status"><b>${n ? pl(n, 'remarque') : 'Relecture'}</b>${n ? '<small>' + attend + '</small>' : '<small>touche un passage</small>'}</span><button class="btn rq-tel" data-a="route-relire">Scènes</button><button class="btn rq-tel" data-a="relire-liste">Voir</button><button class="btn or" data-a="relire-fin">Terminer</button></div>`;
   }
 
   // ---------- Images et plans ----------
@@ -2482,6 +2530,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     return `<div class="outils court" role="group" aria-label="Outils">${[ROUTE].concat(...FAMILLES).filter(([id]) => COURT.includes(id)).map(boutonOutil).join('')}<button class="outil" data-a="plus" aria-expanded="${G.ui.volet === 'plus'}" aria-pressed="${plusActif() || G.ui.volet === 'plus'}" aria-label="Plus d'outils">${I.autres}<span>Plus</span></button></div>`;
   }
   function rendreBandeau() {
+    if (G.ui.relire) return bandeauRelire();
     const mu = G.musique; const cur = mu.courant; const sc = scene(); const amb = cur && AMB5.find(([cle]) => cur.amb === cle);
     const regle = AMB5.some(([cle]) => maPlaylist(cle)); const muet = mu.statut === 'silence';
     const [titre, sous] = !cur ? (sc.prevu ? ['Prévu : ' + sc.prevu.titre, navigator.onLine === false ? 'Pas d\'Internet' : 'À lancer dans le texte'] : ['Musique', regle ? 'Choisis une ambiance' : 'Régler mes playlists'])
@@ -2508,6 +2557,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
 
   // ---------- Rendu général (garde les positions de défilement) ----------
   function rendre(nouveau) {
+    if (G.ui.relire && (G.ecran !== 'seance' || !G.ep || G.etat.panneau !== 'scene')) G.ui.relire = null;
     const app = $('#app');
     const pos = {};
     app.querySelectorAll('[data-garde]').forEach((el) => { pos[el.dataset.garde] = el.scrollTop; });
@@ -2521,15 +2571,15 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     }
     const et = G.etat;
     if (et.cote === 'image' && !et.fiche && G.imagesLues && !G.images[et.image]) et.cote = null;
-    const aside = !!(et.fiche || (et.cote && (et.cote !== 'image' || G.images[et.image])));
+    const aside = G.ui.relire ? 'relire' : !!(et.fiche || (et.cote && (et.cote !== 'image' || G.images[et.image])));
     app.className = et.nuit ? 'nuit' : '';
-    app.innerHTML = `<div class="seance ${aside ? 'avec-fiche' : ''} ${G.ui.voirRoute ? 'voir-route' : ''}">
+    app.innerHTML = `<div class="seance ${aside ? 'avec-fiche' : ''} ${G.ui.relire ? 'relire' + (G.ui.relire.cle || G.ui.relire.liste ? ' rq-ouvert' : '') : ''} ${G.ui.voirRoute ? 'voir-route' : ''}">
       <nav class="route" aria-label="Route de l'épisode">${rendreRoute()}</nav>
       ${G.ui.tiroir ? `<aside class="tiroir" aria-label="Sons">${rendreTiroir()}</aside>` : ''}
       <div class="centre">${rendreScene()}${rendrePanneau()}</div>
       ${et.panneau === 'precedemment' && et.prec ? rendrePrecedemment() : ''}
       ${et.panneau === 'schema' ? rendreSchema() : ''}
-      ${aside ? `<aside class="fiche" aria-label="Fiches">${rendreFiche()}</aside>` : ''}
+      ${aside ? `<aside class="fiche" aria-label="${G.ui.relire ? 'Remarque' : 'Fiches'}">${G.ui.relire ? panneauRelire() : rendreFiche()}</aside>` : ''}
       ${rendreGrand()}
       <footer class="bandeau" aria-label="Musique et outils">${rendreBandeau()}</footer>
       <div data-volet>${rendreVolet()}</div>
@@ -2672,7 +2722,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (v) { G.message = { type: 'alerte', texte: 'Une séance est ouverte sur ' + v.nom + ' : termine-la avant de supprimer un épisode.' }; rendre(); return; }
       if (G.suppr !== id) { G.suppr = id; rendre(); return; }
       reporterIndices(id); garderNotesFil(id); garderJournal(id); ecrireJ(K.campagne, G.camp);
-      Co.removeItem(K.paquet(id)); Co.removeItem(K.etat(id)); Co.removeItem(K.etat(id, true));
+      Co.removeItem(K.paquet(id)); Co.removeItem(K.etat(id)); Co.removeItem(K.etat(id, true)); Co.removeItem(K.remarques(id));
       ecrireJ(K.liste, listePaquets().filter((x) => x.id !== id));
       if (Co.getItem(K.dernier) === id) Co.removeItem(K.dernier);
       Im.oter(id).catch(() => {}); if (G.imagesDe === id) oublierImages();
@@ -2688,9 +2738,26 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     },
     'restaurer-non': () => { G.message = null; rendre(); },
     'restaurer-oui': () => { const m = G.message; try { restaurer(m); } catch (e) { G.message = { type: 'alerte', texte: 'Restauration impossible : ' + e.message }; rendre(); } },
+    relire: () => { G.ui.relire = { cle: null, id: null, note: '', liste: false }; G.ui.tiroir = false; G.ui.volet = false; faire((et) => { et.panneau = 'scene'; et.fiche = null; et.cote = null; }, { hist: false }); },
+    'relire-fin': () => { if (!fermerPassage()) return; G.ui.relire = null; rendre(); },
+    'relire-fermer': () => { if (fermerPassage()) rendre(); },
+    'relire-garder': () => { if (!G.ui.relire.note.trim()) { $('#rq-note').focus(); return; } if (fermerPassage()) rendre(); },
+    'relire-liste': () => { if (!fermerPassage()) return; G.ui.voirRoute = false; G.ui.relire.liste = !G.ui.relire.liste; rendre(); },
+    'route-relire': () => { if (!fermerPassage()) return; G.ui.relire.liste = false; G.ui.voirRoute = !G.ui.voirRoute; rendre(); },
+    'relire-scene': () => choisirPassage('scene'),
+    'relire-mot': (el) => { const u = G.ui.relire; const t = u.note.trim(); u.note = t ? t + ', ' + el.dataset.t.toLowerCase() : el.dataset.t; rendre(); },
+    'relire-effacer': () => { const r = remarqueOuverte(); if (r && !ecrireRemarque(Object.assign({}, r, { effacee: true, maj: Math.max(Date.now(), r.maj + 1) }))) return; Object.assign(G.ui.relire, { cle: null, id: null, note: '' }); rendre(); },
+    'relire-copier': () => { copier(Re.enTexte(G.ep.titre, remarques())); G.ui.relire.copie = true; rendre(); },
+    'relire-aller': (el) => {
+      const r = remarques().find((x) => x.id === el.dataset.id); const sc = r && G.ep.scenes.find((s) => s.id === r.sc); if (!r) return;
+      if (sc && sc.id !== scene().id) allerScene(sc.id, false);
+      const b = sc && r.cle && Re.bloc(sc, r.cle); let cle = r.passage ? (b && Re.texte(b) === r.passage ? r.cle : null) : 'scene';
+      if (!cle && sc) { const x = [...document.querySelectorAll('[data-rq]')].find((e) => { const y = Re.bloc(sc, e.dataset.rq); return y && Re.texte(y) === r.passage; }); if (x) cle = x.dataset.rq; }
+      Object.assign(G.ui.relire, { cle: cle || 'perdu', vise: r, id: r.id, note: r.note, liste: false }); rendre(); if (cle && cle !== 'scene') viser($('main.scene'), cle);
+    },
     'annuler-suppr': () => { G.suppr = null; rendre(); },
     accueil: () => { G.ui.volet = false; G.ui.voirRoute = false; if (G.ecran === 'seance') sauver(); if (G.repetition) G.camp = lireCampagne(); S.toutArreter(); G.ecran = 'accueil'; G.message = null; if (Co.actif) quitter(); else rendre(); },
-    aller: (el) => allerScene(el.dataset.id, false),
+    aller: (el) => { if (G.ui.relire && !fermerPassage()) return; allerScene(el.dataset.id, false); },
     passage: (el) => {
       const { id, k, f } = el.dataset;
       if (f) { ouvrirFiche(id); viser($('.fiche-corps'), k); return; }
@@ -3087,11 +3154,19 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
     const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove();
   }
 
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.ui.relire) garderRemarque(); });
+  // Garde ce qui est en cours et referme le passage. Rend faux si la mémoire est pleine : le texte reste alors à l'écran.
+  function fermerPassage() { if (!garderRemarque()) { rendre(); return false; } if (G.ui.relire) Object.assign(G.ui.relire, { cle: null, id: null, note: '', copie: false }); return true; }
+
   // Délégation des événements
+  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[data-rq]')) { ev.preventDefault(); ev.target.click(); } });
   document.addEventListener('click', (ev) => {
+    const rq = G.ui.relire && ev.target.closest('main.scene [data-rq]');
+    if (rq) { ev.preventDefault(); if (rq.dataset.rq !== G.ui.relire.cle) { if (fermerPassage()) choisirPassage(rq.dataset.rq); else return; } return; } // en relecture, toucher un passage le choisit : ni fiche, ni musique, ni combat
     if (G.ui.volet && !ev.target.closest('.volet, [data-a="volet"], [data-a="plus"]')) { // le bandeau n'est pas redessiné : le geste en cours doit garder son bouton
       G.ui.volet = false; const v = $('.volet'); if (v) v.remove(); document.querySelectorAll('.bandeau [aria-expanded]').forEach((b) => { b.setAttribute('aria-expanded', 'false'); if (b.dataset.a === 'plus') b.setAttribute('aria-pressed', String(plusActif())); });
     }
+    if (G.ui.relire && !ev.target.closest('aside.fiche')) garderRemarque();
     const el = ev.target.closest('[data-a]');
     if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'file')) return;
     if (el.tagName === 'INPUT' && el.type === 'file') { // l'accueil peut être redessiné pendant que le choix de fichier est ouvert
@@ -3132,6 +3207,7 @@ ${pointsDe(id).filter((p) => !p.prive).map((p) => '- ' + etiquette(p) + ' : ' + 
       if (G.ecran === 'seance') sauver(); else ecrireJ(K.campagne, G.camp);
       if (vide !== !G.camp.saisie.main.nom) { const p = el.selectionStart; rendre(); const n = document.getElementById(el.id); n.focus(); n.setSelectionRange(p, p); }
     }
+    if (el.dataset && el.dataset.a === 'relire-note') G.ui.relire.note = el.value;
     if (el.dataset && el.dataset.a === 'cal-ech') G.ui.cal.t = el.value;
     if (el.id === 'cal-num') G.ui.cal.num = el.value;
     if (el.dataset && el.dataset.a === 'cal-q') { G.ui.cal.q = el.value; $('[data-chronique]').innerHTML = listeChronique(); }
