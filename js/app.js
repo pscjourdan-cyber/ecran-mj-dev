@@ -14,7 +14,7 @@
   const W = window.Blessures; const Fo = window.Fort; const Hi = window.Histoire; const Li = window.Lieux; const Cal = window.Calendrier;
   const Rc = window.Recits; const R = window.Regles;
   const Canal = window.Canal; const Im = window.Images;
-  const VERSION = '1.33.1';
+  const VERSION = '1.34.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hhmm = (t) => { const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -109,6 +109,7 @@
     p.id = p.id || A.norm(p.episode || 'episode').replace(/\W+/g, '-');
     const ancien = lireJ(K.paquet(p.id), null);
     if (!p.images && ancien) p.images = ancien.images;
+    if (!p.chat && ancien && ancien.chat) p.chat = ancien.chat;
     const ep = A.episode(p);
     const entree = A.entree(p, ep, ancien); ep.diff = entree.diff;
     if (!ecrireJ(K.paquet(p.id), p)) throw new Error('mémoire pleine');
@@ -502,6 +503,7 @@
 
   // ---------- Icônes ----------
   const I = {
+    bulle: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-3A7.5 7.5 0 1 1 20 11.5z"/></svg>',
     sons: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 14v-4M8 17V7M12 21V3M16 17V7M20 14v-4"/></svg>',
     silence: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
     note: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
@@ -700,6 +702,8 @@
   }
 
   // ---------- Rendu : séance ----------
+  // Discret : la discussion où Claude met l'épisode à jour. Le lien est dans le paquet, jamais dans le code ; sans lien, rien.
+  const lienChat = () => (A.lienChat(G.paquet.chat) ? `<a class="chat-lien" href="${esc(G.paquet.chat)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir la discussion de l'épisode dans Claude" title="Discussion de l'épisode">${I.bulle}</a>` : '');
   function rendreRoute() {
     const et = G.etat; const sc = scene(); const tp = temps();
     const idx = G.ep.scenes.indexOf(sc);
@@ -715,7 +719,7 @@
       ? `<div class="horloge ${tp.retard ? 'retard' : ''}"><span style="flex:1">${tp.heure} · ${tp.delta >= 1 ? 'retard +' + tp.delta + ' min' : tp.delta <= -1 ? 'avance ' + -tp.delta + ' min' : 'à l\'heure'}</span>${G.repetition ? '<button class="btn" style="min-height:40px;font-size:13px;padding:0 8px" data-a="plus10">+10 min</button>' : ''}</div>`
       : `<button class="debut" data-a="debut">▶ Début de séance<small>lance l'horloge : avance ou retard</small></button>`;
     return `<div class="route-tete">
-        <div class="route-haut"><button class="accueil-lien" data-a="accueil">‹ Accueil</button><button class="btn or" data-a="schema" aria-label="Schéma de l'épisode">${I.schema}Schéma</button></div>
+        <div class="route-haut"><button class="accueil-lien" data-a="accueil">‹ Accueil</button>${lienChat()}<button class="btn or" data-a="schema" aria-label="Schéma de l'épisode">${I.schema}Schéma</button></div>
         <div class="titre-ep">${esc(G.ep.titre)}</div>
         ${G.repetition ? `<div class="repetition"><span style="flex:1">RÉPÉTITION<br><span style="font-weight:400">rien n'est gardé</span></span><button data-a="fin-repetition">Quitter</button></div>` : ''}
         ${horloge}
