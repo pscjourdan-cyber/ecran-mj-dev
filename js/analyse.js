@@ -811,6 +811,8 @@
     };
   };
   // La ligne d'un épisode dans la liste de l'accueil.
+  // Le lien vers la discussion Claude de l'épisode : claude.ai seulement.
+  A.lienChat = (t) => typeof t === 'string' && /^https:\/\/claude\.ai\/[^\s"'<>]+$/.test(t);
   A.entree = (p, ep, ancien, depuis) => ({ id: p.id, episode: p.episode, titre: ep.titre, scenes: ep.scenes.length, fiches: Object.keys(ep.fiches).length, importe: Date.now(), depuis, diff: ancien ? A.changements(ancien.notes, p.notes) : null });
 
   if (typeof module !== 'undefined' && module.exports) module.exports = A; else racine.Analyse = A;
