@@ -66,7 +66,7 @@
   }
 
   // ---------- Copie de secours ----------
-  const dansCopie = (k) => copie && (/^(paquets|campagne|dernier|verrou|musique)$/.test(reste(k)) || copie.eps.some((ep) => reste(k) === 'paquet/' + ep || reste(k) === 'etat/' + ep || reste(k) === 'etat/' + ep + '#repetition'));
+  const dansCopie = (k) => copie && (/^(paquets|campagne|dernier|verrou|musique)$/.test(reste(k)) || copie.eps.some((ep) => reste(k) === 'paquet/' + ep || reste(k) === 'etat/' + ep || reste(k) === 'etat/' + ep + '#repetition' || reste(k) === 'remarques/' + ep));
   function copier(k) {
     if (!dansCopie(k)) return;
     try { if (mem.has(k)) localStorage.setItem(SEC + reste(k), mem.get(k)); else localStorage.removeItem(SEC + reste(k)); } catch (e) {
@@ -140,7 +140,7 @@
     }
     let recu = false;
     textes.forEach((s, k) => {
-      if (sales.has(k)) { if (reste(k) === 'paquets' && mem.has(k)) mem.set(k, fusionner(baseListe, mem.get(k), s)); return; } // sinon, ce que cet appareil vient d'écrire l'emporte
+      if (sales.has(k)) { if (reste(k) === 'paquets' && mem.has(k)) mem.set(k, fusionner(baseListe, mem.get(k), s)); else if (reste(k).startsWith('remarques/') && mem.has(k)) mem.set(k, fusionnerRemarques(mem.get(k), s)); return; } // sinon, ce que cet appareil vient d'écrire l'emporte
       if (mem.get(k) !== s) { mem.set(k, s); recu = true; }
     });
     [...base.keys()].filter((p) => estTexte(p) && !neuf.has(p)).map(cleDe).forEach((k) => { if (!sales.has(k) && mem.delete(k)) recu = true; });
@@ -150,6 +150,7 @@
     if (perdu) { C.lecture = JSON.parse(v).nom; signaler({ perdu: C.lecture }); }
     return recu;
   }
+  const fusionnerRemarques = (ici, la) => JSON.stringify(racine.Relecture.fusionner(JSON.parse(ici), JSON.parse(la)));
   // Deux appareils ont touché à la liste des épisodes : on garde les ajouts et les suppressions de chacun.
   function fusionner(avant, ici, la) {
     const a = new Set(JSON.parse(avant).map((x) => x.id)); const i = new Map(JSON.parse(ici).map((x) => [x.id, x])); const l = new Map(JSON.parse(la).map((x) => [x.id, x]));
@@ -327,6 +328,7 @@
       if (jouees.length && !choix) { const titres = l.filter((e) => jouees.includes(MEM + 'etat/' + e.id)).map((e) => e.titre); vierge(); return { question: { titres, campagne: jouees.includes(MEM + 'campagne') } }; }
       ici.forEach((s, k) => {
         if (k === KL) return;
+        if (reste(k).startsWith('remarques/') && mem.has(k)) { mem.set(k, fusionnerRemarques(s, mem.get(k))); sales.set(k, ++tour); return; }
         if (jouees.includes(k)) { aPart.push([reste(k), choix === 'appareil' ? mem.get(k) : s]); if (choix !== 'appareil') return; } else if (mem.has(k)) {
           const id = reste(k).replace(/^paquet\//, ''); const a = l.find((e) => e.id === id); const b = la.find((e) => e.id === id);
           if (!reste(k).startsWith('paquet/') || !a || (b && b.importe >= a.importe)) return; // le dernier import l'emporte

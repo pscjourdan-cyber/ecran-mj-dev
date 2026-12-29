@@ -803,6 +803,23 @@ small.mj, .im small.mj { display: flex; align-items: center; gap: 6px; font-size
 .cle .lbl::first-letter, .fiche-corps > .lbl::first-letter { text-transform: uppercase; }
 .petit, .accueil .petit { font-size: 16px; }
 
+/* Relire : une remarque sur un passage */
+.rq-ouvrir { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--doux); font-size: 17px; padding: 0 4px; }
+.relire .barre .etoffe, .relire .barre .cale, .relire .barre .images, .relire .sc-outils { display: none; }
+.rq-b { border: 2px solid transparent; border-radius: 8px; margin: 0 -10px; padding: 2px 8px; cursor: pointer; } .rq-b.sel { border-color: var(--or); } .rq-b [data-a], .rq-b a { pointer-events: none; }
+.rq-n { display: table; max-width: 100%; margin: 6px 0 14px; padding: 3px 12px; border-radius: 12px; background: var(--or); color: #1b130c; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.rq { padding: 14px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; } .rq > * { flex: none; margin: 0; } .rq p { font-size: 18px; line-height: 1.4; }
+.rq-t { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; } .rq-t h2 { margin: 0; font: 700 24px/1.2 var(--lire); }
+.rq blockquote { padding: 10px 14px; border-radius: 6px; background: var(--carte); font: 20px/1.4 var(--lire); max-height: 190px; overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; }
+.rq-m { display: flex; flex-wrap: wrap; gap: 8px; } .rq-m .btn { padding: 0 12px; min-height: 48px; font-size: 17px; } .rq textarea { font-size: 19px; } .rq .rq-rate { color: #f0a49c; }
+.rq-l { text-align: left; border: 1px solid var(--trait-net); border-radius: 6px; background: transparent; color: var(--texte); padding: 10px 12px; } .rq-l b { display: block; font-size: 18px; overflow-wrap: anywhere; } .rq-l span { font-size: 16px; color: var(--doux); overflow-wrap: anywhere; }
+.rq-bas { width: 100%; display: flex; align-items: center; gap: 10px; } .rq-bas span { flex: 1; min-width: 0; font-size: 19px; } .rq-bas small { display: block; font-size: 16px; color: var(--doux); } .rq-bas .btn { flex: none; padding: 0 14px; }
+.rq-tel { display: none; }
+@media (max-width: 999px) {
+  .rq-tel { display: inline-flex; align-items: center; } .seance.relire { --bandeau: 92px; } .relire:not(.rq-ouvert) > aside.fiche { display: none; }
+  .relire > aside.fiche { top: auto; max-height: 74%; border-left: 0; border-top: 2px solid var(--or); } .relire.rq-ouvert main.scene { padding-bottom: 62vh; }
+}
+
 /* Accueil */
 .accueil h1 { font-size: 54px; }
 .accueil .cols { align-items: flex-start; }

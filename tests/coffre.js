@@ -187,17 +187,32 @@ const TAB = { viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: 
   cloner(); outil('deposer', '--id', 'le-moulin', '--dossier', n); pousser(); await accueil(p2); await envoyer(p2); await vider(p2); await p2.click('.reprendre[data-id="le-moulin"]'); await p2.waitForSelector('.seance');
   ok(await p2.evaluate(() => { const e = window.__ecran.etat; return e.scene === '2. La Longue Nuit' && e.journal.some((l) => l.t === 'Avant la réécriture') && e.jouees.length === 1; }), 'scène renommée : reprise à la suivante, journal gardé');
   await accueil(p2); await envoyer(p2); await vider(p2); ok(/depuis Claude/.test(await p2.textContent('.carte-ep[data-id="le-moulin"]')), 'l\'accueil dit d\'où vient l\'épisode');
-  fs.rmSync(dossier, { recursive: true, force: true });
+
+  console.log('Relire sans Internet, puis au retour');
+  await p2.click('.reprendre[data-id="le-moulin"]'); await p2.waitForSelector('.seance'); await envoyer(p2); await vider(p2); await p2.click('[data-a="aller"][data-id="1. Le Pont"]');
+  await tab.couper(true); await p2.click('[data-a="relire"]'); await p2.click('.rq-b >> text=/arrête net/'); await p2.click('[data-t="Plus court"]'); await p2.click('[data-a="relire-garder"]');
+  ok(/1 remarque/.test(await p2.textContent('.rq-bas')) && /retour d'Internet/.test(await p2.textContent('.rq-bas')), 'hors ligne, la remarque est gardée, et c\'est dit');
+  const p3 = await tab.ctx.newPage(); await p2.close(); p3.setDefaultTimeout(9000); p3.on('pageerror', (e) => erreurs.push(e.message)); await tab.ctx.setOffline(false); await p3.goto(URL_APPLI); await p3.waitForSelector('.seance'); await p3.click('[data-a="aller"][data-id="1. Le Pont"]');
+  await p3.click('[data-a="relire"]'); ok(/Plus court/.test(await p3.textContent('.rq-n')), 'appli fermée puis rouverte sans GitHub : la remarque est là');
+  await accueil(p3); await p3.waitForSelector('.message.alerte'); await p3.click('.reprendre'); await p3.waitForSelector('.seance'); await p3.click('[data-a="relire"]'); ok(!!(await p3.$('.rq-n')), 'retour à l\'accueil hors ligne : toujours là');
+  const RQ = 'dev/remarques/le-moulin.json'; ok(!g.lire(RQ), '(le coffre ne l\'a pas encore)');
+  g.modifier(RQ, JSON.stringify([{ id: 'r0', maj: 1, sc: '2. La Longue Nuit', num: 2, titre: 'La Nuit', cle: '', genre: '', passage: '', note: 'Venue du téléphone' }]));
+  tab.ctx.coupe = false; await envoyer(p3); await vider(p3); let rq = JSON.parse(g.lire(RQ));
+  ok(rq.length === 2 && rq.some((r) => r.note === 'Plus court' && /arrête net/.test(r.passage)), 'au retour, elle part et s\'ajoute à celle de l\'autre appareil');
+  g.modifier(RQ, JSON.stringify(rq.map((r) => Object.assign(r, { traitee: true, maj: Date.now() + 1 })))); await envoyer(p3); await p3.waitForFunction(() => /^Relecture/.test(document.querySelector('.rq-bas').textContent)); ok(true, 'traitées par Claude, elles disparaissent de l\'écran');
+  await p3.click('.rq-b >> text=/arrête net/'); await p3.fill('#rq-note', 'Pendant la réécriture'); cloner(); { const f = path.join(copie, 'dev/paquet/le-moulin.json'); const x = JSON.parse(fs.readFileSync(f, 'utf8')); x.notes.forEach((y) => { y.texte = y.texte.replace("> *Le pont s'arrête net.*", "Du vent.\n\n> *Le pont s'arrête net.*"); }); g.modifier('dev/paquet/le-moulin.json', JSON.stringify(x)); }
+  await envoyer(p3); await p3.click('[data-a="relire-garder"]'); await envoyer(p3); await vider(p3); rq = JSON.parse(g.lire(RQ)); ok(/arrête net/.test(rq.find((r) => /réécriture/.test(r.note)).passage), 'épisode réécrit pendant la frappe : la remarque reste sur le bon passage');
+  await p3.click('[data-a="relire-fin"]'); await accueil(p3); await envoyer(p3); await vider(p3); ok((await cles(p3)).length === 0, 'séance rangée : plus rien sur l\'appareil'); fs.rmSync(dossier, { recursive: true, force: true });
 
   console.log('Répétition');
-  await p2.click('[data-a="repeter"]'); await p2.waitForSelector('.repetition'); await noter(p2, 'Pour essayer'); await envoyer(p2);
-  ok(!/Pour essayer/.test(g.lire('dev/etat/le-moulin.json')) && ![...g.fichiers().keys()].some((f) => /repetition/.test(f)) && !g.lire('dev/verrou.json'), 'rien n\'est envoyé ni bloqué'); await p2.click('[data-a="fin-repetition"]'); await vider(p2); await p2.waitForSelector('.reprendre'); await p2.waitForTimeout(200); ok((await cles(p2)).length === 0, 'rien ne reste');
+  await p3.click('[data-a="repeter"]'); await p3.waitForSelector('.repetition'); await noter(p3, 'Pour essayer'); await envoyer(p3);
+  ok(!/Pour essayer/.test(g.lire('dev/etat/le-moulin.json')) && ![...g.fichiers().keys()].some((f) => /repetition/.test(f)) && !g.lire('dev/verrou.json'), 'rien n\'est envoyé ni bloqué'); await p3.click('[data-a="fin-repetition"]'); await vider(p3); await p3.waitForSelector('.reprendre'); await p3.waitForTimeout(200); ok((await cles(p3)).length === 0, 'rien ne reste');
 
   console.log('Clé supprimée, puis remplacée');
-  await p2.click('.reprendre'); await p2.waitForSelector('.seance'); g.cles.delete('cle-tab'); await noter(p2, 'Sans clé'); await envoyer(p2); await accueil(p2); await p2.waitForSelector('[data-coffre] [data-a="vers-coffre"]');
-  g.cles.add('cle-neuve'); await p2.click('[data-coffre] [data-a="vers-coffre"]'); await brancher(p2, 'cle-neuve'); await p2.waitForSelector('[data-coffre]'); await vider(p2);
+  await p3.click('.reprendre'); await p3.waitForSelector('.seance'); g.cles.delete('cle-tab'); await noter(p3, 'Sans clé'); await envoyer(p3); await accueil(p3); await p3.waitForSelector('[data-coffre] [data-a="vers-coffre"]');
+  g.cles.add('cle-neuve'); await p3.click('[data-coffre] [data-a="vers-coffre"]'); await brancher(p3, 'cle-neuve'); await p3.waitForSelector('[data-coffre]'); await vider(p3);
   ok(etat('le-moulin').journal.some((l) => l.t === 'Sans clé'), 'la nouvelle clé envoie ce qui attendait');
-  await p2.click('[data-a="debrancher"]'); await p2.waitForSelector('#cle-coffre'); ok(await p2.evaluate(() => !Object.keys(localStorage).some((k) => /local\/cle|secours/.test(k))), 'se déconnecter retire la clé de l\'appareil');
+  await p3.click('[data-a="debrancher"]'); await p3.waitForSelector('#cle-coffre'); ok(await p3.evaluate(() => !Object.keys(localStorage).some((k) => /local\/cle|secours/.test(k))), 'se déconnecter retire la clé de l\'appareil');
 
   console.log('Un appareil qui a sa propre partie');
   const pc = await appareil({ viewport: { width: 1280, height: 720 } });

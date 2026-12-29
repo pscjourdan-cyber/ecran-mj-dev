@@ -25,6 +25,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
   - `js/images.js` garde les images citées par l'épisode (`![[plan.png|Titre 🔒]]`) dans la base du navigateur (IndexedDB), allégées, avec une vignette.
   - `js/app.js` : les écrans (accueil, séance, route, fiche, combat, rencontre, musiques, journal, expérience, bilan, « Précédemment », vérification).
   - `js/coffre.js` : le coffre en ligne (voir plus bas). Il a la même interface que `localStorage`, que l'appli n'appelle plus directement pour les données.
+  - `js/relecture.js` : mode « Relire » (remarques sur un passage ou sur la scène). Le texte de l'épisode n'est jamais modifié : les remarques vont à côté, dans `remarques/<id de l'épisode>` (coffre : `dev/remarques/<id>.json`, un tableau), gardées hors ligne puis fusionnées par `id`, le `maj` le plus récent l'emporte. Une remarque traitée reçoit `traitee: true` et un `maj` plus récent : elle disparaît de l'écran.
   - `js/canal.js` : site de dev ou site stable. Les deux partagent la mémoire du navigateur, chacun a son préfixe.
 - `outils/publier.mjs` : fabrique la copie stable (`node outils/publier.mjs <dossier>`), à verser dans le dépôt du site stable après accord du MJ.
 - `outils/coffre.mjs` : lit et écrit un épisode dans une copie du coffre en ligne (`liste`, `sortir`, `deposer`, `chat`). `chat` pose le lien de la discussion Claude de l'épisode (champ `chat` du paquet) : une petite bulle l'ouvre, en haut de la route. L'appli l'affiche sans import, même pendant une séance, dont rien n'est perdu.
@@ -54,6 +55,7 @@ Les données arrivent par un import (notes Obsidian, zip ou **paquet d'épisode*
 - `tests/histoire.js` : histoire des PJ (lecture des notes, mots reconnus, repères, « Joué », Fin de séance, Réputation), en quatre tailles d'écran (groupe et épisode inventés, et réel si `PAQUET=…`).
 - `tests/carnet.js` : « Étoffer » et envoi de ce qui est né en séance, en quatre tailles d'écran à la fois (épisode inventé, et réel si `PAQUET=…`).
 - `tests/chat.js` : bulle vers la discussion Claude de l'épisode (lien, sans lien, mauvais lien, réimport, outil du coffre), en trois tailles d'écran (épisode inventé).
+- `tests/relecture.js` : mode « Relire », en trois tailles d'écran (épisode inventé ; `PAQUET=…` pour un vrai).
 - `tests/bandeau.js` : bandeau du bas et volet des ambiances, en trois tailles d'écran (épisode inventé).
 - `tests/navigateur.js` : ouvre le navigateur des essais ; sur téléphone, les outils rangés derrière « Plus » y sont atteints tout seuls.
 - `tests/essai-sons.js` : essai des sons (tiroir, combat, volumes, hors ligne), avec le même paquet.
